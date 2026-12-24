@@ -1,13 +1,16 @@
 # Publishes a version: raise it in apps/hoshi/pubspec.yaml, describe it in
-# CHANGELOG.md, push, then push a tag such as v1.2.3. See the README.
+# CHANGELOG.md, push, then run this from the Actions page, or push a tag such
+# as v1.2.3. See the README.
 name: Release
 on:
+  workflow_dispatch:
   push:
     tags: ["v*"]
 permissions:
   contents: read
 jobs:
   test:
+    if: github.ref_type == 'tag' || github.ref_name == github.event.repository.default_branch
     uses: ./.github/workflows/ci.yml
   release:
     needs: test
@@ -16,10 +19,16 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - name: Read the notes, and check that the tag and the version agree
+      - name: Read the version and its notes
         run: |
-          version="${GITHUB_REF_NAME#v}"
-          grep -qxF "version: $version" apps/hoshi/pubspec.yaml
+          version=$(sed -n 's/^version: //p' apps/hoshi/pubspec.yaml)
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "The tag is $GITHUB_REF_NAME, but the app is version $version"; exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "v$version" && [ "$GITHUB_REF_TYPE" != tag ]; then
+            echo "Version $version is out already. Raise it in apps/hoshi/pubspec.yaml"; exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
           tools/release_notes.sh "$version" > "$RUNNER_TEMP/notes.md"
       - uses: actions/setup-java@v4
         with:
@@ -51,5 +60,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/*.apk --verify-tag \
-            --title "Hoshi ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release create "v$VERSION" dist/*.apk --target "$GITHUB_SHA" \
+            --title "Hoshi $VERSION" --notes-file "$RUNNER_TEMP/notes.md"

@@ -113,11 +113,10 @@ version are under **Settings → Release notes**.
 1. Raise `version` in `apps/hoshi/pubspec.yaml`. Use three numbers, like `0.2.0`.
 2. Describe it under a heading with that number in [CHANGELOG.md](CHANGELOG.md).
    That text is what people see in the app.
-3. Push both to `main`, then push a tag:
-
-```bash
-git tag v0.2.0 && git push origin v0.2.0
-```
+3. Push both to `main`.
+4. Open [the Release page under Actions](https://github.com/Abenezer-Fekadu/Hoshi/actions/workflows/release.yml),
+   choose **Run workflow** and confirm. Pushing a tag such as `v0.2.0` does the
+   same.
 
 GitHub then runs the tests, builds the signed APK and publishes it with the
 notes. It needs these once, under **Settings → Secrets and variables →
