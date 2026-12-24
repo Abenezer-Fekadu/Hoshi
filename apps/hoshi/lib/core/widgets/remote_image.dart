@@ -1,0 +1,130 @@
+import 'dart:ui' show ImageFilter;
+
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:source_api/source_api.dart';
+
+import 'motion.dart';
+
+ImageProvider remoteImageProvider(RemoteFile file) =>
+    CachedNetworkImageProvider('${file.url}', headers: file.headers);
+
+/// A cover. Shows the title's initial while loading and if loading fails.
+class CoverImage extends StatelessWidget {
+  const CoverImage({
+    super.key,
+    required this.cover,
+    required this.title,
+    this.radius = 20,
+    this.heroTag,
+  });
+
+  final RemoteFile? cover;
+  final String title;
+  final double radius;
+
+  /// See `CoverFlight`.
+  final String? heroTag;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final placeholder = ColoredBox(
+      color: colors.surfaceContainerHighest,
+      child: Center(
+        child: Text(
+          title.characters.firstOrNull?.toUpperCase() ?? '',
+          style: Theme.of(context).textTheme.headlineMedium
+              ?.copyWith(color: colors.onSurfaceVariant.withValues(alpha: .5)),
+        ),
+      ),
+    );
+    final file = cover;
+    final image = ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: file == null
+          ? placeholder
+          : CachedNetworkImage(
+              imageUrl: '${file.url}',
+              httpHeaders: file.headers,
+              fit: BoxFit.cover,
+              fadeInDuration: Motion.quick,
+              fadeOutDuration: Motion.quick,
+              placeholder: (_, _) => placeholder,
+              errorWidget: (_, _, _) => placeholder,
+            ),
+    );
+    return AspectRatio(
+      aspectRatio: 2 / 3,
+      child: heroTag == null ? image : Hero(tag: heroTag!, child: image),
+    );
+  }
+}
+
+/// The colours of a cover as a soft wash, for behind other things.
+///
+/// The picture is decoded a few pixels wide and stretched. That looks blurred
+/// and, unlike a real blur, costs nothing while scrolling.
+class CoverWash extends StatelessWidget {
+  const CoverWash({super.key, required this.cover, this.opacity = 1});
+
+  final RemoteFile? cover;
+  final double opacity;
+
+  @override
+  Widget build(BuildContext context) {
+    final file = cover;
+    return ExcludeSemantics(
+      child: FadeSwitcher(
+        child: file == null
+            ? const SizedBox.expand()
+            : Image(
+                key: ValueKey(file.url),
+                image: ResizeImage(remoteImageProvider(file), width: 12),
+                width: double.infinity,
+                height: double.infinity,
+                fit: BoxFit.cover,
+                filterQuality: FilterQuality.high,
+                opacity: AlwaysStoppedAnimation(opacity),
+                errorBuilder: (_, _, _) => const SizedBox.expand(),
+              ),
+      ),
+    );
+  }
+}
+
+/// A [CoverWash] at the top of a page that fades into the background.
+class PageWash extends StatelessWidget {
+  const PageWash({super.key, required this.cover, this.height = 460});
+
+  final RemoteFile? cover;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (bounds) => const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Colors.white, Colors.transparent],
+      ).createShader(bounds),
+      child: SizedBox(
+        height: height,
+        width: double.infinity,
+        // Stretched this far the few pixels would show, so blur them too.
+        // The clip keeps the blur from spreading past the mask.
+        child: ClipRect(
+          child: ImageFiltered(
+            imageFilter: ImageFilter.blur(
+              sigmaX: 40,
+              sigmaY: 40,
+              tileMode: TileMode.mirror,
+            ),
+            child: CoverWash(cover: cover, opacity: .42),
+          ),
+        ),
+      ),
+    ),
+  );
+}

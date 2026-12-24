@@ -1,0 +1,233 @@
+import 'package:extension_engine/extension_engine.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:source_api/source_api.dart';
+
+import '../../app/router.dart';
+import '../../app/theme.dart';
+import '../../core/sources/extension_service.dart';
+import '../../core/sources/source_providers.dart';
+import '../../core/widgets/floating.dart';
+import '../../core/widgets/message_view.dart';
+import 'extension_widgets.dart';
+
+/// One installed extension: what it is, its settings, and how to remove it.
+class ExtensionPage extends ConsumerWidget {
+  const ExtensionPage({super.key, required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
+    appBar: AppBar(
+      leading: BackButton(onPressed: () => context.go(Routes.extensions)),
+    ),
+    body: AsyncView(
+      value: ref.watch(installedExtensionProvider(id)),
+      data: (extension) => extension == null
+          ? const MessageView(
+              icon: Icons.extension_off_outlined,
+              title: 'This extension is not installed',
+            )
+          : _content(context, ref, extension),
+    ),
+  );
+
+  Widget _content(
+    BuildContext context,
+    WidgetRef ref,
+    InstalledExtension extension,
+  ) {
+    final theme = Theme.of(context);
+    final manifest = extension.manifest;
+    final service = ref.read(extensionServiceProvider);
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        gutter,
+        0,
+        gutter,
+        BottomClearance.of(context),
+      ),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 620),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 20,
+            children: [
+              Row(
+                children: [
+                  ExtensionBadge(manifest, size: 64),
+                  const SizedBox(width: 18),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          manifest.name,
+                          style: theme.textTheme.headlineSmall,
+                        ),
+                        Text(
+                          '${typesLabel(manifest)}, version '
+                          '${manifest.version}',
+                          style: TextStyle(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              if (manifest.description != null)
+                Text(manifest.description!, style: theme.textTheme.bodyLarge),
+              HostList(HostPolicy.forManifest(manifest, extension.settings)),
+              Card(
+                child: SwitchListTile(
+                  title: const Text('Use this extension'),
+                  subtitle: const Text(
+                    'Look for titles here. What you already opened keeps working',
+                  ),
+                  value: extension.enabled,
+                  onChanged: (value) => service.setEnabled(id, value),
+                ),
+              ),
+              if (manifest.settings.isNotEmpty)
+                _SettingsForm(
+                  // Start again from the saved values once they change.
+                  key: ValueKey(extension.row),
+                  extension: extension,
+                ),
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: theme.colorScheme.error,
+                ),
+                onPressed: () => _uninstall(context, service, manifest),
+                child: const Text('Uninstall'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _uninstall(
+    BuildContext context,
+    ExtensionService service,
+    SourceManifest manifest,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Uninstall ${manifest.name}?'),
+        content: const Text(
+          'Its settings are removed. Titles in your library stay, and work '
+          'again if you reinstall it.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Uninstall'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    if (context.mounted) context.go(Routes.extensions);
+    await service.uninstall(id);
+  }
+}
+
+/// Draws whatever settings the extension's manifest declares.
+class _SettingsForm extends ConsumerStatefulWidget {
+  const _SettingsForm({super.key, required this.extension});
+
+  final InstalledExtension extension;
+
+  @override
+  ConsumerState<_SettingsForm> createState() => _SettingsFormState();
+}
+
+class _SettingsFormState extends ConsumerState<_SettingsForm> {
+  late final _saved = widget.extension.settings;
+  late final _values = {..._saved};
+  final _form = GlobalKey<FormState>();
+
+  Future<void> _save() async {
+    if (!_form.currentState!.validate()) return;
+    await ref
+        .read(extensionServiceProvider)
+        .saveSettings(widget.extension.id, _values);
+    if (mounted) showMessage(context, 'Settings saved');
+  }
+
+  void _set(String key, String value) => setState(() => _values[key] = value);
+
+  @override
+  Widget build(BuildContext context) => Form(
+    key: _form,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 18,
+      children: [
+        Text('Settings', style: Theme.of(context).textTheme.titleLarge),
+        for (final setting in widget.extension.manifest.settings)
+          _field(setting),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton(
+            onPressed: mapEquals(_saved, _values) ? null : _save,
+            child: const Text('Save settings'),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _field(SourceSetting setting) {
+    final value = _values[setting.key] ?? setting.defaultValue;
+    final decoration = InputDecoration(
+      labelText: setting.title,
+      helperText: setting.description,
+      helperMaxLines: 4,
+    );
+    return switch (setting.type) {
+      SettingType.text || SettingType.url => TextFormField(
+        initialValue: value,
+        decoration: decoration,
+        autocorrect: false,
+        keyboardType: setting.type == SettingType.url
+            ? TextInputType.url
+            : null,
+        validator: (text) => setting.validate(text?.trim() ?? ''),
+        onChanged: (text) => _set(setting.key, text.trim()),
+      ),
+      SettingType.select => DropdownButtonFormField<String>(
+        initialValue: setting.validate(value) == null ? value : null,
+        decoration: decoration,
+        items: [
+          for (final option in setting.options)
+            DropdownMenuItem(value: option.value, child: Text(option.label)),
+        ],
+        onChanged: (choice) => _set(setting.key, choice!),
+      ),
+      SettingType.toggle => SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(setting.title),
+        subtitle: setting.description == null
+            ? null
+            : Text(setting.description!),
+        value: value == 'true',
+        onChanged: (on) => _set(setting.key, '$on'),
+      ),
+    };
+  }
+}

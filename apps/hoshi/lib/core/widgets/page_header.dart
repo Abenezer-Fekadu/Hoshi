@@ -1,0 +1,108 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:source_api/source_api.dart';
+
+import '../../app/theme.dart';
+import '../preferences/preferences.dart';
+import 'floating.dart';
+
+/// The heading of a main screen, with optional controls on the right.
+class PageHeader extends StatelessWidget {
+  const PageHeader({
+    super.key,
+    required this.title,
+    this.leading,
+    this.trailing,
+    this.back = false,
+  });
+
+  final String title;
+  final Widget? leading;
+  final Widget? trailing;
+
+  /// For pages that open on top of the main screens.
+  final bool back;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(gutter, 22, gutter, 16),
+    child: SizedBox(
+      height: 44,
+      child: Row(
+        children: [
+          if (back) ...[
+            FloatingIconButton(
+              icon: Icons.arrow_back_rounded,
+              label: 'Back',
+              onTap: () => Navigator.of(context).maybePop(),
+            ),
+            const SizedBox(width: 14),
+          ],
+          if (leading != null) ...[leading!, const SizedBox(width: 14)],
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.headlineMedium,
+            ),
+          ),
+          ?trailing,
+        ],
+      ),
+    ),
+  );
+}
+
+/// Keeps pages made of rows from stretching across a wide window.
+class PageColumn extends StatelessWidget {
+  const PageColumn({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    bottom: false,
+    child: Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 780),
+        child: child,
+      ),
+    ),
+  );
+}
+
+/// Switches every screen between anime and manga together.
+class MediaTypeSwitch extends ConsumerWidget {
+  const MediaTypeSwitch({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => PillSwitch(
+    options: const {MediaType.anime: 'Anime', MediaType.manga: 'Manga'},
+    value: ref.watch(preferencesProvider.select((p) => p.mediaType)),
+    onChanged: (type) => ref
+        .read(preferencesProvider.notifier)
+        .update((p) => p.copyWith(mediaType: type)),
+  );
+}
+
+class SectionTitle extends StatelessWidget {
+  const SectionTitle(this.text, {super.key, this.trailing});
+
+  final String text;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(gutter, 24, gutter, 12),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(text, style: Theme.of(context).textTheme.titleLarge),
+        ),
+        ?trailing,
+      ],
+    ),
+  );
+}

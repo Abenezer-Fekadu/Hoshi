@@ -1,0 +1,37 @@
+import 'package:material_ui/material_ui.dart';
+
+/// 1:05 or 1:02:05.
+String formatDuration(Duration value) {
+  String two(int n) => n.toString().padLeft(2, '0');
+  final minutes = value.inMinutes % 60;
+  final seconds = two(value.inSeconds % 60);
+  return value.inHours > 0
+      ? '${value.inHours}:${two(minutes)}:$seconds'
+      : '$minutes:$seconds';
+}
+
+/// Today, Yesterday, or a date.
+String formatDay(BuildContext context, DateTime date) {
+  final now = DateTime.now();
+  // Counted in UTC so that a clock change cannot make a day 23 hours long.
+  final days = DateTime.utc(
+    now.year,
+    now.month,
+    now.day,
+  ).difference(DateTime.utc(date.year, date.month, date.day)).inDays;
+  return switch (days) {
+    0 => 'Today',
+    1 => 'Yesterday',
+    _ => MaterialLocalizations.of(context).formatShortDate(date),
+  };
+}
+
+/// "in 3 days", "in 5 hours" or "any moment now".
+String formatUntil(DateTime date) {
+  final left = date.difference(DateTime.now());
+  String count(int n, String unit) => 'in $n $unit${n == 1 ? '' : 's'}';
+  if (left.inDays > 0) return count(left.inDays, 'day');
+  if (left.inHours > 0) return count(left.inHours, 'hour');
+  if (left.inMinutes > 0) return count(left.inMinutes, 'minute');
+  return 'any moment now';
+}

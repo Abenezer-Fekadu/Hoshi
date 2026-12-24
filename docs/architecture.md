@@ -1,0 +1,167 @@
+# How it fits together
+
+```
+apps/hoshi ──► packages/extension_engine ──► packages/source_api
+     │                                              ▲
+     └───────► packages/tracker_api ────────────────┘
+```
+
+Arrows mean "depends on". `source_api` depends on nothing, so everything else
+can change without touching the contract.
+
+## Titles from one place, episodes from another
+
+`tracker_api` has two contracts:
+
+- `Catalogue` knows about titles: shelves, search, details. No account needed.
+- `Tracker` keeps somebody's list: status, progress and score.
+
+`AniList` is both. The app reaches them through `catalogueProvider` and
+`trackersProvider`, in `core/tracking`.
+
+An extension has never heard of AniList, so opening a title goes like this:
+
+1. `sourceTitleProvider` looks in the `Links` table for a title that this
+   extension was matched with before.
+2. If there is none, `findAtSource` searches the extension for each name of the
+   title and compares the results. Numbers have to agree, so season 2 is never
+   taken for season 1, and a doubtful match counts as none.
+3. The match is saved. "Wrong title?" replaces it with the person's choice.
+
+## Keeping the list up to date
+
+1. The library reports a finished episode or chapter to `ProgressSync`.
+2. It writes the number to the `PendingUpdates` table, then tries to send it.
+   Without a connection the row stays, and is tried again when the app opens or
+   comes back.
+3. Before sending, it asks the tracker where the list is now. `advance` in
+   `progress_rules.dart` decides what to change. It only ever moves forward, so
+   rewatching an old episode does not undo anything.
+
+Sign-ins are kept in the system's keychain, not in the database. An AniList
+sign-in lasts a year and cannot be renewed; after that Hoshi asks again.
+
+## Adding another tracker
+
+1. Implement `Tracker` in `packages/tracker_api`, next to `src/anilist`. Pass
+   the token along with each request; the app stores it.
+2. `idOf` returns the tracker's own number for a title. AniList supplies
+   MyAnimeList numbers too, in `MediaIds.mal`. For others, add a field there and
+   to the `Links` table.
+3. Add it to `trackersProvider`. It then appears in Settings and receives
+   progress. The first tracker in that list is the one whose lists Home shows.
+
+`clientIdProvider` and the sign-in sheet are written for AniList's way of
+signing in, by pasting a code. A tracker that signs in differently, as
+MyAnimeList does, needs its own version of those two.
+
+## Opening a chapter, step by step
+
+1. `ReaderPage` watches `pagesProvider`, which asks `sourceProvider` for a
+   `MediaSource`.
+2. `sourceProvider` reads the installed extension from the database and starts
+   a `JsMediaSource` with its own QuickJS runtime. It stays running.
+3. `JsMediaSource.pages()` calls `pages({ id })` in the script.
+4. The script calls `http.get(...)`. That goes to `HttpBridge` in Dart, which
+   checks the address, waits its turn, and returns the text.
+5. The script queries the HTML through `HtmlBridge` and returns plain objects.
+6. The JSON is checked field by field and becomes `RemoteFile`s for the reader.
+
+Any failure arrives as a `SourceException` with a message fit to show.
+
+## Playing an episode
+
+Lumen Player does the playing; Hoshi tells it what to play and remembers how far
+you got. All of that is in `features/player`:
+
+- `episode_playlist.dart` gives Lumen every episode of a title by name only.
+  Lumen asks for the actual video just before it plays one, and the extension is
+  called then, because such links often expire.
+- `player_page.dart` sets Lumen's colours and options, adds the quality button,
+  and saves progress to the library.
+- `desktop_engine.dart` lets Lumen run on Linux and Windows, on mpv. Elsewhere
+  Lumen uses the system's own player.
+
+The version of Lumen is fixed by `ref` in `apps/hoshi/pubspec.yaml`. To use a
+newer one, change it to that commit. To work on both projects at once, put this
+in a file named `pubspec_overrides.yaml` in the top folder:
+
+```yaml
+dependency_overrides:
+  lumen_player:
+    path: ../lumen-player/packages/flutter
+```
+
+"Find subtitles online" is Lumen's. It sends the title to two public services of
+Stremio, and only when someone opens that search.
+
+## Look and motion
+
+One dock floats over every main screen, and covers colour the page behind them.
+To keep it consistent, use what is there:
+
+| Need | Use |
+| --- | --- |
+| Something to tap | `Pressable` |
+| A surface that floats | `FloatingPanel`, `FloatingIconButton` |
+| A choice of two or three | `PillSwitch` |
+| A question or short form | `showFloatingSheet` |
+| A page about one title | `TitleScaffold` |
+| A cover that flies to the next page | `CoverFlight` |
+| Content arriving | `Entrance`, or `Skeleton` while it loads |
+| A duration or curve | `Motion`, which also respects "reduce motion" |
+
+## Why JavaScript
+
+Flutter apps are compiled ahead of time, so they cannot load new Dart code.
+Mihon can install Android packages, but only on Android. A script in an
+embedded engine works the same on every platform.
+
+## What an extension cannot do
+
+- Contact a host that is not in its manifest or its settings. Redirects are
+  checked as well.
+- Read files, or see other extensions.
+- Run for more than 3 seconds without a pause, or use more than 64 MB.
+- Be replaced by a repository other than the one it came from.
+
+Downloads must match the SHA-256 in the index, and indexes must use HTTPS
+unless they are on your own network.
+
+Two limits worth knowing: the app itself loads images and videos, from whatever
+address the extension returns; and the checksum comes from the repository, so
+it proves the file is intact, not that its author is trustworthy.
+
+## Inside the app
+
+```
+lib/app        theme, routes, navigation frame
+lib/core       database, preferences, sources, tracking, shared widgets
+lib/features   one folder per screen
+```
+
+A feature may use `core`. State is in Riverpod providers; the database (Drift)
+is the only store, and screens watch it, so a change appears everywhere.
+
+## Common changes
+
+| To… | Change |
+| --- | --- |
+| Add a preference | `core/preferences/preferences.dart`, then `features/settings` |
+| Store something new | `core/database/database.dart`: add it, raise `schemaVersion`, write a migration |
+| Add a field to titles | `source_api/lib/src/media.dart` and `extensions/hoshi.d.ts` |
+| Give extensions a new function | `prelude.dart`, `JsMediaSource._start` and `hoshi.d.ts` |
+| Break the contract | Raise `sourceApiVersion`. Old extensions are then refused with a clear message |
+
+## Not done yet
+
+- Extensions run on the UI thread. Very large pages could cause a stutter; the
+  fix is to run `JsMediaSource` in an isolate.
+- On Android, videos must come over HTTPS unless they are on the device itself
+  (`network_security_config.xml`).
+- Lumen cannot choose between audio languages inside a video on Linux and
+  Windows.
+- Cookies are not kept between requests, so sites with a login do not work.
+- AniList is the only tracker, and its code has to be pasted: the app cannot
+  receive it by itself yet.
+- No downloads, or notifications for new episodes.

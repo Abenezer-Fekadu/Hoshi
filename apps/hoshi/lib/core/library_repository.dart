@@ -1,0 +1,187 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:source_api/source_api.dart';
+
+import 'database/database.dart';
+import 'providers.dart';
+import 'sources/source_providers.dart';
+import 'tracking/progress_sync.dart';
+
+extension SavedTitleX on SavedTitle {
+  TitleKey get key => (sourceId: sourceId, entryId: entryId, type: type);
+
+  RemoteFile? get cover => coverUrl == null
+      ? null
+      : RemoteFile(
+          Uri.parse(coverUrl!),
+          headers: (jsonDecode(coverHeaders) as Map).cast<String, String>(),
+        );
+}
+
+/// The most recent episode or chapter opened for one title.
+class HistoryItem {
+  const HistoryItem(this.title, this.progress, {this.catalogId});
+
+  final SavedTitle title;
+  final UnitProgress progress;
+
+  /// The title's number in the catalogue, when it is linked to one.
+  final int? catalogId;
+}
+
+final libraryRepositoryProvider = Provider<LibraryRepository>(
+  (ref) => LibraryRepository(
+    ref.watch(databaseProvider),
+    onFinished: (key, unit) =>
+        ref.read(progressSyncProvider).finished(key, unit),
+  ),
+);
+
+final libraryProvider = StreamProvider.family<List<SavedTitle>, MediaType>(
+  (ref, type) => ref.watch(libraryRepositoryProvider).watchLibrary(type),
+);
+
+final historyProvider = StreamProvider<List<HistoryItem>>(
+  (ref) => ref.watch(libraryRepositoryProvider).watchHistory(),
+);
+
+final savedTitleProvider = StreamProvider.autoDispose
+    .family<SavedTitle?, TitleKey>(
+      (ref, key) => ref.watch(libraryRepositoryProvider).watchTitle(key),
+    );
+
+/// Progress of every unit of a title, by unit id.
+final progressProvider = StreamProvider.autoDispose
+    .family<Map<String, UnitProgress>, TitleKey>(
+      (ref, key) => ref.watch(libraryRepositoryProvider).watchProgress(key),
+    );
+
+/// The person's library, history and reading position.
+class LibraryRepository {
+  LibraryRepository(this._db, {this.onFinished});
+
+  final AppDatabase _db;
+
+  /// Called the first time an episode or chapter is finished.
+  final void Function(TitleKey key, MediaUnit unit)? onFinished;
+
+  Stream<List<SavedTitle>> watchLibrary(MediaType type) =>
+      (_db.select(_db.titles)
+            ..where((t) => t.savedAt.isNotNull() & t.type.equalsValue(type))
+            ..orderBy([(t) => OrderingTerm.desc(t.savedAt)]))
+          .watch();
+
+  Stream<SavedTitle?> watchTitle(TitleKey key) => (_db.select(
+    _db.titles,
+  )..where((t) => _isTitle(t, key))).watchSingleOrNull();
+
+  Stream<Map<String, UnitProgress>> watchProgress(TitleKey key) =>
+      (_db.select(_db.progress)..where((t) => _isProgressOf(t, key)))
+          .watch()
+          .map((rows) => {for (final row in rows) row.unitId: row});
+
+  Stream<List<HistoryItem>> watchHistory() {
+    final query = _db.select(_db.progress).join([
+      innerJoin(
+        _db.titles,
+        _db.titles.sourceId.equalsExp(_db.progress.sourceId) &
+            _db.titles.entryId.equalsExp(_db.progress.entryId),
+      ),
+      leftOuterJoin(
+        _db.links,
+        _db.links.sourceId.equalsExp(_db.progress.sourceId) &
+            _db.links.entryId.equalsExp(_db.progress.entryId),
+      ),
+    ])..orderBy([OrderingTerm.desc(_db.progress.updatedAt)]);
+    return query.watch().map((rows) {
+      final latest = <(String, String), HistoryItem>{};
+      for (final row in rows) {
+        final title = row.readTable(_db.titles);
+        latest.putIfAbsent(
+          (title.sourceId, title.entryId),
+          () => HistoryItem(
+            title,
+            row.readTable(_db.progress),
+            catalogId: row.readTableOrNull(_db.links)?.anilistId,
+          ),
+        );
+      }
+      return latest.values.toList();
+    });
+  }
+
+  Future<void> setSaved(TitleKey key, MediaEntry entry, bool saved) =>
+      _db.transaction(() async {
+        await remember(key, entry);
+        await (_db.update(_db.titles)..where((t) => _isTitle(t, key))).write(
+          TitlesCompanion(savedAt: Value(saved ? DateTime.now() : null)),
+        );
+      });
+
+  /// Stores the title and cover, leaving its place in the library alone.
+  Future<void> remember(TitleKey key, MediaEntry entry) => _db
+      .into(_db.titles)
+      .insertOnConflictUpdate(
+        TitlesCompanion.insert(
+          sourceId: key.sourceId,
+          entryId: key.entryId,
+          type: key.type,
+          name: entry.title,
+          coverUrl: Value(entry.cover?.url.toString()),
+          coverHeaders: Value(jsonEncode(entry.cover?.headers ?? const {})),
+        ),
+      );
+
+  /// [completed] is sticky: going back to an earlier page of a finished
+  /// chapter does not make it unread.
+  Future<void> saveProgress({
+    required TitleKey key,
+    required MediaEntry entry,
+    required MediaUnit unit,
+    required int position,
+    required int total,
+    required bool completed,
+  }) async {
+    final first = await _db.transaction(() async {
+      await remember(key, entry);
+      final previous =
+          await (_db.select(
+                _db.progress,
+              )..where((t) => _isProgressOf(t, key) & t.unitId.equals(unit.id)))
+              .getSingleOrNull();
+      await _db
+          .into(_db.progress)
+          .insertOnConflictUpdate(
+            ProgressCompanion.insert(
+              sourceId: key.sourceId,
+              entryId: key.entryId,
+              unitId: unit.id,
+              unitTitle: unit.title,
+              position: position,
+              total: total,
+              completed: completed || (previous?.completed ?? false),
+              updatedAt: DateTime.now(),
+            ),
+          );
+      return completed && !(previous?.completed ?? false);
+    });
+    if (first) onFinished?.call(key, unit);
+  }
+
+  Future<void> clearUnitProgress(TitleKey key, String unitId) => (_db.delete(
+    _db.progress,
+  )..where((t) => _isProgressOf(t, key) & t.unitId.equals(unitId))).go();
+
+  Future<void> removeFromHistory(TitleKey key) =>
+      (_db.delete(_db.progress)..where((t) => _isProgressOf(t, key))).go();
+
+  Future<void> clearHistory() => _db.delete(_db.progress).go();
+
+  Expression<bool> _isTitle($TitlesTable t, TitleKey key) =>
+      t.sourceId.equals(key.sourceId) & t.entryId.equals(key.entryId);
+
+  Expression<bool> _isProgressOf($ProgressTable t, TitleKey key) =>
+      t.sourceId.equals(key.sourceId) & t.entryId.equals(key.entryId);
+}

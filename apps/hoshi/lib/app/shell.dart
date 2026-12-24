@@ -1,0 +1,245 @@
+import 'package:flutter/rendering.dart' show ScrollDirection;
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../core/tracking/progress_sync.dart';
+import '../core/widgets/motion.dart';
+import '../features/extensions/extension_providers.dart';
+import 'dock.dart';
+import 'theme.dart';
+
+/// The frame around the main screens: the page, and the dock floating over it.
+class AppShell extends ConsumerStatefulWidget {
+  const AppShell({super.key, required this.shell});
+
+  final StatefulNavigationShell shell;
+
+  @override
+  ConsumerState<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends ConsumerState<AppShell> {
+  static const _margin = 14.0;
+
+  var _tucked = false;
+
+  /// Coming back to the app is often coming back to a connection.
+  late final AppLifecycleListener _lifecycle;
+
+  void _send() => ref.read(progressSyncProvider).send().ignore();
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _send);
+    _send();
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  /// On phones the dock makes room while the person scrolls down a page.
+  bool _onScroll(UserScrollNotification scroll) {
+    if (scroll.metrics.axis != Axis.vertical) return false;
+    final tucked = switch (scroll.direction) {
+      ScrollDirection.reverse => !isWide(context),
+      ScrollDirection.forward => false,
+      ScrollDirection.idle => _tucked,
+    };
+    if (tucked != _tucked) setState(() => _tucked = tucked);
+    return false;
+  }
+
+  void _select(int index) {
+    HapticFeedback.selectionClick().ignore();
+    setState(() => _tucked = false);
+    // Choosing the current tab again returns to its first screen.
+    widget.shell.goBranch(
+      index,
+      initialLocation: index == widget.shell.currentIndex,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final updates = ref.watch(availableUpdatesProvider).length;
+    final media = MediaQuery.of(context);
+    final typing = media.viewInsets.bottom > 0;
+    final hidden = typing || (_tucked && !media.accessibleNavigation);
+
+    return Scaffold(
+      body: Stack(
+        children: [
+          MediaQuery(
+            // Pages see the dock as part of the screen's own edge.
+            data: media.copyWith(
+              padding: media.padding.copyWith(
+                bottom: media.padding.bottom + Dock.height + _margin,
+              ),
+            ),
+            child: NotificationListener<UserScrollNotification>(
+              onNotification: _onScroll,
+              child: widget.shell,
+            ),
+          ),
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                _margin,
+                0,
+                _margin,
+                media.padding.bottom + _margin,
+              ),
+              child: AnimatedSlide(
+                offset: Offset(0, hidden ? 2 : 0),
+                duration: Motion.of(context, Motion.glide),
+                curve: hidden ? Curves.easeInOutCubic : Motion.spring,
+                child: Dock(
+                  index: widget.shell.currentIndex,
+                  onSelected: _select,
+                  // In the same order as the branches in `router.dart`.
+                  items: [
+                    const DockItem(
+                      'Home',
+                      Icons.home_outlined,
+                      Icons.home_rounded,
+                    ),
+                    const DockItem(
+                      'Discover',
+                      Icons.explore_outlined,
+                      Icons.explore_rounded,
+                    ),
+                    const DockItem(
+                      'History',
+                      Icons.history_rounded,
+                      Icons.history_rounded,
+                    ),
+                    DockItem(
+                      'Extensions',
+                      Icons.extension_outlined,
+                      Icons.extension_rounded,
+                      badge: updates,
+                    ),
+                    const DockItem(
+                      'Settings',
+                      Icons.tune_rounded,
+                      Icons.tune_rounded,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Holds the main screens and slides between them, in the direction of the
+/// dock. All of them stay alive, so each keeps its place.
+class BranchSwitcher extends StatefulWidget {
+  const BranchSwitcher({
+    super.key,
+    required this.index,
+    required this.children,
+  });
+
+  final int index;
+  final List<Widget> children;
+
+  @override
+  State<BranchSwitcher> createState() => _BranchSwitcherState();
+}
+
+class _BranchSwitcherState extends State<BranchSwitcher>
+    with SingleTickerProviderStateMixin {
+  late final _controller = AnimationController(
+    vsync: this,
+    duration: Motion.standard,
+    value: 1,
+  );
+  late final _arrive = CurvedAnimation(
+    parent: _controller,
+    curve: Motion.settle,
+  );
+
+  /// Gone before the arriving screen is halfway.
+  late final _leave = CurvedAnimation(
+    parent: _controller,
+    curve: const Interval(0, .4, curve: Curves.easeOut),
+  );
+  var _direction = 1.0;
+  int? _leaving;
+
+  @override
+  void didUpdateWidget(BranchSwitcher old) {
+    super.didUpdateWidget(old);
+    if (old.index == widget.index) return;
+    _direction = widget.index > old.index ? 1 : -1;
+    _leaving = old.index;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.value = 1;
+      _leaving = null;
+    } else {
+      _controller.forward(from: 0).then((_) {
+        if (mounted) setState(() => _leaving = null);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _arrive.dispose();
+    _leave.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      for (final (i, child) in widget.children.indexed)
+        _branch(
+          child,
+          active: i == widget.index,
+          leaving: i == _leaving && i != widget.index,
+        ),
+    ],
+  );
+
+  Widget _branch(Widget child, {required bool active, required bool leaving}) =>
+      Offstage(
+        offstage: !active && !leaving,
+        child: TickerMode(
+          enabled: active || leaving,
+          child: HeroMode(
+            // A cover can be on several screens; only the visible one may fly.
+            enabled: active,
+            child: ExcludeFocus(
+              excluding: !active,
+              child: IgnorePointer(
+                ignoring: !active,
+                child: FadeTransition(
+                  opacity: active ? _arrive : ReverseAnimation(_leave),
+                  child: SlideTransition(
+                    position: Tween(
+                      begin: Offset(active ? .08 * _direction : 0, 0),
+                      end: Offset(active ? 0 : -.08 * _direction, 0),
+                    ).animate(_arrive),
+                    child: child,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+}

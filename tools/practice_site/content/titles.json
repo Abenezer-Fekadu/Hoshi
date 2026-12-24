@@ -1,0 +1,294 @@
+{
+  "manga": [
+    {
+      "slug": "the-lamplighter-of-kasumi",
+      "title": "The Lamplighter of Kasumi",
+      "author": "Ren Aozora",
+      "synopsis": "A retired lamplighter discovers that one lamp in town refuses to go out, and that something at sea has been answering it.",
+      "genres": [
+        "Mystery",
+        "Slice of life"
+      ],
+      "status": "ongoing",
+      "updated": "2026-12-01"
+    },
+    {
+      "slug": "paper-fox-post-office",
+      "title": "Paper Fox Post Office",
+      "author": "Mio Tachibana",
+      "synopsis": "Letters nobody dared to send end up at a post office run by foxes. Their newest clerk has written one of them.",
+      "genres": [
+        "Fantasy",
+        "Comedy"
+      ],
+      "status": "ongoing",
+      "updated": "2026-07-08"
+    },
+    {
+      "slug": "nine-hundred-steps",
+      "title": "Nine Hundred Steps",
+      "author": "Haru Minase",
+      "synopsis": "Every morning Sota climbs nine hundred steps to a shrine with no name. This morning there are nine hundred and one.",
+      "genres": [
+        "Supernatural",
+        "Drama"
+      ],
+      "status": "completed",
+      "updated": "2026-02-15"
+    },
+    {
+      "slug": "salt-and-cedar",
+      "title": "Salt and Cedar",
+      "author": "Kei Yamabuki",
+      "synopsis": "Two rival carpenters have one winter to build a boat neither of them believes will float.",
+      "genres": [
+        "Drama",
+        "Historical"
+      ],
+      "status": "completed",
+      "updated": "2026-08-22"
+    },
+    {
+      "slug": "orbit-kitchen",
+      "title": "Orbit Kitchen",
+      "author": "Nao Shirakawa",
+      "synopsis": "The only noodle bar on a cargo station feeds pilots, smugglers and one very homesick robot.",
+      "genres": [
+        "Science fiction",
+        "Food"
+      ],
+      "status": "ongoing",
+      "updated": "2026-03-02"
+    },
+    {
+      "slug": "the-cartographers-cat",
+      "title": "The Cartographer's Cat",
+      "author": "Ren Aozora",
+      "synopsis": "A cat walks across a wet map and leaves four new islands behind. Somebody has to go and check.",
+      "genres": [
+        "Adventure",
+        "Comedy"
+      ],
+      "status": "ongoing",
+      "updated": "2026-09-09"
+    },
+    {
+      "slug": "quiet-thunder",
+      "title": "Quiet Thunder",
+      "author": "Itsuki Hanamori",
+      "synopsis": "A deaf drummer joins a festival troupe that is one member short and one scandal away from collapse.",
+      "genres": [
+        "Music",
+        "Drama"
+      ],
+      "status": "hiatus",
+      "updated": "2026-04-16"
+    },
+    {
+      "slug": "rain-department",
+      "title": "Rain Department",
+      "author": "Mio Tachibana",
+      "synopsis": "Civil servants schedule the weather. Trainee Aki has just approved the wrong storm.",
+      "genres": [
+        "Fantasy",
+        "Workplace"
+      ],
+      "status": "ongoing",
+      "updated": "2026-10-23"
+    },
+    {
+      "slug": "glasshouse-summer",
+      "title": "Glasshouse Summer",
+      "author": "Yui Kurose",
+      "synopsis": "Three classmates inherit an abandoned greenhouse and the debts growing inside it.",
+      "genres": [
+        "School",
+        "Slice of life"
+      ],
+      "status": "completed",
+      "updated": "2026-05-03"
+    },
+    {
+      "slug": "iron-persimmon",
+      "title": "Iron Persimmon",
+      "author": "Kei Yamabuki",
+      "synopsis": "A blacksmith who swore off swords is asked to forge a gate strong enough to end a war.",
+      "genres": [
+        "Historical",
+        "Action"
+      ],
+      "status": "ongoing",
+      "updated": "2026-11-10"
+    },
+    {
+      "slug": "moth-hour",
+      "title": "Moth Hour",
+      "author": "Itsuki Hanamori",
+      "synopsis": "Between two and three in the morning the city belongs to people who fell asleep on the last train.",
+      "genres": [
+        "Supernatural",
+        "Mystery"
+      ],
+      "status": "ongoing",
+      "updated": "2026-06-17"
+    },
+    {
+      "slug": "second-hand-stars",
+      "title": "Second Hand Stars",
+      "author": "Nao Shirakawa",
+      "synopsis": "A pawn shop buys back wishes that did not work out. No refunds, limited exchanges.",
+      "genres": [
+        "Fantasy",
+        "Slice of life"
+      ],
+      "status": "hiatus",
+      "updated": "2026-12-24"
+    }
+  ],
+  "anime": [
+    {
+      "slug": "harbor-of-slow-light",
+      "title": "Harbor of Slow Light",
+      "author": "Studio Tsukimi",
+      "synopsis": "A lighthouse keeper's daughter pilots the last night ferry between islands that move with the tide.",
+      "genres": [
+        "Adventure",
+        "Fantasy"
+      ],
+      "status": "ongoing",
+      "updated": "2026-12-01"
+    },
+    {
+      "slug": "tide-runner-umi",
+      "title": "Tide Runner Umi",
+      "author": "Studio Tsukimi",
+      "synopsis": "Umi delivers parcels by racing the tide. The tide has started to race back.",
+      "genres": [
+        "Action",
+        "Sports"
+      ],
+      "status": "ongoing",
+      "updated": "2026-07-08"
+    },
+    {
+      "slug": "midnight-botanical",
+      "title": "Midnight Botanical",
+      "author": "Kagerou Works",
+      "synopsis": "The night shift at a botanical garden cares for plants that bloom only for people with secrets.",
+      "genres": [
+        "Mystery",
+        "Slice of life"
+      ],
+      "status": "completed",
+      "updated": "2026-02-15"
+    },
+    {
+      "slug": "signal-hill",
+      "title": "Signal Hill",
+      "author": "Kagerou Works",
+      "synopsis": "Four radio club members pick up a broadcast from their own school, forty years from now.",
+      "genres": [
+        "Science fiction",
+        "School"
+      ],
+      "status": "completed",
+      "updated": "2026-08-22"
+    },
+    {
+      "slug": "the-last-kite-season",
+      "title": "The Last Kite Season",
+      "author": "Studio Tsukimi",
+      "synopsis": "A village where kites carry messages to the dead prepares for its final windy autumn.",
+      "genres": [
+        "Drama",
+        "Supernatural"
+      ],
+      "status": "completed",
+      "updated": "2026-03-02"
+    },
+    {
+      "slug": "copperwing",
+      "title": "Copperwing",
+      "author": "Hinode Line",
+      "synopsis": "An apprentice mechanic repairs a flying machine that remembers its first pilot.",
+      "genres": [
+        "Adventure",
+        "Mecha"
+      ],
+      "status": "ongoing",
+      "updated": "2026-09-09"
+    },
+    {
+      "slug": "snowmelt-street",
+      "title": "Snowmelt Street",
+      "author": "Hinode Line",
+      "synopsis": "Neighbours on one street dig each other out after the longest winter anyone can remember.",
+      "genres": [
+        "Slice of life",
+        "Comedy"
+      ],
+      "status": "ongoing",
+      "updated": "2026-04-16"
+    },
+    {
+      "slug": "echo-valley-express",
+      "title": "Echo Valley Express",
+      "author": "Studio Tsukimi",
+      "synopsis": "The train stops wherever somebody is waiting, whether or not there is a station.",
+      "genres": [
+        "Fantasy",
+        "Adventure"
+      ],
+      "status": "ongoing",
+      "updated": "2026-10-23"
+    },
+    {
+      "slug": "blue-hour-detectives",
+      "title": "Blue Hour Detectives",
+      "author": "Kagerou Works",
+      "synopsis": "Two detectives solve only the crimes that happen in the twenty minutes after sunset.",
+      "genres": [
+        "Mystery",
+        "Comedy"
+      ],
+      "status": "ongoing",
+      "updated": "2026-05-03"
+    },
+    {
+      "slug": "garden-on-the-moon",
+      "title": "Garden on the Moon",
+      "author": "Hinode Line",
+      "synopsis": "The first lunar gardener has eleven tomato plants, one watering can and no replacement crew.",
+      "genres": [
+        "Science fiction",
+        "Drama"
+      ],
+      "status": "hiatus",
+      "updated": "2026-11-10"
+    },
+    {
+      "slug": "drum-of-the-mountain",
+      "title": "Drum of the Mountain",
+      "author": "Hinode Line",
+      "synopsis": "A mountain has a heartbeat. This spring it skips.",
+      "genres": [
+        "Fantasy",
+        "Music"
+      ],
+      "status": "ongoing",
+      "updated": "2026-06-17"
+    },
+    {
+      "slug": "lantern-parade",
+      "title": "Lantern Parade",
+      "author": "Studio Tsukimi",
+      "synopsis": "Once a year lost things walk home by lantern light. Hana has lost a brother.",
+      "genres": [
+        "Supernatural",
+        "Drama"
+      ],
+      "status": "completed",
+      "updated": "2026-12-24"
+    }
+  ]
+}

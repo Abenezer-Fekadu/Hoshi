@@ -1,0 +1,182 @@
+import '../json.dart';
+
+enum MediaType {
+  anime,
+  manga;
+
+  static MediaType parse(Object? value) => switch (value) {
+    'anime' => anime,
+    'manga' => manga,
+    _ => throw FormatException('type must be "anime" or "manga", got: $value'),
+  };
+}
+
+/// A URL plus the HTTP headers needed to load it (many sites check Referer).
+class RemoteFile {
+  const RemoteFile(this.url, {this.headers = const {}});
+
+  factory RemoteFile.fromJson(Object? value) {
+    final json = asJson(value, 'file');
+    return RemoteFile(json.httpUri('url'), headers: json.stringMap('headers'));
+  }
+
+  final Uri url;
+  final Map<String, String> headers;
+}
+
+/// One title in a list: just enough to draw a poster.
+class MediaEntry {
+  const MediaEntry({
+    required this.id,
+    required this.type,
+    required this.title,
+    this.cover,
+  });
+
+  factory MediaEntry.fromJson(Object? value) {
+    final json = asJson(value, 'entry');
+    final cover = json['cover'];
+    return MediaEntry(
+      id: json.string('id'),
+      type: MediaType.parse(json['type']),
+      title: json.string('title'),
+      // A bare string is accepted because most covers need no headers.
+      cover: switch (cover) {
+        null || '' => null,
+        String() => RemoteFile(json.httpUri('cover')),
+        _ => RemoteFile.fromJson(cover),
+      },
+    );
+  }
+
+  /// Meaningful only to the source that produced it. Usually a URL path.
+  final String id;
+  final MediaType type;
+  final String title;
+  final RemoteFile? cover;
+}
+
+class MediaPage {
+  const MediaPage({required this.entries, required this.hasNextPage});
+
+  factory MediaPage.fromJson(Object? value) {
+    final json = asJson(value, 'page');
+    return MediaPage(
+      entries: json.list('entries').map(MediaEntry.fromJson).toList(),
+      hasNextPage: json['hasNextPage'] == true,
+    );
+  }
+
+  final List<MediaEntry> entries;
+  final bool hasNextPage;
+}
+
+enum PublishStatus { ongoing, completed, hiatus, unknown }
+
+/// An episode or a chapter.
+class MediaUnit {
+  const MediaUnit({
+    required this.id,
+    required this.title,
+    this.number,
+    this.publishedAt,
+  });
+
+  factory MediaUnit.fromJson(Object? value) {
+    final json = asJson(value, 'unit');
+    final date = json.stringOrNull('publishedAt');
+    return MediaUnit(
+      id: json.string('id'),
+      title: json.string('title'),
+      number: json.numberOrNull('number'),
+      publishedAt: date == null ? null : DateTime.tryParse(date),
+    );
+  }
+
+  final String id;
+  final String title;
+
+  /// A double because "chapter 10.5" is common.
+  final double? number;
+  final DateTime? publishedAt;
+}
+
+/// Everything shown on a title's own page.
+class MediaDetails {
+  const MediaDetails({
+    required this.entry,
+    this.description,
+    this.author,
+    this.genres = const [],
+    this.status = PublishStatus.unknown,
+    this.webUrl,
+    this.units = const [],
+  });
+
+  factory MediaDetails.fromJson(Object? value) {
+    final json = asJson(value, 'details');
+    return MediaDetails(
+      entry: MediaEntry.fromJson(json),
+      description: json.stringOrNull('description'),
+      author: json.stringOrNull('author'),
+      genres: json.strings('genres'),
+      status:
+          PublishStatus.values.asNameMap()[json['status']] ??
+          PublishStatus.unknown,
+      webUrl: json.httpUriOrNull('webUrl'),
+      units: json.list('units').map(MediaUnit.fromJson).toList(),
+    );
+  }
+
+  final MediaEntry entry;
+  final String? description;
+  final String? author;
+  final List<String> genres;
+  final PublishStatus status;
+  final Uri? webUrl;
+
+  /// In reading or watching order, first one first.
+  final List<MediaUnit> units;
+}
+
+class SubtitleTrack {
+  const SubtitleTrack({required this.file, required this.label, this.language});
+
+  factory SubtitleTrack.fromJson(Object? value) {
+    final json = asJson(value, 'subtitle');
+    return SubtitleTrack(
+      file: RemoteFile.fromJson(value),
+      label: json.string('label'),
+      language: json.stringOrNull('language'),
+    );
+  }
+
+  final RemoteFile file;
+  final String label;
+  final String? language;
+}
+
+/// One playable version of an episode.
+class VideoStream {
+  const VideoStream({
+    required this.file,
+    required this.label,
+    this.height,
+    this.subtitles = const [],
+  });
+
+  factory VideoStream.fromJson(Object? value) {
+    final json = asJson(value, 'stream');
+    return VideoStream(
+      file: RemoteFile.fromJson(value),
+      label: json.string('label'),
+      height: json.numberOrNull('height')?.toInt(),
+      subtitles: json.list('subtitles').map(SubtitleTrack.fromJson).toList(),
+    );
+  }
+
+  final RemoteFile file;
+  final String label;
+  final int? height;
+  final List<SubtitleTrack> subtitles;
+}

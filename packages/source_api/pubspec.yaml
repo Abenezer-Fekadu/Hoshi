@@ -1,0 +1,9 @@
+name: source_api
+description: The contract between the Hoshi app and anything that can supply anime or manga.
+version: 0.1.0
+publish_to: none
+resolution: workspace
+environment:
+  sdk: ^3.12.0
+dev_dependencies:
+  test: ^1.25.0

@@ -1,0 +1,20 @@
+name: extension_engine
+description: Runs JavaScript extensions in a sandbox and installs them from repositories.
+version: 0.1.0
+publish_to: none
+resolution: workspace
+environment:
+  sdk: ^3.12.0
+  flutter: ">=3.44.0"
+dependencies:
+  crypto: ^3.0.6
+  flutter:
+    sdk: flutter
+  html: ^0.15.6
+  http: ^1.6.0
+  jsf: ^1.2.1
+  source_api: any
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  practice_site: any

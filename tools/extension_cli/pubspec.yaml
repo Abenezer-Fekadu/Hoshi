@@ -1,0 +1,11 @@
+name: extension_cli
+description: Checks extensions and builds the repository index.
+version: 0.1.0
+publish_to: none
+resolution: workspace
+environment:
+  sdk: ^3.12.0
+dependencies:
+  crypto: ^3.0.6
+  path: ^1.9.0
+  source_api: any

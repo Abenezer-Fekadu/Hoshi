@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sign-ins are encrypted with a key that never leaves the phone, so a copy
+     could not be read on another one. For Android 11 and older. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="." />
+</full-backup-content>

@@ -1,0 +1,32 @@
+{
+  "id": "tsukimi",
+  "name": "Tsukimi",
+  "version": 1,
+  "apiVersion": 1,
+  "language": "en",
+  "types": ["anime", "manga"],
+  "description": "The practice site that ships with Hoshi. Original art, made to be scraped.",
+  "author": "Hoshi",
+  "icon": "月",
+  "hosts": [],
+  "minRequestIntervalMs": 100,
+  "settings": [
+    {
+      "key": "baseUrl",
+      "type": "url",
+      "title": "Site address",
+      "description": "Where the practice site is running.",
+      "default": "http://localhost:8080"
+    },
+    {
+      "key": "quality",
+      "type": "select",
+      "title": "Preferred video quality",
+      "default": "720p",
+      "options": [
+        { "value": "720p", "label": "720p" },
+        { "value": "360p", "label": "360p" }
+      ]
+    }
+  ]
+}

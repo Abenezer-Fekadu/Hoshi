@@ -1,0 +1,195 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:practice_site/practice_site.dart';
+import 'package:source_api/source_api.dart' show MediaType;
+import 'package:test/test.dart';
+import 'package:tracker_api/tracker_api.dart';
+
+/// Answers every request with [body].
+AniList answering(
+  Object? body, {
+  int status = 200,
+  Map<String, String>? headers,
+}) => AniList(
+  MockClient(
+    (_) async => http.Response(
+      jsonEncode(body),
+      status,
+      headers: {'content-type': 'application/json', ...?headers},
+    ),
+  ),
+);
+
+Matcher failsWith(String message) => throwsA(
+  isA<TrackerException>().having(
+    (e) => e.message,
+    'message',
+    contains(message),
+  ),
+);
+
+void main() {
+  group('with the stand-in', () {
+    late HttpServer server;
+    late AniList anilist;
+    const token = 'practice-token';
+
+    setUp(() async {
+      final root = Directory.current.path.split('/packages/').first;
+      server = await servePracticeSite(
+        contentDir: '$root/tools/practice_site/content',
+      );
+      anilist = AniList(
+        http.Client(),
+        endpoint: Uri.parse('http://localhost:${server.port}/anilist'),
+      );
+    });
+    tearDown(() => server.close(force: true));
+
+    test('finds, lists, changes and removes', () async {
+      final shelves = await anilist.shelves(MediaType.anime);
+      expect(shelves.keys, Shelf.values);
+      expect(shelves[Shelf.trending], isNotEmpty);
+
+      final found = await anilist.search('copperwing', MediaType.anime, 1);
+      final id = found.media.single.ids.anilist;
+      final details = await anilist.details(id);
+      expect(details.media.unitCount, 3);
+      expect(details.related.first.relation, 'Sequel');
+
+      final account = await anilist.account(token);
+      Future<ListEntry?> entry() async => (await anilist.list(
+        token,
+        account,
+        MediaType.anime,
+      )).where((item) => item.media.ids.anilist == id).firstOrNull?.entry;
+      final before = (await entry())!;
+      await anilist.save(token, id, score: 80);
+      final after = (await entry())!;
+      expect((after.score, after.progress), (80, before.progress));
+      await anilist.remove(token, after.id);
+      expect(await entry(), isNull);
+      expect((await anilist.state(token, id)).entry, isNull);
+    });
+
+    test('says when the sign-in is not accepted', () async {
+      await expectLater(
+        anilist.account('old'),
+        throwsA(isA<TrackerException>().having((e) => e.signedOut, '', true)),
+      );
+    });
+  });
+
+  test('stops asking when told to wait', () async {
+    var requests = 0;
+    final anilist = AniList(
+      MockClient((_) async {
+        requests++;
+        return http.Response('{}', 429, headers: {'retry-after': '30'});
+      }),
+    );
+    await expectLater(anilist.details(1), failsWith('30 seconds'));
+    await expectLater(anilist.details(1), failsWith('seconds'));
+    expect(requests, 1);
+  });
+
+  test('never throws anything but its own exception', () async {
+    await expectLater(answering('?').details(1), failsWith('understand'));
+    await expectLater(
+      answering({
+        'data': {
+          'Media': {'type': 'ANIME'},
+        },
+      }).details(1),
+      failsWith('understand'),
+    );
+    await expectLater(
+      answering({
+        'data': null,
+        'errors': [
+          {'message': 'Not Found.', 'status': 404},
+        ],
+      }, status: 404).details(1),
+      failsWith('does not have'),
+    );
+    await expectLater(
+      AniList(MockClient((_) => throw http.ClientException('x'))).details(1),
+      failsWith('connection'),
+    );
+  });
+
+  test('tidies descriptions and leaves adult titles out', () async {
+    Map<String, Object?> media(int id, {bool adult = false}) => {
+      'id': id,
+      'type': 'MANGA',
+      'title': {'romaji': 'M$id'},
+      'isAdult': adult,
+    };
+    final details = await answering({
+      'data': {
+        'Media': {
+          ...media(1),
+          'description':
+              'A <i>cat</i> &amp; a dog.<br><br>\nMore.~!They win!~ (Source: X)',
+          'chapters': 12,
+          'relations': {
+            'edges': [
+              {'relationType': 'SIDE_STORY', 'node': media(2)},
+              {'relationType': 'OTHER', 'node': media(3, adult: true)},
+            ],
+          },
+          'recommendations': {
+            'nodes': [
+              {'mediaRecommendation': null},
+              {'mediaRecommendation': media(4)},
+            ],
+          },
+        },
+      },
+    }).details(1);
+    expect(details.description, 'A cat & a dog.\n\nMore. (Source: X)');
+    expect(details.media.unitCount, 12);
+    expect(details.related.map((r) => r.relation), ['Side story']);
+    expect(details.recommended, hasLength(1));
+  });
+
+  test('a list in several parts is put together without repeats', () async {
+    Map<String, Object?> entry(int id) => {
+      'id': id,
+      'status': 'CURRENT',
+      'progress': id,
+      'score': 0,
+      'updatedAt': id,
+      'media': {'id': id, 'type': 'ANIME', 'title': <String, Object?>{}},
+    };
+    final anilist = AniList(
+      MockClient((request) async {
+        final chunk = jsonDecode(request.body)['variables']['chunk'] as int;
+        return http.Response(
+          jsonEncode({
+            'data': {
+              'MediaListCollection': {
+                'hasNextChunk': chunk == 1,
+                'lists': [
+                  {
+                    'entries': [entry(1), if (chunk == 2) entry(2)],
+                  },
+                ],
+              },
+            },
+          }),
+          200,
+        );
+      }),
+    );
+    final list = await anilist.list(
+      't',
+      const Account(id: 1, name: 'x'),
+      MediaType.anime,
+    );
+    expect(list.map((item) => item.entry.id), [2, 1]);
+  });
+}

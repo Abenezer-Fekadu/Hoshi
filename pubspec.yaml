@@ -1,0 +1,13 @@
+name: hoshi_workspace
+publish_to: none
+environment:
+  sdk: ^3.12.0
+workspace:
+  - apps/hoshi
+  - packages/source_api
+  - packages/tracker_api
+  - packages/extension_engine
+  - tools/practice_site
+  - tools/extension_cli
+dev_dependencies:
+  lints: ^6.0.0

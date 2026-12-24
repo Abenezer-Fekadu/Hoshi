@@ -1,0 +1,143 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:extension_engine/extension_engine.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:practice_site/practice_site.dart';
+import 'package:source_api/source_api.dart';
+
+/// Installs the first extension from its repository and runs it against the
+/// real practice site: nothing here is mocked.
+void main() {
+  late HttpServer server;
+  late String site;
+  late SourceManifest manifest;
+  late String script;
+  late JsMediaSource source;
+
+  setUpAll(() async {
+    server = await servePracticeSite(
+      contentDir: '../../tools/practice_site/content',
+      extensionsDir: '../../extensions',
+    );
+    site = 'http://localhost:${server.port}';
+    final client = RepositoryClient(http.Client());
+    final index = await client.fetchIndex(
+      Uri.parse('$site/extensions/index.json'),
+    );
+    final listing = index.extensions.singleWhere(
+      (e) => e.manifest.id == 'tsukimi',
+    );
+    manifest = listing.manifest;
+    script = await client.download(listing);
+  });
+  tearDownAll(() => server.close(force: true));
+
+  JsMediaSource load([Map<String, String> settings = const {}]) =>
+      JsMediaSource.load(
+        manifest: manifest,
+        script: script,
+        settings: {'baseUrl': site, ...settings},
+      );
+  setUp(() => source = load());
+  tearDown(() => source.dispose());
+
+  for (final type in MediaType.values) {
+    test('pages through every $type title once', () async {
+      final ids = <String>[];
+      var page = 1;
+      while (true) {
+        final result = await source.browse(SourceListing.popular, type, page++);
+        ids.addAll(result.entries.map((e) => e.id));
+        expect(result.entries.map((e) => e.type), everyElement(type));
+        if (!result.hasNextPage) break;
+      }
+      expect(ids, hasLength(12));
+      expect(ids.toSet(), hasLength(12));
+    });
+
+    test('every $type cover and detail page loads', () async {
+      final page = await source.browse(SourceListing.latest, type, 1);
+      for (final entry in page.entries) {
+        expect((await http.get(entry.cover!.url)).statusCode, 200);
+        final details = await source.details(entry.id, type);
+        expect(details.entry.title, entry.title);
+        expect(details.description, isNotEmpty);
+        expect(details.genres, isNotEmpty);
+        expect(details.status, isNot(PublishStatus.unknown));
+        expect(details.units.map((u) => u.number), [1, 2, 3]);
+        expect(details.units.first.publishedAt, DateTime(2026, 6, 11));
+      }
+    });
+  }
+
+  test('search finds titles and handles no results', () async {
+    final found = await source.search('moth', MediaType.manga, 1);
+    expect(found.entries.single.title, 'Moth Hour');
+    final none = await source.search('zz & zz', MediaType.manga, 1);
+    expect(none.entries, isEmpty);
+  });
+
+  test('chapter images load only with the headers it supplies', () async {
+    final pages = await source.pages('/manga/moth-hour/2');
+    expect(pages, hasLength(5));
+    final first = pages.first;
+    expect((await http.get(first.url)).statusCode, 403);
+    final image = await http.get(first.url, headers: first.headers);
+    expect(image.headers['content-type'], 'image/jpeg');
+  });
+
+  test('streams honour the quality setting and carry subtitles', () async {
+    final best = await source.streams('/anime/copperwing/1');
+    expect(best.map((s) => s.label), ['720p', '360p']);
+    expect(best.first.subtitles.map((s) => s.label), ['English', 'Français']);
+    final video = await http.get(
+      best.first.file.url,
+      headers: {...best.first.file.headers, 'range': 'bytes=0-9'},
+    );
+    expect(video.statusCode, 206);
+
+    final small = load({'quality': '360p'});
+    addTearDown(small.dispose);
+    expect((await small.streams('/anime/copperwing/1')).first.label, '360p');
+  });
+
+  test('a missing title gives a readable error', () {
+    expect(
+      source.details('/manga/nope', MediaType.manga),
+      throwsA(
+        isA<SourceException>().having(
+          (e) => e.message,
+          'message',
+          contains('HTTP 404'),
+        ),
+      ),
+    );
+  });
+
+  test('parallel calls do not disturb each other', () async {
+    final results = await Future.wait([
+      for (final slug in ['moth-hour', 'orbit-kitchen', 'quiet-thunder'])
+        source.details('/manga/$slug', MediaType.manga),
+    ]);
+    expect(results.map((d) => d.entry.title), [
+      'Moth Hour',
+      'Orbit Kitchen',
+      'Quiet Thunder',
+    ]);
+  });
+
+  test('the published index matches the extension files', () {
+    final result = Process.runSync('dart', [
+      'run',
+      'extension_cli:build_index',
+      '--check',
+    ], workingDirectory: Directory('../..').absolute.path);
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    expect(
+      jsonDecode(File('../../extensions/index.json').readAsStringSync()),
+      isA<Map<String, Object?>>(),
+    );
+  });
+}

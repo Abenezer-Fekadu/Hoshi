@@ -1,0 +1,11 @@
+name: practice_site
+description: A small anime and manga website with original art, made to be scraped.
+version: 0.1.0
+publish_to: none
+resolution: workspace
+environment:
+  sdk: ^3.12.0
+dependencies:
+  path: ^1.9.0
+  shelf: ^1.4.2
+  shelf_static: ^1.1.3

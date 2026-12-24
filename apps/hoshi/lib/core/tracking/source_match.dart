@@ -1,0 +1,70 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:source_api/source_api.dart';
+import 'package:tracker_api/tracker_api.dart';
+
+import '../preferences/preferences.dart';
+import '../sources/extension_service.dart';
+import '../sources/source_providers.dart';
+import 'catalogue_providers.dart';
+import 'links.dart';
+import 'title_match.dart';
+
+/// The extensions that can be asked for anime or manga.
+final sourcesForProvider = FutureProvider.autoDispose
+    .family<List<InstalledExtension>, MediaType>((ref, type) async {
+      final installed = await ref.watch(installedExtensionsProvider.future);
+      return [
+        for (final extension in installed)
+          if (extension.enabled && extension.manifest.types.contains(type))
+            extension,
+      ];
+    });
+
+typedef CatalogKey = ({MediaType type, int id});
+
+/// The extension to use for a title: the one chosen for it before, else the
+/// person's default, else the first. Null when none is installed.
+final chosenSourceProvider = FutureProvider.autoDispose
+    .family<InstalledExtension?, CatalogKey>((ref, key) async {
+      final preferred = ref.watch(
+        preferencesProvider.select((p) => p.sources[key.type]),
+      );
+      final sources = await ref.watch(sourcesForProvider(key.type).future);
+      final links = await ref.watch(linksOfProvider(key).future);
+      for (final id in [for (final link in links) link.sourceId, preferred]) {
+        for (final source in sources) {
+          if (source.id == id) return source;
+        }
+      }
+      return sources.firstOrNull;
+    });
+
+typedef MatchKey = ({CatalogKey media, String sourceId});
+
+/// The title at a source that is the same as a catalogue title. Looks for it
+/// the first time and remembers the answer. Null when it was not found.
+final sourceTitleProvider = FutureProvider.autoDispose
+    .family<TitleKey?, MatchKey>((ref, key) async {
+      final links = await ref.watch(linksOfProvider(key.media).future);
+      final known = links.where((l) => l.sourceId == key.sourceId).firstOrNull;
+      if (known != null) return known.key;
+
+      final CatalogDetails(:media) = await ref.watch(
+        catalogDetailsProvider(key.media.id).future,
+      );
+      final source = await ref.watch(sourceProvider(key.sourceId).future);
+      final entry = await findAtSource(source, media.type, media.titles.all);
+      if (entry == null) return null;
+      final title = (
+        sourceId: key.sourceId,
+        entryId: entry.id,
+        type: entry.type,
+      );
+      if (!ref.mounted) return title;
+      // Two seasons can look alike. One that is taken is left alone, and the
+      // person can still choose it.
+      final repository = ref.read(linkRepositoryProvider);
+      if (await repository.watchLink(title).first != null) return null;
+      await repository.set(title, media.ids);
+      return title;
+    });

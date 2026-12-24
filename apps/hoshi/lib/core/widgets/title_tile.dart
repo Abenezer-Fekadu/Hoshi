@@ -1,0 +1,204 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/theme.dart';
+import 'cover_flight.dart';
+import 'motion.dart';
+import 'remote_image.dart';
+
+/// A cover with the title below, used in every grid and shelf.
+class TitleTile extends StatelessWidget {
+  const TitleTile({
+    super.key,
+    required this.flight,
+    required this.onTap,
+    this.badge,
+    this.progress,
+  });
+
+  /// Height added below the cover: a gap and two lines of text.
+  static const double labelHeight = 52;
+
+  final CoverFlight flight;
+  final VoidCallback onTap;
+
+  /// A few characters in the corner of the cover.
+  final String? badge;
+
+  /// From 0 to 1, drawn along the bottom of the cover.
+  final double? progress;
+
+  @override
+  Widget build(BuildContext context) => Pressable(
+    onTap: onTap,
+    label: badge == null ? flight.title : '${flight.title}, $badge',
+    radius: 20,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Stack(
+          children: [
+            CoverImage(
+              cover: flight.cover,
+              title: flight.title,
+              heroTag: flight.tag,
+            ),
+            if (badge != null)
+              Positioned(
+                left: 8,
+                bottom: progress == null ? 8 : 24,
+                child: _Badge(badge!),
+              ),
+            if (progress != null)
+              Positioned(
+                left: 10,
+                right: 10,
+                bottom: 10,
+                child: LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 5,
+                  borderRadius: BorderRadius.circular(3),
+                  backgroundColor: const Color(0xA60B0D12),
+                ),
+              ),
+          ],
+        ),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
+            child: Text(
+              flight.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _Badge extends StatelessWidget {
+  const _Badge(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: const Color(0xD90B0D12),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      child: Text(
+        text,
+        style: Theme.of(context).textTheme.labelMedium
+            ?.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
+      ),
+    ),
+  );
+}
+
+/// Space the label needs at the person's chosen text size.
+double _labelHeight(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(TitleTile.labelHeight - 10) + 10;
+
+/// A responsive grid of [TitleTile]s, as a sliver.
+class TitleGrid extends StatefulWidget {
+  const TitleGrid({super.key, required this.count, required this.itemBuilder});
+
+  final int count;
+  final Widget Function(int index) itemBuilder;
+
+  @override
+  State<TitleGrid> createState() => _TitleGridState();
+}
+
+class _TitleGridState extends State<TitleGrid> {
+  /// Only the first screenful makes an entrance. Tiles that are scrolled to
+  /// should simply be there.
+  final _sinceShown = Stopwatch()..start();
+
+  @override
+  Widget build(BuildContext context) => SliverPadding(
+    // The space above is for tiles growing under the mouse.
+    padding: const EdgeInsets.fromLTRB(gutter, 6, gutter, 0),
+    sliver: SliverLayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.crossAxisExtent;
+        final gap = width < 600 ? 14.0 : 22.0;
+        // Three across on a phone, then as many as fit comfortably.
+        final columns = ((width + gap) / (width < 600 ? 122 : 190))
+            .floor()
+            .clamp(2, 10);
+        final tileWidth = (width - gap * (columns - 1)) / columns;
+        return SliverGrid.builder(
+          itemCount: widget.count,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: columns,
+            crossAxisSpacing: gap,
+            mainAxisSpacing: 14,
+            mainAxisExtent: tileWidth * 1.5 + _labelHeight(context),
+          ),
+          itemBuilder: (context, index) {
+            final tile = widget.itemBuilder(index);
+            return _sinceShown.elapsedMilliseconds < 400
+                ? Entrance(index: index, child: tile)
+                : tile;
+          },
+        );
+      },
+    ),
+  );
+}
+
+/// The outline of a [TitleGrid] while its titles are on their way.
+class TitleGridSkeleton extends StatelessWidget {
+  const TitleGridSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) => CustomScrollView(
+    physics: const NeverScrollableScrollPhysics(),
+    slivers: [
+      TitleGrid(
+        count: 18,
+        itemBuilder: (_) => const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AspectRatio(aspectRatio: 2 / 3, child: Skeleton()),
+            SizedBox(height: 12),
+            Skeleton(width: 84, height: 12, radius: 6),
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
+/// One row of [TitleTile]s that scrolls sideways.
+class TitleShelf extends StatelessWidget {
+  const TitleShelf({super.key, required this.count, required this.itemBuilder});
+
+  static const double _tileWidth = 132;
+
+  final int count;
+  final Widget Function(int index) itemBuilder;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: _tileWidth * 1.5 + _labelHeight(context),
+    child: ListView.separated(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: gutter),
+      itemCount: count,
+      // Tiles grow a little under the mouse.
+      clipBehavior: Clip.none,
+      separatorBuilder: (_, _) => const SizedBox(width: 14),
+      itemBuilder: (context, index) => SizedBox(
+        width: _tileWidth,
+        child: Entrance(index: index, child: itemBuilder(index)),
+      ),
+    ),
+  );
+}
