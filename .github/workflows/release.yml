@@ -41,6 +41,12 @@ jobs:
           base64 --decode <<<"$KEYSTORE_BASE64" > "$HOSHI_KEYSTORE"
           tools/build_apk.sh
           rm "$HOSHI_KEYSTORE"
+      - name: Check that it is signed with the key of the versions before it
+        # Android refuses an update signed with another one.
+        run: |
+          signer=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$signer" verify --print-certs dist/*.apk | tee "$RUNNER_TEMP/certs"
+          grep -q c28e170166bee3415362351bfee8ef26e212303cec2a3c66855becbbcd39783c "$RUNNER_TEMP/certs"
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
