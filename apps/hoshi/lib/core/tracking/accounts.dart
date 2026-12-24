@@ -44,7 +44,9 @@ final clientIdProvider = Provider<String>((ref) {
   if (_practiceUrl.isNotEmpty) return 'practice';
   return _builtInClientId.isNotEmpty
       ? _builtInClientId
-      : ref.watch(preferencesProvider.select((p) => p.anilistClientId));
+      : ref.watch(
+          preferencesProvider.select((p) => p.get(Settings.anilistClientId)),
+        );
 });
 
 /// Where sign-ins are kept: the keychain or keystore of the device.

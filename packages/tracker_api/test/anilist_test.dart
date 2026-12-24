@@ -67,9 +67,31 @@ void main() {
         MediaType.anime,
       )).where((item) => item.media.ids.anilist == id).firstOrNull?.entry;
       final before = (await entry())!;
-      await anilist.save(token, id, score: 80);
+      final day = DateTime(2026, 4, 9);
+      await anilist.save(
+        token,
+        id,
+        ListChange(
+          score: 80,
+          repeats: 2,
+          startedOn: (date: day),
+          notes: 'With Mika',
+          isPrivate: true,
+        ),
+      );
       final after = (await entry())!;
       expect((after.score, after.progress), (80, before.progress));
+      expect((after.repeats, after.startedOn), (2, day));
+      expect((after.notes, after.isPrivate), ('With Mika', true));
+
+      await anilist.save(
+        token,
+        id,
+        const ListChange(startedOn: (date: null), notes: ''),
+      );
+      final cleared = (await entry())!;
+      expect((cleared.startedOn, cleared.notes), (null, ''));
+      expect((cleared.score, cleared.repeats), (80, 2));
       await anilist.remove(token, after.id);
       expect(await entry(), isNull);
       expect((await anilist.state(token, id)).entry, isNull);
@@ -135,6 +157,11 @@ void main() {
           'description':
               'A <i>cat</i> &amp; a dog.<br><br>\nMore.~!They win!~ (Source: X)',
           'chapters': 12,
+          'externalLinks': [
+            {'site': 'Shop', 'url': 'https://a.com/1', 'language': 'French'},
+            {'site': 'Gone', 'url': 'https://b.com', 'isDisabled': true},
+            {'site': 'Typo', 'url': 'not a link'},
+          ],
           'relations': {
             'edges': [
               {'relationType': 'SIDE_STORY', 'node': media(2)},
@@ -152,6 +179,9 @@ void main() {
     }).details(1);
     expect(details.description, 'A cat & a dog.\n\nMore. (Source: X)');
     expect(details.media.unitCount, 12);
+    expect(details.links, [
+      (name: 'Shop (French)', url: Uri.parse('https://a.com/1')),
+    ]);
     expect(details.related.map((r) => r.relation), ['Side story']);
     expect(details.recommended, hasLength(1));
   });

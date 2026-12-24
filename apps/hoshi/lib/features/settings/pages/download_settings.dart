@@ -1,0 +1,74 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../app/router.dart';
+import '../../../core/downloads/downloads.dart';
+import '../../../core/format.dart';
+import '../../../core/preferences/preferences.dart';
+import '../settings_widgets.dart';
+
+class DownloadSettingsPage extends ConsumerWidget {
+  const DownloadSettingsPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final items = ref.watch(downloadsProvider).value ?? const <DownloadItem>[];
+    final bytes = items.fold(0, (sum, item) => sum + item.row.bytes);
+    return SettingsScaffold(
+      title: 'Downloads',
+      children: [
+        SettingsSection(null, [
+          LinkRow(
+            'On this device',
+            subtitle: items.isEmpty
+                ? 'Nothing yet'
+                : '${items.length} episodes and chapters, '
+                      '${formatBytes(bytes)}',
+            onTap: () => context.push(Routes.downloads),
+          ),
+        ]),
+        SettingsSection(
+          'Downloading',
+          [
+            if (knowsMobileData)
+              const ToggleRow(
+                Settings.wifiOnly,
+                'Only on Wi-Fi',
+                subtitle: 'Waits instead of using mobile data',
+              ),
+            PillRow(Settings.atOnce, 'At the same time', {
+              for (final count in Settings.atOnce.options)
+                count: plainNumber(count),
+            }, width: 48),
+            PillRow(Settings.pagesAtOnce, 'Pages at the same time', {
+              for (final count in Settings.pagesAtOnce.options)
+                count: plainNumber(count),
+            }, width: 48),
+            PillRow(Settings.downloadQuality, 'Episodes in', {
+              for (final quality in VideoQuality.values) quality: quality.label,
+            }, width: 92),
+          ],
+          note:
+              'Hoshi downloads while it is open. It goes on where it '
+              'stopped the next time you open it.',
+        ),
+        SettingsSection(
+          'Without asking',
+          [
+            PillRow(Settings.downloadAhead, 'Download ahead', {
+              for (final count in Settings.downloadAhead.options)
+                count: count == 0 ? 'Off' : plainNumber(count),
+            }, width: 52),
+            PillRow(Settings.deleteFinished, 'After finishing', {
+              for (final wish in DeleteFinished.values) wish: wish.label,
+            }, width: 92),
+          ],
+          note:
+              'Download ahead keeps the next ones ready when you open an '
+              'episode or chapter.',
+        ),
+      ],
+    );
+  }
+}

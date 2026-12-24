@@ -44,7 +44,7 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
 
   @override
   Widget build(BuildContext context) {
-    final type = ref.watch(preferencesProvider.select((p) => p.mediaType));
+    final type = ref.setting(Settings.mediaType);
     return Scaffold(
       body: SafeArea(
         bottom: false,

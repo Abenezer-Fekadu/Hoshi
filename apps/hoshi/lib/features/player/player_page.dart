@@ -10,6 +10,7 @@ import 'package:media_kit_video/media_kit_video.dart'
 import 'package:source_api/source_api.dart';
 
 import '../../app/theme.dart';
+import '../../core/downloads/downloads.dart';
 import '../../core/library_repository.dart';
 import '../../core/preferences/preferences.dart';
 import '../../core/providers.dart';
@@ -33,10 +34,7 @@ class PlayerPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final open = ref.watch(openUnitProvider((title: titleKey, unitId: unitId)));
     return Theme(
-      data: buildTheme(
-        Brightness.dark,
-        ref.watch(preferencesProvider.select((p) => p.accent)),
-      ),
+      data: buildTheme(Brightness.dark, ref.setting(Settings.accent)),
       child: Scaffold(
         backgroundColor: Colors.black,
         appBar: open.hasValue ? null : AppBar(backgroundColor: Colors.black),
@@ -62,11 +60,11 @@ class _Player extends ConsumerStatefulWidget {
 }
 
 class _PlayerState extends ConsumerState<_Player> {
-  /// Past this much, an episode counts as watched: the rest is credits.
-  static const _finishedAt = .9;
-
   // Kept because `ref` cannot be used in dispose, where progress is saved last.
   late final LibraryRepository _library = ref.read(libraryRepositoryProvider);
+
+  late final _downloads = ref.read(downloadServiceProvider);
+  late final _watchedAt = ref.read(preferencesProvider).get(Settings.watchedAt);
 
   late final _playlist = EpisodePlaylist(
     titleKey: widget.open.key,
@@ -74,6 +72,14 @@ class _PlayerState extends ConsumerState<_Player> {
     source: () => ref.read(sourceProvider(widget.open.key.sourceId).future),
     library: _library,
     client: ref.read(httpClientProvider),
+    downloaded: (unitId) => _downloads.streams((
+      sourceId: widget.open.key.sourceId,
+      unitId: unitId,
+    )),
+    showSubtitles: ref.read(preferencesProvider).get(Settings.subtitles),
+    preferSmall:
+        ref.read(preferencesProvider).get(Settings.videoQuality) ==
+        VideoQuality.small,
   );
 
   late final LumenController _lumen;
@@ -91,6 +97,8 @@ class _PlayerState extends ConsumerState<_Player> {
           _save(item, _lumen.duration, _lumen.duration, finished: true),
       subtitleProvider: PublicSubtitles(),
     )..addListener(_noteSubtitles);
+    final speed = ref.read(preferencesProvider).get(Settings.speed);
+    if (speed != 1) unawaited(_lumen.setRate(speed));
     unawaited(_lumen.openAll(_playlist.items, index: widget.open.index));
   }
 
@@ -100,17 +108,28 @@ class _PlayerState extends ConsumerState<_Player> {
     _lumen
       ..removeListener(_noteSubtitles)
       ..dispose();
+    unawaited(_downloads.tidy());
     super.dispose();
   }
 
   /// Lumen in Hoshi's colours, leaving progress and history to the library.
   LumenConfig _config({String? problem}) {
     final preferences = ref.read(preferencesProvider);
-    final accent = preferences.accent;
+    final accent = preferences.get(Settings.accent);
+    final swipe = preferences.get(Settings.swipeControls);
+    final subtitles = preferences.get(Settings.subtitleStyle);
     final colors = buildTheme(Brightness.dark, accent).colorScheme;
     return LumenConfig(
       autoplay: true,
-      autoNext: preferences.autoplayNext,
+      autoNext: preferences.get(Settings.autoplayNext),
+      autoSkip: preferences.get(Settings.skipIntros),
+      seekStep: preferences.get(Settings.seekStep).round(),
+      longPressRate: preferences.get(Settings.holdSpeed),
+      doubleTapSeek: preferences.get(Settings.doubleTapSeek),
+      swipeBrightness: swipe,
+      swipeVolume: swipe,
+      background: preferences.get(Settings.playInBackground),
+      incognito: preferences.get(Settings.incognito),
       rememberPosition: false,
       rememberHistory: false,
       // On computers the button is ours, because it has to resize the window.
@@ -124,8 +143,14 @@ class _PlayerState extends ConsumerState<_Player> {
         fontFamily: 'Manrope',
         cueFont: 'Manrope',
         cueBold: true,
-        cueBackground: Colors.transparent,
-        cueEdge: CueEdge.outline,
+        cueBackground: subtitles == SubtitleStyle.box
+            ? const Color(0xB3000000)
+            : Colors.transparent,
+        cueEdge: switch (subtitles) {
+          SubtitleStyle.outline => CueEdge.outline,
+          SubtitleStyle.shadow => CueEdge.shadow,
+          SubtitleStyle.box => CueEdge.none,
+        },
       ),
       labels: {
         // An extension explains what went wrong better than a general message.
@@ -139,6 +164,13 @@ class _PlayerState extends ConsumerState<_Player> {
     try {
       final prepared = await _playlist.prepare(item);
       if (mounted) _lumen.config = _config();
+      unawaited(
+        _downloads.addAhead(
+          widget.open.key,
+          widget.open.details,
+          _playlist.unitOf(item),
+        ),
+      );
       return prepared;
     } on SourceException catch (error) {
       if (mounted) _lumen.config = _config(problem: error.message);
@@ -158,7 +190,7 @@ class _PlayerState extends ConsumerState<_Player> {
       unit: _playlist.unitOf(item),
       position: position.inSeconds,
       total: duration.inSeconds,
-      completed: finished || position >= duration * _finishedAt,
+      completed: finished || position >= duration * _watchedAt,
     ),
   );
 

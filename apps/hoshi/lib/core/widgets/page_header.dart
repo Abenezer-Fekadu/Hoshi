@@ -80,10 +80,8 @@ class MediaTypeSwitch extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => PillSwitch(
     options: const {MediaType.anime: 'Anime', MediaType.manga: 'Manga'},
-    value: ref.watch(preferencesProvider.select((p) => p.mediaType)),
-    onChanged: (type) => ref
-        .read(preferencesProvider.notifier)
-        .update((p) => p.copyWith(mediaType: type)),
+    value: ref.setting(Settings.mediaType),
+    onChanged: (type) => ref.change(Settings.mediaType, type),
   );
 }
 

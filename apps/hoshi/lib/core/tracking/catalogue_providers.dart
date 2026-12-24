@@ -14,7 +14,7 @@ final catalogueProvider = Provider<Catalogue>(
 /// The name of a title in the language the person prefers.
 final titleOfProvider = Provider<String Function(CatalogMedia media)>((ref) {
   final language = ref.watch(
-    preferencesProvider.select((p) => p.titleLanguage),
+    preferencesProvider.select((p) => p.get(Settings.titleLanguage)),
   );
   return (media) => media.titles.of(language);
 });

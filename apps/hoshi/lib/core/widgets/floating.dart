@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -81,10 +83,20 @@ class PillSwitch<T> extends StatelessWidget {
   final double optionWidth;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, space) => _build(
+      context,
+      // Narrower options where there is not enough room for all.
+      math.min(
+        MediaQuery.textScalerOf(context).scale(optionWidth),
+        (space.maxWidth - 8) / options.length,
+      ),
+    ),
+  );
+
+  Widget _build(BuildContext context, double width) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final width = MediaQuery.textScalerOf(context).scale(optionWidth);
     final index = options.keys.toList().indexOf(value);
     final last = options.length - 1;
     return Container(
@@ -131,7 +143,13 @@ class PillSwitch<T> extends StatelessWidget {
                                 ? colors.onPrimary
                                 : colors.onSurfaceVariant,
                           ),
-                          child: Text(label, maxLines: 1),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(label, maxLines: 1),
+                            ),
+                          ),
                         ),
                       ),
                     ),

@@ -1,0 +1,37 @@
+{
+  "id": "archive",
+  "name": "Internet Archive",
+  "version": 1,
+  "apiVersion": 1,
+  "language": "all",
+  "types": ["anime", "manga"],
+  "description": "Early animation and comics from archive.org: the curated cartoon collection, and works published up to 1930.",
+  "author": "Hoshi",
+  "icon": "館",
+  "hosts": ["archive.org"],
+  "minRequestIntervalMs": 300,
+  "settings": [
+    {
+      "key": "language",
+      "type": "select",
+      "title": "Comics in",
+      "default": "eng",
+      "options": [
+        { "value": "eng", "label": "English" },
+        { "value": "any", "label": "Any language" }
+      ]
+    },
+    {
+      "key": "pageWidth",
+      "type": "select",
+      "title": "Page size",
+      "description": "Larger pages are sharper and use more data.",
+      "default": "1200",
+      "options": [
+        { "value": "800", "label": "Small" },
+        { "value": "1200", "label": "Medium" },
+        { "value": "2000", "label": "Large" }
+      ]
+    }
+  ]
+}

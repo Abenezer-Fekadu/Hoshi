@@ -76,6 +76,8 @@ class CatalogMedia {
     this.format,
     this.status,
     this.unitCount,
+    this.volumeCount,
+    this.minutesPerUnit,
     this.score,
     this.year,
     this.genres = const [],
@@ -95,6 +97,12 @@ class CatalogMedia {
   /// Episodes or chapters in total. Null while that is not known.
   final int? unitCount;
 
+  /// Volumes of a manga in total, if that is known.
+  final int? volumeCount;
+
+  /// How long an episode is.
+  final int? minutesPerUnit;
+
   /// The average of everybody's scores, out of 100.
   final int? score;
   final int? year;
@@ -110,6 +118,7 @@ class CatalogDetails {
     this.studio,
     this.minutesPerEpisode,
     this.webUrl,
+    this.links = const [],
     this.related = const [],
     this.recommended = const [],
   });
@@ -119,6 +128,9 @@ class CatalogDetails {
   final String? studio;
   final int? minutesPerEpisode;
   final Uri? webUrl;
+
+  /// Official pages elsewhere, such as where it can be streamed.
+  final List<({String name, Uri url})> links;
   final List<RelatedMedia> related;
   final List<CatalogMedia> recommended;
 }
@@ -158,7 +170,13 @@ class ListEntry {
     required this.id,
     required this.status,
     this.progress = 0,
+    this.volumes = 0,
     this.score = 0,
+    this.repeats = 0,
+    this.startedOn,
+    this.finishedOn,
+    this.notes = '',
+    this.isPrivate = false,
     this.updatedAt,
   });
 
@@ -169,9 +187,49 @@ class ListEntry {
   /// Episodes or chapters finished.
   final int progress;
 
+  /// Volumes of a manga finished.
+  final int volumes;
+
   /// Out of 100. Zero means no score.
   final int score;
+
+  /// How often it was watched or read again.
+  final int repeats;
+  final DateTime? startedOn;
+  final DateTime? finishedOn;
+  final String notes;
+
+  /// Hidden from everybody else at the service.
+  final bool isPrivate;
   final DateTime? updatedAt;
+}
+
+/// A date to set, or null to clear it.
+typedef DateChange = ({DateTime? date});
+
+/// What to change about a [ListEntry]. Everything that is null stays as it is.
+class ListChange {
+  const ListChange({
+    this.status,
+    this.progress,
+    this.volumes,
+    this.score,
+    this.repeats,
+    this.startedOn,
+    this.finishedOn,
+    this.notes,
+    this.isPrivate,
+  });
+
+  final ListStatus? status;
+  final int? progress;
+  final int? volumes;
+  final int? score;
+  final int? repeats;
+  final DateChange? startedOn;
+  final DateChange? finishedOn;
+  final String? notes;
+  final bool? isPrivate;
 }
 
 class ListItem {

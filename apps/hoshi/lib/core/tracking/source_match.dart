@@ -27,7 +27,7 @@ typedef CatalogKey = ({MediaType type, int id});
 final chosenSourceProvider = FutureProvider.autoDispose
     .family<InstalledExtension?, CatalogKey>((ref, key) async {
       final preferred = ref.watch(
-        preferencesProvider.select((p) => p.sources[key.type]),
+        preferencesProvider.select((p) => p.get(Settings.source(key.type))),
       );
       final sources = await ref.watch(sourcesForProvider(key.type).future);
       final links = await ref.watch(linksOfProvider(key).future);

@@ -16,6 +16,7 @@ import '../../core/widgets/expandable_text.dart';
 import '../../core/widgets/floating.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/title_scaffold.dart';
+import '../categories/category_sheet.dart';
 import '../media/pick_title_sheet.dart';
 import 'next_unit.dart';
 import 'unit_list.dart';
@@ -58,6 +59,19 @@ class DetailsPage extends ConsumerWidget {
                 ..invalidate(detailsProvider(titleKey)),
             ),
       actions: [
+        if (details != null)
+          CategoryButton(
+            (sourceId: titleKey.sourceId, entryId: titleKey.entryId),
+            // It could not be found again if it were not saved.
+            onAdded: () {
+              final saved = ref.read(savedTitleProvider(titleKey)).value;
+              if (saved?.savedAt == null) {
+                ref
+                    .read(libraryRepositoryProvider)
+                    .setSaved(titleKey, details.entry, true);
+              }
+            },
+          ),
         if (details != null)
           FloatingIconButton(
             icon: link == null ? Icons.add_link_rounded : Icons.stars_rounded,

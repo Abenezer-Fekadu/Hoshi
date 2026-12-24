@@ -104,6 +104,59 @@ class PendingUpdates extends Table {
   Set<Column> get primaryKey => {trackerId, mediaId};
 }
 
+/// The person's own groups of titles.
+@DataClassName('Category')
+class Categories extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text()();
+  IntColumn get position => integer()();
+}
+
+/// Which title is in which category. [sourceId] is [catalogueId] for a title
+/// of the catalogue, whose number is then the [entryId].
+@DataClassName('CategoryEntry')
+class CategoryEntries extends Table {
+  IntColumn get categoryId =>
+      integer().references(Categories, #id, onDelete: KeyAction.cascade)();
+  TextColumn get sourceId => text()();
+  TextColumn get entryId => text()();
+
+  @override
+  Set<Column> get primaryKey => {categoryId, sourceId, entryId};
+}
+
+/// Not a name an extension can have.
+const catalogueId = '@anilist';
+
+enum DownloadState { waiting, running, paused, failed, done }
+
+/// Episodes and chapters kept on this device, or on their way to it.
+@DataClassName('Download')
+class Downloads extends Table {
+  TextColumn get sourceId => text()();
+  TextColumn get entryId => text()();
+  TextColumn get unitId => text()();
+  TextColumn get type => textEnum<MediaType>()();
+  TextColumn get unitTitle => text()();
+  RealColumn get number => real().nullable()();
+  TextColumn get state => textEnum<DownloadState>()();
+
+  /// Pages of a chapter, or bytes of an episode. 0 while that is not known.
+  IntColumn get done => integer().withDefault(const Constant(0))();
+  IntColumn get total => integer().withDefault(const Constant(0))();
+
+  /// On disk, once finished.
+  IntColumn get bytes => integer().withDefault(const Constant(0))();
+
+  /// JSON of what is in its folder; see `DownloadedFiles`.
+  TextColumn get files => text().withDefault(const Constant(''))();
+  TextColumn get problem => text().nullable()();
+  DateTimeColumn get addedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {sourceId, entryId, unitId};
+}
+
 class Preferences extends Table {
   TextColumn get key => text()();
   TextColumn get value => text()();
@@ -120,6 +173,9 @@ class Preferences extends Table {
     Progress,
     Links,
     PendingUpdates,
+    Categories,
+    CategoryEntries,
+    Downloads,
     Preferences,
   ],
 )
@@ -128,7 +184,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// When a table changes, raise this and add a step to [migration].
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -137,6 +193,15 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(links);
         await m.createTable(pendingUpdates);
       }
+      if (from < 3) {
+        await m.createTable(categories);
+        await m.createTable(categoryEntries);
+        await m.createTable(downloads);
+      }
+    },
+    beforeOpen: (_) async {
+      // Off by default in SQLite. Deleting a category empties it.
+      await customStatement('PRAGMA foreign_keys = ON');
     },
   );
 }

@@ -1,0 +1,133 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tracker_api/tracker_api.dart';
+
+import '../../../app/links.dart';
+import '../../../core/preferences/preferences.dart';
+import '../../../core/tracking/accounts.dart';
+import '../../../core/tracking/progress_sync.dart';
+import '../../../core/widgets/message_view.dart';
+import '../../accounts/account_avatar.dart';
+import '../../accounts/sign_in_sheet.dart';
+import '../settings_widgets.dart';
+
+class TrackingPage extends ConsumerWidget {
+  const TrackingPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final waiting = ref.watch(pendingCountProvider).value ?? 0;
+    final incognito = ref.setting(Settings.incognito);
+    return SettingsScaffold(
+      title: 'Tracking',
+      children: [
+        SettingsSection('Accounts', [
+          for (final tracker in ref.watch(trackersProvider)) _Account(tracker),
+        ]),
+        SettingsSection(
+          'Keeping your list up to date',
+          [
+            ToggleRow(
+              Settings.updateLists,
+              'When I finish an episode or chapter',
+              subtitle: incognito
+                  ? 'Paused while incognito mode is on'
+                  : 'Counts it, and moves the title to the right list',
+            ),
+            if (waiting > 0)
+              LinkRow(
+                waiting == 1
+                    ? '1 title waits to be sent'
+                    : '$waiting titles wait to be sent',
+                subtitle: 'Tap to try now',
+                icon: Icons.sync_rounded,
+                onTap: () async {
+                  await ref.read(progressSyncProvider).send();
+                  if (!context.mounted) return;
+                  final left = await ref
+                      .read(progressSyncProvider)
+                      .watchPending()
+                      .first;
+                  if (context.mounted) {
+                    showMessage(
+                      context,
+                      left == 0
+                          ? 'Your list is up to date'
+                          : 'Not everything could be sent. Is there a '
+                                'connection?',
+                    );
+                  }
+                },
+              ),
+          ],
+          note:
+              'You can always change your list by hand: with the plus button '
+              'on a poster, by holding a poster, or on the page of a title. '
+              'That needs no extension.',
+        ),
+        if (canOpenLinks)
+          SettingsSection(
+            'Links',
+            [
+              LinkRow(
+                'Open AniList links in Hoshi',
+                subtitle: 'Add anilist.co under supported links',
+                icon: Icons.open_in_new_rounded,
+                onTap: () => openLinkSettings().catchError((Object _) {
+                  if (context.mounted) {
+                    showMessage(
+                      context,
+                      'Open the settings of Hoshi on your phone instead.',
+                    );
+                  }
+                }),
+              ),
+            ],
+            note:
+                'You can also share a link from your browser and choose '
+                'Hoshi.',
+          ),
+      ],
+    );
+  }
+}
+
+class _Account extends ConsumerWidget {
+  const _Account(this.tracker);
+
+  final Tracker tracker;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final account = ref.watch(signInProvider(tracker.id)).value?.account;
+    return ListTile(
+      contentPadding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
+      leading: account == null
+          ? const CircleAvatar(radius: 24, child: Icon(Icons.person_rounded))
+          : AccountAvatar(account, size: 48),
+      title: Text(account?.name ?? tracker.name),
+      titleTextStyle: Theme.of(context).textTheme.titleMedium,
+      subtitle: Text(
+        account == null ? 'Not connected' : 'Connected to ${tracker.name}',
+      ),
+      trailing: account == null
+          ? FilledButton(
+              onPressed: () => showSignIn(context, tracker),
+              child: const Text('Connect'),
+            )
+          : TextButton(
+              onPressed: () async {
+                if (await confirm(
+                  context,
+                  title: 'Sign out of ${tracker.name}?',
+                  message: 'Your list stays at ${tracker.name}.',
+                  action: 'Sign out',
+                )) {
+                  await ref.read(signInProvider(tracker.id).notifier).signOut();
+                }
+              },
+              child: const Text('Sign out'),
+            ),
+    );
+  }
+}

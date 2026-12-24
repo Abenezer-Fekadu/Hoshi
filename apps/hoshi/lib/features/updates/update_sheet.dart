@@ -16,13 +16,13 @@ Future<void> announceUpdates(BuildContext context, WidgetRef ref) async {
   if (!context.mounted) return;
   final preferences = ref.read(preferencesProvider);
   final change = ref.read(preferencesProvider.notifier);
-  final last = preferences.lastVersion.isEmpty
+  final last = preferences.get(Settings.lastVersion).isEmpty
       ? version
-      : Version.parse(preferences.lastVersion);
-  if (preferences.lastVersion.isEmpty) {
-    await change.update((p) => p.copyWith(lastVersion: '$version'));
+      : Version.parse(preferences.get(Settings.lastVersion));
+  if (preferences.get(Settings.lastVersion).isEmpty) {
+    await change.set(Settings.lastVersion, '$version');
   }
-  if (!preferences.checkForUpdates) return;
+  if (!preferences.get(Settings.checkForUpdates)) return;
 
   final check = ref.read(updateCheckProvider.notifier);
   await check.check(onlyIfOld: true);
@@ -33,7 +33,7 @@ Future<void> announceUpdates(BuildContext context, WidgetRef ref) async {
   if (releases == null) return;
 
   if (version != last) {
-    await change.update((p) => p.copyWith(lastVersion: '$version'));
+    await change.set(Settings.lastVersion, '$version');
     final changes = releasesBetween(releases, after: last, upTo: version);
     if (changes.isNotEmpty && context.mounted) {
       await showFloatingSheet<void>(
@@ -46,10 +46,11 @@ Future<void> announceUpdates(BuildContext context, WidgetRef ref) async {
   }
 
   final newest = ref.read(newReleaseProvider);
-  if (newest == null || '${newest.version}' == preferences.announcedVersion) {
+  if (newest == null ||
+      '${newest.version}' == preferences.get(Settings.announcedVersion)) {
     return;
   }
-  await change.update((p) => p.copyWith(announcedVersion: '${newest.version}'));
+  await change.set(Settings.announcedVersion, '${newest.version}');
   if (context.mounted) await showUpdate(context, newest);
 }
 

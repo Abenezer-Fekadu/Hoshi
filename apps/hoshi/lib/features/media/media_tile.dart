@@ -5,10 +5,13 @@ import 'package:source_api/source_api.dart' show MediaType;
 import 'package:tracker_api/tracker_api.dart';
 
 import '../../app/router.dart';
+import '../../core/preferences/preferences.dart';
 import '../../core/tracking/catalogue_providers.dart';
 import '../../core/tracking/my_list.dart';
 import '../../core/widgets/cover_flight.dart';
 import '../../core/widgets/title_tile.dart';
+import 'list_editor.dart';
+import 'quick_track.dart';
 
 /// The poster of a catalogue title, marked when it is on the person's list.
 class MediaTile extends ConsumerWidget {
@@ -30,6 +33,7 @@ class MediaTile extends ConsumerWidget {
     final flight = flightOf(ref, media, from);
     return TitleTile(
       flight: flight,
+      onLongPress: () => editListEntry(context, ref, media, flight.title),
       badge: caption ?? entry?.status.label(media.type),
       onTap: () => context.push(
         Routes.media(media.type, media.ids.anilist),
@@ -59,6 +63,10 @@ class ListItemTile extends ConsumerWidget {
         entry.status == ListStatus.paused;
     return TitleTile(
       flight: flight,
+      onLongPress: () => editListEntry(context, ref, media, flight.title),
+      corner: ref.setting(Settings.showCountUp) && active && canCountUp(item)
+          ? CountUpButton(item)
+          : null,
       badge: !active
           ? null
           : behind > 0 && media.status == AiringStatus.releasing

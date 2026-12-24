@@ -53,7 +53,7 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
 
   @override
   Widget build(BuildContext context) {
-    final type = ref.watch(preferencesProvider.select((p) => p.mediaType));
+    final type = ref.setting(Settings.mediaType);
     final shelves = ref.watch(shelvesProvider(type));
     final trending = shelves.value?[Shelf.trending];
     final focused = _focused?.type == type ? _focused : trending?.firstOrNull;

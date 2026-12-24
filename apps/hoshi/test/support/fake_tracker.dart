@@ -19,6 +19,7 @@ class FakeTracker implements Tracker {
   List<ListItem> items = const [];
   TrackerException? failure;
   var saves = 0;
+  ListChange? lastChange;
 
   void _check() {
     if (failure != null) throw failure!;
@@ -66,20 +67,15 @@ class FakeTracker implements Tracker {
   }
 
   @override
-  Future<ListEntry> save(
-    String token,
-    int mediaId, {
-    ListStatus? status,
-    int? progress,
-    int? score,
-  }) async {
+  Future<ListEntry> save(String token, int mediaId, ListChange change) async {
     _check();
     saves++;
-    this.progress[mediaId] = progress!;
+    lastChange = change;
+    if (change.progress != null) progress[mediaId] = change.progress!;
     return ListEntry(
       id: 1,
-      status: status ?? ListStatus.current,
-      progress: progress,
+      status: change.status ?? ListStatus.current,
+      progress: progress[mediaId] ?? 0,
     );
   }
 

@@ -42,6 +42,8 @@ CatalogMedia parseMedia(Object? value) {
       _ => null,
     },
     unitCount: _unitCount(json),
+    volumeCount: _int(json, 'volumes'),
+    minutesPerUnit: _int(json, 'duration'),
     score: _int(json, 'averageScore'),
     year: _int(_object(json, 'startDate'), 'year'),
     genres: json.strings('genres'),
@@ -71,6 +73,10 @@ CatalogDetails parseDetails(Object? value) {
         : asJson(studios.first, 'studio').stringOrNull('name'),
     minutesPerEpisode: _int(json, 'duration'),
     webUrl: json.httpUriOrNull('siteUrl'),
+    links: [
+      for (final link in json.list('externalLinks'))
+        ?_link(asJson(link, 'link')),
+    ],
     related: [
       for (final edge in edges)
         if (suitable(edge['node']))
@@ -84,6 +90,20 @@ CatalogDetails parseDetails(Object? value) {
         if (suitable(media)) parseMedia(media),
     ],
   );
+}
+
+/// Null for one that is gone or makes no sense: people type these in.
+({String name, Uri url})? _link(Json json) {
+  final url = Uri.tryParse('${json['url']}');
+  if (json['isDisabled'] == true ||
+      url == null ||
+      !(url.isScheme('https') || url.isScheme('http')) ||
+      url.host.isEmpty) {
+    return null;
+  }
+  final language = json.stringOrNull('language');
+  final site = json.stringOrNull('site') ?? url.host;
+  return (name: language == null ? site : '$site ($language)', url: url);
 }
 
 Account parseAccount(Object? value) {
@@ -128,7 +148,13 @@ ListEntry parseEntry(Object? value) {
         ListStatus.values.asNameMap()['${json['status']}'.toLowerCase()] ??
         ListStatus.current,
     progress: _int(json, 'progress') ?? 0,
+    volumes: _int(json, 'progressVolumes') ?? 0,
     score: _int(json, 'score') ?? 0,
+    repeats: _int(json, 'repeat') ?? 0,
+    startedOn: _day(_object(json, 'startedAt')),
+    finishedOn: _day(_object(json, 'completedAt')),
+    notes: json.stringOrNull('notes') ?? '',
+    isPrivate: json['private'] == true,
     updatedAt: updated == null || updated == 0 ? null : _date(updated),
   );
 }
@@ -138,6 +164,14 @@ int? _unitCount(Json json) => _int(json, 'episodes') ?? _int(json, 'chapters');
 
 NextEpisode _next(Json json) =>
     NextEpisode(_number(json, 'episode'), _date(_number(json, 'airingAt')));
+
+/// Parts of a date can be missing. A year alone is still worth showing.
+DateTime? _day(Json json) {
+  final year = _int(json, 'year');
+  return year == null
+      ? null
+      : DateTime(year, _int(json, 'month') ?? 1, _int(json, 'day') ?? 1);
+}
 
 DateTime _date(int seconds) =>
     DateTime.fromMillisecondsSinceEpoch(seconds * 1000);

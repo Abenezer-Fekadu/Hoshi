@@ -1,7 +1,10 @@
 import 'package:extension_engine/extension_engine.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:source_api/source_api.dart';
 
 import '../../core/database/database.dart';
+import '../../core/preferences/preferences.dart';
 import '../../core/sources/extension_service.dart';
 import '../../core/sources/source_providers.dart';
 
@@ -40,4 +43,29 @@ final availableUpdatesProvider = Provider<Map<String, ExtensionListing>>((ref) {
     }
   }
   return updates;
+});
+
+/// Whether an update asks for nothing the person has not agreed to.
+bool isQuietUpdate(SourceManifest installed, SourceManifest update) =>
+    installed.hosts.toSet().containsAll(update.hosts);
+
+/// Installs updates by itself, when the person wants that. Watched by the
+/// app's frame.
+final extensionUpdaterProvider = Provider<void>((ref) {
+  if (!ref.watch(
+    preferencesProvider.select((p) => p.get(Settings.updateExtensions)),
+  )) {
+    return;
+  }
+  final updates = ref.watch(availableUpdatesProvider);
+  final installed = ref.watch(installedExtensionsProvider).value ?? const [];
+  for (final extension in installed) {
+    final update = updates[extension.id];
+    if (update != null && isQuietUpdate(extension.manifest, update.manifest)) {
+      ref
+          .read(extensionServiceProvider)
+          .install(update, extension.row.repositoryUrl)
+          .catchError((Object error) => debugPrint('Not updated: $error'));
+    }
+  }
 });

@@ -23,6 +23,7 @@ class Pressable extends StatefulWidget {
   const Pressable({
     super.key,
     required this.onTap,
+    this.onLongPress,
     required this.child,
     this.label,
     this.selected,
@@ -30,6 +31,7 @@ class Pressable extends StatefulWidget {
   });
 
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
   final Widget child;
 
   /// Read aloud in place of the contents.
@@ -59,6 +61,7 @@ class _PressableState extends State<Pressable> {
       label: widget.label,
       excludeSemantics: widget.label != null,
       onTap: widget.onTap,
+      onLongPress: widget.onLongPress,
       child: FocusableActionDetector(
         mouseCursor: SystemMouseCursors.click,
         actions: {
@@ -75,6 +78,8 @@ class _PressableState extends State<Pressable> {
           onTapUp: (_) => _press(false),
           onTapCancel: () => _press(false),
           onTap: widget.onTap,
+          onLongPress: widget.onLongPress,
+          onSecondaryTap: widget.onLongPress,
           child: AnimatedScale(
             scale: still
                 ? 1

@@ -11,6 +11,8 @@ fragment card on Media {
   status(version: 2)
   episodes
   chapters
+  volumes
+  duration
   averageScore
   startDate { year }
   genres
@@ -22,7 +24,13 @@ fragment entry on MediaList {
   id
   status
   progress
+  progressVolumes
   score(format: POINT_100)
+  repeat
+  startedAt { year month day }
+  completedAt { year month day }
+  notes
+  private
   updatedAt
 }''';
 
@@ -60,8 +68,8 @@ query (\$id: Int) {
     ...card
     synonyms
     description(asHtml: false)
-    duration
     siteUrl
+    externalLinks { site url language isDisabled }
     studios(isMain: true) { nodes { name } }
     relations {
       edges { relationType(version: 2) node { ...card isAdult } }
@@ -99,9 +107,16 @@ query (\$id: Int) {
 $_entry''';
 
 const saveMutation = '''
-mutation (\$mediaId: Int, \$status: MediaListStatus, \$progress: Int, \$score: Int) {
+mutation (
+  \$mediaId: Int, \$status: MediaListStatus, \$score: Int, \$progress: Int,
+  \$progressVolumes: Int, \$repeat: Int, \$private: Boolean, \$notes: String,
+  \$startedAt: FuzzyDateInput, \$completedAt: FuzzyDateInput
+) {
   SaveMediaListEntry(
-    mediaId: \$mediaId, status: \$status, progress: \$progress, scoreRaw: \$score
+    mediaId: \$mediaId, status: \$status, scoreRaw: \$score,
+    progress: \$progress, progressVolumes: \$progressVolumes,
+    repeat: \$repeat, private: \$private, notes: \$notes,
+    startedAt: \$startedAt, completedAt: \$completedAt
   ) { ...entry }
 }
 $_entry''';

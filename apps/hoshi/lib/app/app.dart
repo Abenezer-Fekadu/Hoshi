@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/preferences/preferences.dart';
+import '../features/privacy/lock_gate.dart';
 import 'router.dart';
 import 'theme.dart';
 
@@ -11,16 +12,28 @@ class HoshiApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final (mode, accent) = ref.watch(
-      preferencesProvider.select((p) => (p.themeMode, p.accent)),
+    final (mode, accent, black, still) = ref.watch(
+      preferencesProvider.select(
+        (p) => (
+          p.get(Settings.theme),
+          p.get(Settings.accent),
+          p.get(Settings.pureBlack),
+          p.get(Settings.reduceMotion),
+        ),
+      ),
     );
     return MaterialApp.router(
       title: 'Hoshi',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(Brightness.light, accent),
-      darkTheme: buildTheme(Brightness.dark, accent),
+      darkTheme: buildTheme(Brightness.dark, accent, pureBlack: black),
       themeMode: mode,
       routerConfig: ref.watch(routerProvider),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(disableAnimations: still ? true : null),
+        child: LockGate(child: child!),
+      ),
       scrollBehavior: const _ScrollBehavior(),
     );
   }

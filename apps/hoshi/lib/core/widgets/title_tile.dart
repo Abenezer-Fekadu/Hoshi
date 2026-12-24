@@ -1,6 +1,8 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
+import '../preferences/preferences.dart';
 import 'cover_flight.dart';
 import 'motion.dart';
 import 'remote_image.dart';
@@ -13,6 +15,8 @@ class TitleTile extends StatelessWidget {
     required this.onTap,
     this.badge,
     this.progress,
+    this.onLongPress,
+    this.corner,
   });
 
   /// Height added below the cover: a gap and two lines of text.
@@ -27,9 +31,25 @@ class TitleTile extends StatelessWidget {
   /// From 0 to 1, drawn along the bottom of the cover.
   final double? progress;
 
+  final VoidCallback? onLongPress;
+
+  /// A button of its own in the top right corner.
+  final Widget? corner;
+
   @override
-  Widget build(BuildContext context) => Pressable(
+  Widget build(BuildContext context) => corner == null
+      ? _tile(context)
+      : Stack(
+          fit: StackFit.expand,
+          children: [
+            _tile(context),
+            PositionedDirectional(top: 6, end: 6, child: corner!),
+          ],
+        );
+
+  Widget _tile(BuildContext context) => Pressable(
     onTap: onTap,
+    onLongPress: onLongPress,
     label: badge == null ? flight.title : '${flight.title}, $badge',
     radius: 20,
     child: Column(
@@ -105,17 +125,17 @@ double _labelHeight(BuildContext context) =>
     MediaQuery.textScalerOf(context).scale(TitleTile.labelHeight - 10) + 10;
 
 /// A responsive grid of [TitleTile]s, as a sliver.
-class TitleGrid extends StatefulWidget {
+class TitleGrid extends ConsumerStatefulWidget {
   const TitleGrid({super.key, required this.count, required this.itemBuilder});
 
   final int count;
   final Widget Function(int index) itemBuilder;
 
   @override
-  State<TitleGrid> createState() => _TitleGridState();
+  ConsumerState<TitleGrid> createState() => _TitleGridState();
 }
 
-class _TitleGridState extends State<TitleGrid> {
+class _TitleGridState extends ConsumerState<TitleGrid> {
   /// Only the first screenful makes an entrance. Tiles that are scrolled to
   /// should simply be there.
   final _sinceShown = Stopwatch()..start();
@@ -127,11 +147,12 @@ class _TitleGridState extends State<TitleGrid> {
     sliver: SliverLayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.crossAxisExtent;
+        final scale = ref.setting(Settings.posterSize).scale;
         final gap = width < 600 ? 14.0 : 22.0;
         // Three across on a phone, then as many as fit comfortably.
-        final columns = ((width + gap) / (width < 600 ? 122 : 190))
+        final columns = ((width + gap) / ((width < 600 ? 122 : 190) * scale))
             .floor()
-            .clamp(2, 10);
+            .clamp(2, 12);
         final tileWidth = (width - gap * (columns - 1)) / columns;
         return SliverGrid.builder(
           itemCount: widget.count,
@@ -177,7 +198,7 @@ class TitleGridSkeleton extends StatelessWidget {
 }
 
 /// One row of [TitleTile]s that scrolls sideways.
-class TitleShelf extends StatelessWidget {
+class TitleShelf extends ConsumerWidget {
   const TitleShelf({super.key, required this.count, required this.itemBuilder});
 
   static const double _tileWidth = 132;
@@ -186,19 +207,22 @@ class TitleShelf extends StatelessWidget {
   final Widget Function(int index) itemBuilder;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: _tileWidth * 1.5 + _labelHeight(context),
-    child: ListView.separated(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: gutter),
-      itemCount: count,
-      // Tiles grow a little under the mouse.
-      clipBehavior: Clip.none,
-      separatorBuilder: (_, _) => const SizedBox(width: 14),
-      itemBuilder: (context, index) => SizedBox(
-        width: _tileWidth,
-        child: Entrance(index: index, child: itemBuilder(index)),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final width = _tileWidth * ref.setting(Settings.posterSize).scale;
+    return SizedBox(
+      height: width * 1.5 + _labelHeight(context),
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: gutter),
+        itemCount: count,
+        // Tiles grow a little under the mouse.
+        clipBehavior: Clip.none,
+        separatorBuilder: (_, _) => const SizedBox(width: 14),
+        itemBuilder: (context, index) => SizedBox(
+          width: width,
+          child: Entrance(index: index, child: itemBuilder(index)),
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

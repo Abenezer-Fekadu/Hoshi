@@ -2,12 +2,30 @@ import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart';
 
 import '../../core/widgets/remote_image.dart';
+import 'cropped_image.dart';
+
+ImageProvider readerImage(RemoteFile file, {required bool crop}) {
+  final whole = pageImageProvider(file);
+  return crop ? CroppedImage(whole) : whole;
+}
 
 /// One page of a chapter, with progress while loading and a way to retry.
 class PageImage extends StatefulWidget {
-  const PageImage({super.key, required this.file, this.onSize});
+  const PageImage({
+    super.key,
+    required this.file,
+    this.onSize,
+    this.crop = false,
+    this.fitWidth = false,
+  });
 
   final RemoteFile file;
+
+  /// Leaves out an empty border.
+  final bool crop;
+
+  /// As wide as there is room, and as high as it then has to be.
+  final bool fitWidth;
 
   /// Reports height divided by width once the image has loaded.
   final ValueChanged<double>? onSize;
@@ -17,7 +35,7 @@ class PageImage extends StatefulWidget {
 }
 
 class _PageImageState extends State<PageImage> {
-  late final _provider = remoteImageProvider(widget.file);
+  late final _provider = readerImage(widget.file, crop: widget.crop);
   late final _listener = ImageStreamListener(
     (image, _) {
       widget.onSize?.call(image.image.height / image.image.width);
@@ -47,7 +65,9 @@ class _PageImageState extends State<PageImage> {
   }
 
   Future<void> _retry() async {
-    await _provider.evict();
+    final provider = _provider;
+    if (provider is CroppedImage) await provider.original.evict();
+    await provider.evict();
     if (!mounted) return;
     setState(() => _attempt++);
     if (widget.onSize != null) _listen();
@@ -57,9 +77,9 @@ class _PageImageState extends State<PageImage> {
   Widget build(BuildContext context) => Image(
     key: ValueKey(_attempt),
     image: _provider,
-    fit: BoxFit.contain,
+    fit: widget.fitWidth ? BoxFit.fitWidth : BoxFit.contain,
     width: double.infinity,
-    height: double.infinity,
+    height: widget.fitWidth ? null : double.infinity,
     gaplessPlayback: true,
     filterQuality: FilterQuality.medium,
     frameBuilder: (_, child, frame, synchronous) => frame != null || synchronous

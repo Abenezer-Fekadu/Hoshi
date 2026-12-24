@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:lumen_player/lumen_player.dart';
@@ -21,6 +22,9 @@ class EpisodePlaylist {
     required this.source,
     required this.library,
     required this.client,
+    required this.downloaded,
+    this.showSubtitles = true,
+    this.preferSmall = false,
   });
 
   final TitleKey titleKey;
@@ -28,6 +32,15 @@ class EpisodePlaylist {
   final Future<MediaSource> Function() source;
   final LibraryRepository library;
   final http.Client client;
+
+  /// The episode as it is on this device, or null.
+  final Future<List<VideoStream>?> Function(String unitId) downloaded;
+
+  /// Whether to begin with subtitles, before the person has chosen.
+  final bool showSubtitles;
+
+  /// Begin with the smallest version instead of the first one.
+  final bool preferSmall;
 
   /// The versions on offer for the episode that was prepared last.
   List<VideoStream> streams = const [];
@@ -57,14 +70,15 @@ class EpisodePlaylist {
 
   Future<MediaItem> prepare(MediaItem item) async {
     final unit = unitOf(item);
-    streams = await (await source()).streams(unit.id);
+    streams =
+        await downloaded(unit.id) ?? await (await source()).streams(unit.id);
     if (streams.isEmpty) {
       throw const SourceException('This episode has no video.');
     }
     final stream = current!;
     final saved = (await library.watchProgress(titleKey).first)[unit.id];
     final shown = subtitles == null
-        ? stream.subtitles.firstOrNull?.label
+        ? (showSubtitles ? stream.subtitles.firstOrNull?.label : null)
         : subtitles!.label;
     return MediaItem(
       '${stream.file.url}',
@@ -82,10 +96,15 @@ class EpisodePlaylist {
     );
   }
 
-  /// The chosen quality, or else the one the extension listed first.
+  /// The chosen quality, or else the smallest or the first one.
   VideoStream? get current =>
       streams.where((stream) => stream.label == quality).firstOrNull ??
+      (preferSmall ? _smallest : null) ??
       streams.firstOrNull;
+
+  VideoStream? get _smallest => streams
+      .where((stream) => stream.height != null)
+      .fold(null, (a, b) => a == null || b.height! < a.height! ? b : a);
 
   /// Lumen fetches subtitles itself, but without headers. Where a site wants
   /// those, the file is downloaded here.
@@ -94,7 +113,12 @@ class EpisodePlaylist {
     required bool isDefault,
   }) async {
     String? content;
-    if (track.file.headers.isNotEmpty) {
+    if (track.file.url.isScheme('file')) {
+      content = utf8.decode(
+        await File.fromUri(track.file.url).readAsBytes(),
+        allowMalformed: true,
+      );
+    } else if (track.file.headers.isNotEmpty) {
       try {
         final response = await client.get(
           track.file.url,

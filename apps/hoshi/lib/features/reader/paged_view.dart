@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart';
 
-import '../../core/widgets/remote_image.dart';
 import 'page_image.dart';
 import 'reader_controller.dart';
 
@@ -15,11 +14,28 @@ class PagedView extends StatefulWidget {
     required this.pages,
     required this.rightToLeft,
     required this.end,
+    this.animate = true,
+    this.crop = false,
+    this.fitWidth = false,
+    this.loadAhead = 2,
+    this.onHold,
   });
 
   final ReaderController controller;
   final List<RemoteFile> pages;
   final bool rightToLeft;
+
+  /// Whether pages slide when they are turned by tapping.
+  final bool animate;
+
+  final bool crop;
+  final bool fitWidth;
+
+  /// Pages to load before they are turned to.
+  final int loadAhead;
+
+  /// A page was pressed for longer.
+  final ValueChanged<int>? onHold;
 
   /// Shown after the last page.
   final Widget end;
@@ -38,7 +54,8 @@ class _PagedViewState extends State<PagedView> {
     super.initState();
     widget.controller
       ..onJump = _jump
-      ..onStep = _step;
+      ..onStep = _step
+      ..onZoom = _zoomAt;
     _zoom.addListener(() {
       final zoomed = _zoom.value.getMaxScaleOnAxis() > 1.01;
       if (zoomed != _zoomed) setState(() => _zoomed = zoomed);
@@ -56,7 +73,8 @@ class _PagedViewState extends State<PagedView> {
     if (widget.controller.onJump == _jump) {
       widget.controller
         ..onJump = null
-        ..onStep = null;
+        ..onStep = null
+        ..onZoom = null;
     }
     _pages.dispose();
     _zoom.dispose();
@@ -67,7 +85,7 @@ class _PagedViewState extends State<PagedView> {
   void _jump(int page) {
     if (page < 0 || page > widget.pages.length) return;
     final current = _pages.page?.round() ?? 0;
-    if ((page - current).abs() == 1) {
+    if (widget.animate && (page - current).abs() == 1) {
       unawaited(
         _pages.animateToPage(
           page,
@@ -80,13 +98,20 @@ class _PagedViewState extends State<PagedView> {
     }
   }
 
+  /// Twice as large around a point, or back to normal.
+  void _zoomAt(Offset point) => _zoom.value = _zoomed
+      ? Matrix4.identity()
+      : (Matrix4.identity()
+          ..translateByDouble(-point.dx, -point.dy, 0, 1)
+          ..scaleByDouble(2, 2, 1, 1));
+
   void _step(int by) => _jump((_pages.page?.round() ?? 0) + by);
 
   void _preload(int page) {
-    for (final file in widget.pages.skip(page + 1).take(2)) {
+    for (final file in widget.pages.skip(page + 1).take(widget.loadAhead)) {
       unawaited(
         precacheImage(
-          remoteImageProvider(file),
+          readerImage(file, crop: widget.crop),
           context,
           onError: (_, _) {}, // Reported when the page itself is shown.
         ),
@@ -108,7 +133,23 @@ class _PagedViewState extends State<PagedView> {
     itemCount: widget.pages.length + 1,
     itemBuilder: (context, index) {
       if (index == widget.pages.length) return Center(child: widget.end);
-      final image = PageImage(file: widget.pages[index]);
+      Widget image = PageImage(
+        file: widget.pages[index],
+        crop: widget.crop,
+        fitWidth: widget.fitWidth,
+      );
+      if (widget.fitWidth) {
+        final page = image;
+        image = LayoutBuilder(
+          builder: (_, space) => SingleChildScrollView(
+            physics: _zoomed ? const NeverScrollableScrollPhysics() : null,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: space.maxHeight),
+              child: Center(child: page),
+            ),
+          ),
+        );
+      }
       return ListenableBuilder(
         listenable: widget.controller,
         // Only the page being read follows the zoom.
@@ -121,7 +162,12 @@ class _PagedViewState extends State<PagedView> {
           panEnabled: _zoomed,
           child: child!,
         ),
-        child: image,
+        child: GestureDetector(
+          onLongPress: widget.onHold == null
+              ? null
+              : () => widget.onHold!(index),
+          child: image,
+        ),
       );
     },
   );

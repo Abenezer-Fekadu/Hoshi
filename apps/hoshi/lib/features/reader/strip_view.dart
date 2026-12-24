@@ -18,7 +18,25 @@ class StripView extends StatefulWidget {
     required this.controller,
     required this.pages,
     required this.end,
+    this.maxWidth = 820,
+    this.gap = 0,
+    this.crop = false,
+    this.loadAhead = 2,
+    this.onHold,
   });
+
+  final bool crop;
+
+  /// Pages to load before they come into view.
+  final int loadAhead;
+
+  /// A page was pressed for longer.
+  final ValueChanged<int>? onHold;
+
+  final double maxWidth;
+
+  /// Between two pages.
+  final double gap;
 
   final ReaderController controller;
   final List<RemoteFile> pages;
@@ -31,7 +49,6 @@ class StripView extends StatefulWidget {
 }
 
 class _StripViewState extends State<StripView> {
-  static const _maxWidth = 820.0;
   static const _endHeight = 300.0;
 
   late final _ratios = List.filled(widget.pages.length, 1.45);
@@ -47,6 +64,12 @@ class _StripViewState extends State<StripView> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _preload();
+  }
+
+  @override
   void dispose() {
     if (widget.controller.onJump == _jump) {
       widget.controller
@@ -57,11 +80,12 @@ class _StripViewState extends State<StripView> {
     super.dispose();
   }
 
-  double _extent(int index) =>
-      index < _ratios.length ? _ratios[index] * _width : _endHeight;
+  double _extent(int index) => index < _ratios.length
+      ? _ratios[index] * _width + widget.gap
+      : _endHeight;
 
   double _offsetOf(int page) =>
-      _ratios.take(page).fold(0.0, (sum, ratio) => sum + ratio * _width);
+      _ratios.take(page).fold(0.0, (sum, r) => sum + r * _width + widget.gap);
 
   void _jump(int page) {
     final scroll = _scroll;
@@ -89,6 +113,24 @@ class _StripViewState extends State<StripView> {
     // The last page may be too short to ever reach the line.
     final atEnd = position.pixels >= position.maxScrollExtent - _endHeight / 2;
     widget.controller.report(atEnd ? _ratios.length - 1 : page);
+    _preload();
+  }
+
+  int? _loadedFrom;
+
+  void _preload() {
+    final page = widget.controller.page;
+    if (page == _loadedFrom) return;
+    _loadedFrom = page;
+    for (final file in widget.pages.skip(page + 1).take(widget.loadAhead)) {
+      unawaited(
+        precacheImage(
+          readerImage(file, crop: widget.crop),
+          context,
+          onError: (_, _) {}, // Reported when the page itself is shown.
+        ),
+      );
+    }
   }
 
   void _setRatio(int index, double ratio) {
@@ -122,7 +164,7 @@ class _StripViewState extends State<StripView> {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      _setWidth(min(constraints.maxWidth, _maxWidth));
+      _setWidth(min(constraints.maxWidth, widget.maxWidth));
       final margin = (constraints.maxWidth - _width) / 2;
       return ListView.builder(
         controller: _scroll,
@@ -131,11 +173,19 @@ class _StripViewState extends State<StripView> {
         itemExtentBuilder: (index, _) => _extent(index),
         itemBuilder: (context, index) => index == widget.pages.length
             ? Center(child: widget.end)
-            : PageImage(
+            : Padding(
                 key: ValueKey(index),
-                file: widget.pages[index],
-                onSize: (ratio) => WidgetsBinding.instance.addPostFrameCallback(
-                  (_) => _setRatio(index, ratio),
+                padding: EdgeInsets.only(bottom: widget.gap),
+                child: GestureDetector(
+                  onLongPress: widget.onHold == null
+                      ? null
+                      : () => widget.onHold!(index),
+                  child: PageImage(
+                    file: widget.pages[index],
+                    crop: widget.crop,
+                    onSize: (ratio) => WidgetsBinding.instance
+                        .addPostFrameCallback((_) => _setRatio(index, ratio)),
+                  ),
                 ),
               ),
       );

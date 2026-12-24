@@ -58,26 +58,74 @@ class _EditorState extends ConsumerState<_Editor> {
   );
   late var _status = _entry?.status ?? ListStatus.planning;
   late var _progress = _entry?.progress ?? 0;
+  late var _volumes = _entry?.volumes ?? 0;
   late var _score = _entry?.score ?? 0;
+  late var _repeats = _entry?.repeats ?? 0;
+  late var _startedOn = _entry?.startedOn;
+  late var _finishedOn = _entry?.finishedOn;
+  late var _private = _entry?.isPrivate ?? false;
+  late final _notes = TextEditingController(text: _entry?.notes);
   String? _error;
   var _busy = false;
 
-  int get _last => widget.media.unitCount ?? 100000;
+  static DateTime get _today => DateUtils.dateOnly(DateTime.now());
+
+  @override
+  void dispose() {
+    _notes.dispose();
+    super.dispose();
+  }
 
   void _setProgress(int value) => setState(() {
-    _progress = value.clamp(0, _last);
+    _progress = value;
     if (_progress == widget.media.unitCount) {
-      _status = ListStatus.completed;
+      _complete();
     } else if (_progress > 0 && _status == ListStatus.planning) {
       _status = ListStatus.current;
+      _startedOn ??= _today;
     }
   });
 
   void _setStatus(ListStatus status) => setState(() {
+    if (status == ListStatus.completed) {
+      _complete();
+      return;
+    }
+    // Starting over begins at the beginning.
+    if (status == ListStatus.repeating && _progress == widget.media.unitCount) {
+      _progress = 0;
+    }
     _status = status;
-    final total = widget.media.unitCount;
-    if (status == ListStatus.completed && total != null) _progress = total;
+    if (status == ListStatus.current) _startedOn ??= _today;
   });
+
+  void _complete() {
+    if (_status == ListStatus.repeating) _repeats++;
+    _status = ListStatus.completed;
+    _progress = widget.media.unitCount ?? _progress;
+    _volumes = widget.media.volumeCount ?? _volumes;
+    // Somebody adding what they saw long ago does not want today's date.
+    if (_entry != null) _finishedOn ??= _today;
+  }
+
+  /// Only what is different, so that nothing changed elsewhere is undone.
+  ListChange _change() {
+    final before = _entry;
+    T? changed<T>(T value, T? old) => value == old ? null : value;
+    DateChange? date(DateTime? value, DateTime? old) =>
+        value == old ? null : (date: value);
+    return ListChange(
+      status: changed(_status, before?.status),
+      progress: changed(_progress, before?.progress ?? 0),
+      volumes: changed(_volumes, before?.volumes ?? 0),
+      score: changed(_score, before?.score ?? 0),
+      repeats: changed(_repeats, before?.repeats ?? 0),
+      startedOn: date(_startedOn, before?.startedOn),
+      finishedOn: date(_finishedOn, before?.finishedOn),
+      notes: changed(_notes.text.trim(), before?.notes ?? ''),
+      isPrivate: changed(_private, before?.isPrivate ?? false),
+    );
+  }
 
   Future<void> _run(
     String message,
@@ -106,90 +154,124 @@ class _EditorState extends ConsumerState<_Editor> {
     final fonts = Theme.of(context).textTheme;
     final colors = Theme.of(context).colorScheme;
     final entry = _entry;
-    final total = widget.media.unitCount;
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final status in ListStatus.values)
-                ChoiceChip(
-                  avatar: Icon(
-                    statusIcon(status),
-                    size: 18,
-                    color: status == _status
-                        ? colors.surface
-                        : colors.onSurfaceVariant,
+    final anime = _type == MediaType.anime;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Flexible(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final status in ListStatus.values)
+                      ChoiceChip(
+                        avatar: Icon(
+                          statusIcon(status),
+                          size: 18,
+                          color: status == _status
+                              ? colors.surface
+                              : colors.onSurfaceVariant,
+                        ),
+                        label: Text(status.label(_type)),
+                        showCheckmark: false,
+                        selected: status == _status,
+                        onSelected: (_) => _setStatus(status),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                NumberField(
+                  label: anime ? 'Episodes' : 'Chapters',
+                  value: _progress,
+                  max: widget.media.unitCount,
+                  onChanged: _setProgress,
+                ),
+                if (!anime)
+                  NumberField(
+                    label: 'Volumes',
+                    value: _volumes,
+                    max: widget.media.volumeCount,
+                    onChanged: (value) => setState(() => _volumes = value),
                   ),
-                  label: Text(status.label(_type)),
-                  showCheckmark: false,
-                  selected: status == _status,
-                  onSelected: (_) => _setStatus(status),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Text('Score', style: fonts.titleMedium),
+                    const Spacer(),
+                    Text(
+                      _score == 0 ? 'None' : (_score / 10).toStringAsFixed(1),
+                      style: fonts.titleMedium?.copyWith(color: colors.primary),
+                    ),
+                  ],
                 ),
-            ],
-          ),
-          const SizedBox(height: 22),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  _type == MediaType.anime ? 'Episodes' : 'Chapters',
-                  style: fonts.titleMedium,
+                Slider(
+                  value: _score.toDouble(),
+                  max: 100,
+                  divisions: 20,
+                  label: _score == 0
+                      ? 'None'
+                      : (_score / 10).toStringAsFixed(1),
+                  onChanged: (value) => setState(() => _score = value.round()),
                 ),
-              ),
-              IconButton.filledTonal(
-                tooltip: 'One less',
-                icon: const Icon(Icons.remove_rounded),
-                onPressed: _progress == 0
-                    ? null
-                    : () => _setProgress(_progress - 1),
-              ),
-              Container(
-                constraints: const BoxConstraints(minWidth: 84),
-                alignment: Alignment.center,
-                child: Text(
-                  total == null ? '$_progress' : '$_progress of $total',
-                  style: fonts.titleMedium,
+                const SizedBox(height: 6),
+                Row(
+                  spacing: 10,
+                  children: [
+                    Expanded(
+                      child: _DateField(
+                        label: 'Started',
+                        value: _startedOn,
+                        onChanged: (date) => setState(() => _startedOn = date),
+                      ),
+                    ),
+                    Expanded(
+                      child: _DateField(
+                        label: 'Finished',
+                        value: _finishedOn,
+                        onChanged: (date) => setState(() => _finishedOn = date),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              IconButton.filledTonal(
-                tooltip: 'One more',
-                icon: const Icon(Icons.add_rounded),
-                onPressed: _progress >= _last
-                    ? null
-                    : () => _setProgress(_progress + 1),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          Row(
-            children: [
-              Text('Score', style: fonts.titleMedium),
-              const Spacer(),
-              Text(
-                _score == 0 ? 'None' : (_score / 10).toStringAsFixed(1),
-                style: fonts.titleMedium?.copyWith(color: colors.primary),
-              ),
-            ],
-          ),
-          Slider(
-            value: _score.toDouble(),
-            max: 100,
-            divisions: 20,
-            label: _score == 0 ? 'None' : (_score / 10).toStringAsFixed(1),
-            onChanged: (value) => setState(() => _score = value.round()),
-          ),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Text(_error!, style: TextStyle(color: colors.error)),
+                const SizedBox(height: 10),
+                NumberField(
+                  label: anime ? 'Times rewatched' : 'Times reread',
+                  value: _repeats,
+                  onChanged: (value) => setState(() => _repeats = value),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _notes,
+                  minLines: 1,
+                  maxLines: 5,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(labelText: 'Notes'),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Private'),
+                  subtitle: const Text('Only you see this on your list'),
+                  value: _private,
+                  onChanged: (value) => setState(() => _private = value),
+                ),
+              ],
             ),
-          const SizedBox(height: 8),
-          Row(
+          ),
+        ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
+            child: Text(_error!, style: TextStyle(color: colors.error)),
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 10, 24, 20),
+          child: Row(
             spacing: 10,
             children: [
               if (entry != null)
@@ -208,19 +290,197 @@ class _EditorState extends ConsumerState<_Editor> {
                       ? null
                       : () => _run(
                           'Your list is up to date',
-                          (list) => list.save(
-                            widget.media,
-                            status: _status,
-                            progress: _progress,
-                            score: _score,
-                          ),
+                          (list) => list.save(widget.media, _change()),
                         ),
                   child: Text(entry == null ? 'Add to my list' : 'Save'),
                 ),
               ),
             ],
           ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A number with buttons for one more and one less, that can be typed as well.
+class NumberField extends StatefulWidget {
+  const NumberField({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+    this.max,
+  });
+
+  final String label;
+  final int value;
+
+  /// Null when there is no known end.
+  final int? max;
+  final ValueChanged<int> onChanged;
+
+  @override
+  State<NumberField> createState() => _NumberFieldState();
+}
+
+class _NumberFieldState extends State<NumberField> {
+  late final _text = TextEditingController(text: '${widget.value}');
+
+  int get _last => widget.max ?? 99999;
+
+  @override
+  void didUpdateWidget(NumberField old) {
+    super.didUpdateWidget(old);
+    // Not while it is being typed: an empty field means 0.
+    if (widget.value != (int.tryParse(_text.text) ?? 0)) {
+      _text.text = '${widget.value}';
+    }
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _typed(String text) {
+    final typed = int.tryParse(text) ?? 0;
+    final value = typed.clamp(0, _last);
+    if (typed != value) {
+      _text.value = TextEditingValue(
+        text: '$value',
+        selection: TextSelection.collapsed(offset: '$value'.length),
+      );
+    }
+    widget.onChanged(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fonts = Theme.of(context).textTheme;
+    final value = widget.value;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Expanded(child: Text(widget.label, style: fonts.titleMedium)),
+          IconButton.filledTonal(
+            tooltip: '${widget.label}: one less',
+            icon: const Icon(Icons.remove_rounded),
+            onPressed: value == 0 ? null : () => widget.onChanged(value - 1),
+          ),
+          SizedBox(
+            width: 64,
+            child: Semantics(
+              label: widget.label,
+              child: TextField(
+                controller: _text,
+                textAlign: TextAlign.center,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                style: fonts.titleMedium,
+                decoration: const InputDecoration(
+                  isDense: true,
+                  filled: false,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: UnderlineInputBorder(),
+                  contentPadding: EdgeInsets.symmetric(vertical: 8),
+                ),
+                onTap: () => _text.selection = TextSelection(
+                  baseOffset: 0,
+                  extentOffset: _text.text.length,
+                ),
+                onChanged: _typed,
+              ),
+            ),
+          ),
+          if (widget.max != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Text('of ${widget.max}'),
+            ),
+          IconButton.filledTonal(
+            tooltip: '${widget.label}: one more',
+            icon: const Icon(Icons.add_rounded),
+            onPressed: value >= _last
+                ? null
+                : () => widget.onChanged(value + 1),
+          ),
         ],
+      ),
+    );
+  }
+}
+
+class _DateField extends StatelessWidget {
+  const _DateField({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String label;
+  final DateTime? value;
+  final ValueChanged<DateTime?> onChanged;
+
+  Future<void> _pick(BuildContext context) async {
+    final now = DateTime.now();
+    final date = await showDatePicker(
+      context: context,
+      helpText: label,
+      initialDate: value ?? now,
+      firstDate: DateTime(1960),
+      lastDate: now.add(const Duration(days: 1)),
+    );
+    if (date != null) onChanged(date);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Material(
+      color: colors.surfaceContainerHighest,
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _pick(context),
+        child: SizedBox(
+          height: 64,
+          child: Row(
+            children: [
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: Theme.of(context).textTheme.labelMedium
+                          ?.copyWith(color: colors.onSurfaceVariant),
+                    ),
+                    Text(
+                      value == null
+                          ? 'Not set'
+                          : MaterialLocalizations.of(context)
+                                .formatShortDate(value!),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              if (value != null)
+                IconButton(
+                  tooltip: 'Clear the date',
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                  onPressed: () => onChanged(null),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -1,24 +1,34 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mime/mime.dart';
 import 'package:source_api/source_api.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../app/router.dart';
 import '../../app/theme.dart';
+import '../../core/downloads/download_service.dart' show DownloadService;
+import '../../core/downloads/downloads.dart';
 import '../../core/library_repository.dart';
 import '../../core/preferences/preferences.dart';
 import '../../core/sources/open_unit.dart';
 import '../../core/sources/source_providers.dart';
 import '../../core/widgets/floating.dart';
+import '../../core/widgets/floating_sheet.dart';
+import '../../core/widgets/image_store.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/page_shortcuts.dart';
+import '../settings/pages/reader_settings.dart';
 import 'paged_view.dart';
 import 'reader_controller.dart';
 import 'strip_view.dart';
+import 'tap_areas.dart';
 
 class ReaderPage extends ConsumerWidget {
   const ReaderPage({super.key, required this.titleKey, required this.unitId});
@@ -37,11 +47,13 @@ class ReaderPage extends ConsumerWidget {
         _Reader(open: open, pages: pages),
       _ => null,
     };
-    // Always dark: it keeps the attention on the page.
+    final paper = ref.setting(Settings.paper);
+    // Dark unless the pages lie on something light: it keeps the attention on
+    // them.
     return Theme(
       data: buildTheme(
-        Brightness.dark,
-        ref.watch(preferencesProvider.select((p) => p.accent)),
+        paper.isLight ? Brightness.light : Brightness.dark,
+        ref.setting(Settings.accent),
       ),
       child:
           ready ??
@@ -72,13 +84,33 @@ class _Reader extends ConsumerStatefulWidget {
 
 class _ReaderState extends ConsumerState<_Reader> {
   late final ReaderController _controller;
-  var _showBars = true;
+  late final DownloadService _downloads;
+  late final bool _fullScreen;
+  late bool _showBars;
+  Stopwatch? _lastTap;
+  late final _hint = ref.read(preferencesProvider).get(Settings.tapHint);
 
   int get _count => widget.pages.length;
 
   @override
   void initState() {
     super.initState();
+    final preferences = ref.read(preferencesProvider);
+    _downloads = ref.read(downloadServiceProvider);
+    _fullScreen = preferences.get(Settings.fullScreen);
+    _turnScreen(preferences.get(Settings.rotation));
+    unawaited(
+      _downloads.addAhead(
+        widget.open.key,
+        widget.open.details,
+        widget.open.unit,
+      ),
+    );
+    _showBars = !preferences.get(Settings.hideBars);
+    if (!_showBars) _hideSystemBars(true);
+    if (preferences.get(Settings.keepAwake)) {
+      WakelockPlus.enable().ignore();
+    }
     final resumeAt = widget.open.resumeAt;
     _controller = ReaderController(
       count: _count,
@@ -90,7 +122,10 @@ class _ReaderState extends ConsumerState<_Reader> {
   @override
   void dispose() {
     _controller.dispose();
-    unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+    _hideSystemBars(false);
+    _turnScreen(ScreenRotation.free);
+    WakelockPlus.disable().ignore();
+    unawaited(_downloads.tidy());
     super.dispose();
   }
 
@@ -111,33 +146,102 @@ class _ReaderState extends ConsumerState<_Reader> {
 
   void _toggleBars() {
     setState(() => _showBars = !_showBars);
-    unawaited(
-      SystemChrome.setEnabledSystemUIMode(
-        _showBars ? SystemUiMode.edgeToEdge : SystemUiMode.immersiveSticky,
-      ),
-    );
+    _hideSystemBars(!_showBars);
   }
+
+  /// Unless the person wants to see the clock.
+  void _hideSystemBars(bool hide) => unawaited(
+    SystemChrome.setEnabledSystemUIMode(
+      hide && _fullScreen
+          ? SystemUiMode.immersiveSticky
+          : SystemUiMode.edgeToEdge,
+    ),
+  );
 
   void _step(int by) => _controller.step(by);
 
   void _openUnit(MediaUnit unit) =>
       context.pushReplacement(Routes.unit(widget.open.key, unit.id));
 
-  /// Tapping the sides turns the page; the middle shows or hides the bars.
-  void _onTap(TapUpDetails tap, ReadingMode mode) {
+  void _onTap(TapUpDetails tap) {
+    final preferences = ref.read(preferencesProvider);
     final x = tap.localPosition.dx / MediaQuery.sizeOf(context).width;
-    if (mode == ReadingMode.vertical || (x > .3 && x < .7)) {
-      _toggleBars();
-    } else {
-      final right = x >= .7;
-      _step(right == (mode == ReadingMode.leftToRight) ? 1 : -1);
+    switch (tapAreaAt(x, preferences)) {
+      case TapArea.back:
+        _step(-1);
+      case TapArea.forward:
+        _step(1);
+      case TapArea.menu:
+        _toggleBars();
+        // The first tap acts at once instead of waiting for a second one,
+        // which takes it back.
+        final again = _lastTap?.elapsedMilliseconds;
+        if (again != null &&
+            again < 300 &&
+            _controller.onZoom != null &&
+            preferences.get(Settings.doubleTapZoom)) {
+          _lastTap = null;
+          _controller.onZoom!(tap.localPosition);
+        } else {
+          _lastTap = Stopwatch()..start();
+        }
+    }
+  }
+
+  void _turnScreen(ScreenRotation rotation) => unawaited(
+    SystemChrome.setPreferredOrientations(switch (rotation) {
+      ScreenRotation.free => const [],
+      ScreenRotation.portrait => const [DeviceOrientation.portraitUp],
+      ScreenRotation.landscape => const [
+        DeviceOrientation.landscapeLeft,
+        DeviceOrientation.landscapeRight,
+      ],
+    }),
+  );
+
+  Future<void> _savePage(int index) async {
+    HapticFeedback.mediumImpact().ignore();
+    final page = widget.pages[index];
+    try {
+      final file = page.url.isScheme('file')
+          ? File.fromUri(page.url)
+          : await pageStore.getSingleFile('${page.url}', headers: page.headers);
+      final bytes = await file.readAsBytes();
+      final type = lookupMimeType('', headerBytes: bytes) ?? 'image/jpeg';
+      final name =
+          '${widget.open.details.entry.title} ${widget.open.unit.title} '
+                  '${index + 1}'
+              .replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), '');
+      final saved = await FilePicker.saveFile(
+        dialogTitle: 'Save this page',
+        fileName: '$name.${extensionFromMime(type)}',
+        bytes: bytes,
+        mimeType: type,
+      );
+      if (saved != null && mounted) showMessage(context, 'Page saved');
+    } on Exception {
+      if (mounted) showMessage(context, 'This page could not be saved.');
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final mode = ref.watch(preferencesProvider.select((p) => p.readingMode));
+    final mode = ref.setting(Settings.readingMode);
+    ref.listen(
+      preferencesProvider.select((p) => p.get(Settings.keepAwake)),
+      (_, on) => WakelockPlus.toggle(enable: on).ignore(),
+    );
+    ref.listen(
+      preferencesProvider.select((p) => p.get(Settings.rotation)),
+      (_, rotation) => _turnScreen(rotation),
+    );
+    final crop = ref.setting(Settings.cropBorders);
+    final loadAhead = ref.setting(Settings.loadAhead).round();
+    final fitWidth = ref.setting(Settings.pageFit) == PageFit.width;
+    final volumeForward = ref.setting(Settings.swapVolumeKeys) ? -1 : 1;
     final forward = mode == ReadingMode.rightToLeft ? -1 : 1;
+    final width = ref.setting(Settings.stripWidth);
+    final gap = ref.setting(Settings.stripGap);
     final end = _ChapterEnd(open: widget.open, onOpen: _openUnit);
 
     return PageShortcuts(
@@ -149,30 +253,51 @@ class _ReaderState extends ConsumerState<_Reader> {
         const SingleActivator(LogicalKeyboardKey.arrowDown): () => _step(1),
         const SingleActivator(LogicalKeyboardKey.arrowUp): () => _step(-1),
         const SingleActivator(LogicalKeyboardKey.space): () => _step(1),
+        if (Platform.isAndroid && ref.setting(Settings.volumeKeys)) ...{
+          const SingleActivator(LogicalKeyboardKey.audioVolumeDown): () =>
+              _step(volumeForward),
+          const SingleActivator(LogicalKeyboardKey.audioVolumeUp): () =>
+              _step(-volumeForward),
+        },
         const SingleActivator(LogicalKeyboardKey.escape): () => context.pop(),
       },
       child: Scaffold(
-        backgroundColor: Colors.black,
+        backgroundColor: ref.setting(Settings.paper).color,
         body: Stack(
           fit: StackFit.expand,
           children: [
             GestureDetector(
-              onTapUp: (tap) => _onTap(tap, mode),
+              onTapUp: _onTap,
               child: mode == ReadingMode.vertical
                   ? StripView(
+                      // Another size needs other positions.
+                      key: ValueKey((width, gap, crop)),
+                      maxWidth: width,
+                      gap: gap,
+                      crop: crop,
+                      loadAhead: loadAhead,
+                      onHold: _savePage,
                       controller: _controller,
                       pages: widget.pages,
                       end: end,
                     )
                   : PagedView(
                       // A new direction needs a new page controller.
-                      key: ValueKey(mode),
+                      key: ValueKey((mode, crop, fitWidth)),
                       controller: _controller,
                       pages: widget.pages,
                       rightToLeft: mode == ReadingMode.rightToLeft,
+                      crop: crop,
+                      fitWidth: fitWidth,
+                      loadAhead: loadAhead,
+                      onHold: _savePage,
+                      animate: ref.setting(Settings.animateTurns),
                       end: end,
                     ),
             ),
+            if (ref.setting(Settings.pageNumber))
+              _PageNumber(_controller, visible: !_showBars),
+            if (_hint) TapAreasHint(ref.read(preferencesProvider)),
             _Bars(
               visible: _showBars,
               open: widget.open,
@@ -185,6 +310,45 @@ class _ReaderState extends ConsumerState<_Reader> {
       ),
     );
   }
+}
+
+/// Where one is, while the bars are away.
+class _PageNumber extends StatelessWidget {
+  const _PageNumber(this.controller, {required this.visible});
+
+  final ReaderController controller;
+  final bool visible;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: SafeArea(
+      minimum: const EdgeInsets.all(10),
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        child: AnimatedOpacity(
+          opacity: visible ? 1 : 0,
+          duration: Motion.of(context, Motion.standard),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: const Color(0x990B0D12),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+              child: ListenableBuilder(
+                listenable: controller,
+                builder: (_, _) => Text(
+                  '${controller.page + 1} / ${controller.count}',
+                  style: Theme.of(context).textTheme.labelMedium
+                      ?.copyWith(color: Colors.white),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class _ChapterEnd extends StatelessWidget {
@@ -305,17 +469,17 @@ class _Bars extends ConsumerWidget {
                   ],
                 ),
               ),
-              PopupMenuButton<ReadingMode>(
-                tooltip: 'Reading direction',
-                icon: const Icon(Icons.auto_stories_outlined),
-                initialValue: mode,
-                onSelected: (mode) => ref
-                    .read(preferencesProvider.notifier)
-                    .update((p) => p.copyWith(readingMode: mode)),
-                itemBuilder: (_) => [
-                  for (final mode in ReadingMode.values)
-                    PopupMenuItem(value: mode, child: Text(mode.label)),
-                ],
+              IconButton(
+                tooltip: 'Reader settings',
+                icon: const Icon(Icons.tune_rounded),
+                onPressed: () => showFloatingSheet<void>(
+                  context,
+                  title: 'Reader',
+                  builder: (_) => const SingleChildScrollView(
+                    padding: EdgeInsets.only(bottom: 16),
+                    child: ReaderSettings(),
+                  ),
+                ),
               ),
             ],
           ),

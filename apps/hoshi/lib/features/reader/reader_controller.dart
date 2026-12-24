@@ -1,3 +1,5 @@
+import 'dart:ui' show Offset;
+
 import 'package:flutter/foundation.dart';
 
 /// Connects the page views, which know how to scroll, to the bars around them,
@@ -18,6 +20,9 @@ class ReaderController extends ChangeNotifier {
   /// Moves from what is on screen, which may be the end of the chapter and
   /// not a page at all.
   void Function(int by)? onStep;
+
+  /// Zooms in on a point, or out again. Only where pages can be zoomed.
+  void Function(Offset point)? onZoom;
 
   /// Called by a view when the person moves to another page.
   void report(int page) {

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart';
@@ -6,6 +7,10 @@ import '../../core/database/database.dart';
 import '../../core/sources/extension_service.dart';
 import '../../core/widgets/message_view.dart';
 import 'extension_providers.dart';
+
+/// The extensions made along with the app.
+const hoshiRepositoryUrl =
+    'https://raw.githubusercontent.com/Abenezer-Fekadu/Hoshi/main/extensions/index.json';
 
 /// Where `dart run practice_site:serve` offers the starter extensions.
 const practiceRepositoryUrl = 'http://localhost:8080/extensions/index.json';
@@ -57,7 +62,7 @@ class _RepositoriesDialogState extends ConsumerState<_RepositoriesDialog> {
   Widget build(BuildContext context) {
     final repositories =
         ref.watch(repositoriesProvider).value ?? const <Repository>[];
-    final hasPractice = repositories.any((r) => r.url == practiceRepositoryUrl);
+    bool isMissing(String url) => !repositories.any((r) => r.url == url);
     return AlertDialog(
       title: const Text('Repositories'),
       content: SizedBox(
@@ -93,7 +98,18 @@ class _RepositoriesDialogState extends ConsumerState<_RepositoriesDialog> {
                   errorMaxLines: 3,
                 ),
               ),
-              if (!hasPractice)
+              if (isMissing(hoshiRepositoryUrl))
+                TextButton(
+                  onPressed: _busy
+                      ? null
+                      : () {
+                          _address.text = hoshiRepositoryUrl;
+                          _add();
+                        },
+                  child: const Text("Add Hoshi's own extensions"),
+                ),
+              // Only there while working on the app.
+              if (kDebugMode && isMissing(practiceRepositoryUrl))
                 TextButton(
                   onPressed: () => _address.text = practiceRepositoryUrl,
                   child: const Text('Use the practice site on this computer'),

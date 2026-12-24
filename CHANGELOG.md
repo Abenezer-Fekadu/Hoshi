@@ -3,6 +3,25 @@
 Each version's part of this file becomes its release notes, in the app and on
 GitHub. Write for the people who use the app.
 
+## 0.2.0
+
+- **Track by hand.** Tap the plus on a poster to count an episode or chapter, or
+  hold the poster to change its status, score, dates, volumes, repeats, notes
+  and more. No extension or playing needed.
+- **Downloads.** Keep episodes and chapters on your device. The queue shows how
+  far each one is, and lets you pause, reorder or cancel.
+- **Statistics.** The time you spent, your streak, favourite genres and scores.
+- **Two real extensions**: Internet Archive for public domain cartoons, and the
+  comic Pepper&Carrot. Find them under Extensions, Add repository.
+- **Settings in sections**, with many new choices for the player, the reader,
+  appearance, downloads and extensions.
+- **Categories** to sort your library.
+- **Backup and restore** to a file you keep.
+- **Incognito mode**, a lock for the app, and hidden content in the app switcher.
+- **Links.** Open AniList links in Hoshi, or share them to it. A title's page
+  also links to its official sites.
+- Pages that a site is slow to send are now asked for again.
+
 ## 0.1.0
 
 The first version.

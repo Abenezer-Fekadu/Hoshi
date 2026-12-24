@@ -29,11 +29,24 @@ const double wideBreakpoint = 760;
 bool isWide(BuildContext context) =>
     MediaQuery.sizeOf(context).width >= wideBreakpoint;
 
-ThemeData buildTheme(Brightness brightness, Accent accent) {
+ThemeData buildTheme(
+  Brightness brightness,
+  Accent accent, {
+  bool pureBlack = false,
+}) {
   final dark = brightness == Brightness.dark;
   final primary = accent.of(brightness);
-  final background = dark ? const Color(0xFF0D0F14) : const Color(0xFFF5F6F8);
-  final panel = dark ? const Color(0xFF191C23) : Colors.white;
+  final black = dark && pureBlack;
+  final background = black
+      ? Colors.black
+      : dark
+      ? const Color(0xFF0D0F14)
+      : const Color(0xFFF5F6F8);
+  final panel = black
+      ? const Color(0xFF121419)
+      : dark
+      ? const Color(0xFF191C23)
+      : Colors.white;
   final raised = dark ? const Color(0xFF252A33) : const Color(0xFFE6E9EE);
   final text = dark ? const Color(0xFFF1F2F4) : const Color(0xFF16191D);
   final muted = dark ? const Color(0xFFA4ABB6) : const Color(0xFF596270);
@@ -174,9 +187,14 @@ ThemeData buildTheme(Brightness brightness, Accent accent) {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
     ),
     dividerTheme: DividerThemeData(color: scheme.outlineVariant, space: 1),
+    popupMenuTheme: PopupMenuThemeData(
+      color: raised,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+    ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: raised,
+      actionTextColor: scheme.primary,
       contentTextStyle: TextStyle(
         fontFamily: 'Manrope',
         fontWeight: FontWeight.w600,

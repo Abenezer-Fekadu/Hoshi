@@ -1,13 +1,30 @@
+import 'dart:io';
 import 'dart:ui' show ImageFilter;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart';
 
+import 'image_store.dart';
 import 'motion.dart';
 
-ImageProvider remoteImageProvider(RemoteFile file) =>
-    CachedNetworkImageProvider('${file.url}', headers: file.headers);
+/// Also takes files on this device, for what was downloaded.
+ImageProvider remoteImageProvider(RemoteFile file) => file.url.isScheme('file')
+    ? FileImage(File.fromUri(file.url))
+    : CachedNetworkImageProvider(
+        '${file.url}',
+        headers: file.headers,
+        cacheManager: coverStore,
+      );
+
+/// The same for a page of a chapter.
+ImageProvider pageImageProvider(RemoteFile file) => file.url.isScheme('file')
+    ? FileImage(File.fromUri(file.url))
+    : CachedNetworkImageProvider(
+        '${file.url}',
+        headers: file.headers,
+        cacheManager: pageStore,
+      );
 
 /// A cover. Shows the title's initial while loading and if loading fails.
 class CoverImage extends StatelessWidget {
@@ -46,6 +63,7 @@ class CoverImage extends StatelessWidget {
           ? placeholder
           : CachedNetworkImage(
               imageUrl: '${file.url}',
+              cacheManager: coverStore,
               httpHeaders: file.headers,
               fit: BoxFit.cover,
               fadeInDuration: Motion.quick,

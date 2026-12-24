@@ -2303,6 +2303,1282 @@ class PendingUpdatesCompanion extends UpdateCompanion<PendingUpdate> {
   }
 }
 
+class $CategoriesTable extends Categories
+    with TableInfo<$CategoriesTable, Category> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CategoriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _positionMeta = const VerificationMeta(
+    'position',
+  );
+  @override
+  late final GeneratedColumn<int> position = GeneratedColumn<int>(
+    'position',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, name, position];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'categories';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Category> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('position')) {
+      context.handle(
+        _positionMeta,
+        position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_positionMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Category map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Category(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      position: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}position'],
+      )!,
+    );
+  }
+
+  @override
+  $CategoriesTable createAlias(String alias) {
+    return $CategoriesTable(attachedDatabase, alias);
+  }
+}
+
+class Category extends DataClass implements Insertable<Category> {
+  final int id;
+  final String name;
+  final int position;
+  const Category({
+    required this.id,
+    required this.name,
+    required this.position,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['name'] = Variable<String>(name);
+    map['position'] = Variable<int>(position);
+    return map;
+  }
+
+  CategoriesCompanion toCompanion(bool nullToAbsent) {
+    return CategoriesCompanion(
+      id: Value(id),
+      name: Value(name),
+      position: Value(position),
+    );
+  }
+
+  factory Category.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Category(
+      id: serializer.fromJson<int>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      position: serializer.fromJson<int>(json['position']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'name': serializer.toJson<String>(name),
+      'position': serializer.toJson<int>(position),
+    };
+  }
+
+  Category copyWith({int? id, String? name, int? position}) => Category(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    position: position ?? this.position,
+  );
+  Category copyWithCompanion(CategoriesCompanion data) {
+    return Category(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      position: data.position.present ? data.position.value : this.position,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Category(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('position: $position')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, name, position);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Category &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.position == this.position);
+}
+
+class CategoriesCompanion extends UpdateCompanion<Category> {
+  final Value<int> id;
+  final Value<String> name;
+  final Value<int> position;
+  const CategoriesCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.position = const Value.absent(),
+  });
+  CategoriesCompanion.insert({
+    this.id = const Value.absent(),
+    required String name,
+    required int position,
+  }) : name = Value(name),
+       position = Value(position);
+  static Insertable<Category> custom({
+    Expression<int>? id,
+    Expression<String>? name,
+    Expression<int>? position,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (position != null) 'position': position,
+    });
+  }
+
+  CategoriesCompanion copyWith({
+    Value<int>? id,
+    Value<String>? name,
+    Value<int>? position,
+  }) {
+    return CategoriesCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      position: position ?? this.position,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (position.present) {
+      map['position'] = Variable<int>(position.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CategoriesCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('position: $position')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $CategoryEntriesTable extends CategoryEntries
+    with TableInfo<$CategoryEntriesTable, CategoryEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CategoryEntriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _categoryIdMeta = const VerificationMeta(
+    'categoryId',
+  );
+  @override
+  late final GeneratedColumn<int> categoryId = GeneratedColumn<int>(
+    'category_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES categories (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _sourceIdMeta = const VerificationMeta(
+    'sourceId',
+  );
+  @override
+  late final GeneratedColumn<String> sourceId = GeneratedColumn<String>(
+    'source_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _entryIdMeta = const VerificationMeta(
+    'entryId',
+  );
+  @override
+  late final GeneratedColumn<String> entryId = GeneratedColumn<String>(
+    'entry_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [categoryId, sourceId, entryId];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'category_entries';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CategoryEntry> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('category_id')) {
+      context.handle(
+        _categoryIdMeta,
+        categoryId.isAcceptableOrUnknown(data['category_id']!, _categoryIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_categoryIdMeta);
+    }
+    if (data.containsKey('source_id')) {
+      context.handle(
+        _sourceIdMeta,
+        sourceId.isAcceptableOrUnknown(data['source_id']!, _sourceIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sourceIdMeta);
+    }
+    if (data.containsKey('entry_id')) {
+      context.handle(
+        _entryIdMeta,
+        entryId.isAcceptableOrUnknown(data['entry_id']!, _entryIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_entryIdMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {categoryId, sourceId, entryId};
+  @override
+  CategoryEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CategoryEntry(
+      categoryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}category_id'],
+      )!,
+      sourceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_id'],
+      )!,
+      entryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}entry_id'],
+      )!,
+    );
+  }
+
+  @override
+  $CategoryEntriesTable createAlias(String alias) {
+    return $CategoryEntriesTable(attachedDatabase, alias);
+  }
+}
+
+class CategoryEntry extends DataClass implements Insertable<CategoryEntry> {
+  final int categoryId;
+  final String sourceId;
+  final String entryId;
+  const CategoryEntry({
+    required this.categoryId,
+    required this.sourceId,
+    required this.entryId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['category_id'] = Variable<int>(categoryId);
+    map['source_id'] = Variable<String>(sourceId);
+    map['entry_id'] = Variable<String>(entryId);
+    return map;
+  }
+
+  CategoryEntriesCompanion toCompanion(bool nullToAbsent) {
+    return CategoryEntriesCompanion(
+      categoryId: Value(categoryId),
+      sourceId: Value(sourceId),
+      entryId: Value(entryId),
+    );
+  }
+
+  factory CategoryEntry.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CategoryEntry(
+      categoryId: serializer.fromJson<int>(json['categoryId']),
+      sourceId: serializer.fromJson<String>(json['sourceId']),
+      entryId: serializer.fromJson<String>(json['entryId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'categoryId': serializer.toJson<int>(categoryId),
+      'sourceId': serializer.toJson<String>(sourceId),
+      'entryId': serializer.toJson<String>(entryId),
+    };
+  }
+
+  CategoryEntry copyWith({
+    int? categoryId,
+    String? sourceId,
+    String? entryId,
+  }) => CategoryEntry(
+    categoryId: categoryId ?? this.categoryId,
+    sourceId: sourceId ?? this.sourceId,
+    entryId: entryId ?? this.entryId,
+  );
+  CategoryEntry copyWithCompanion(CategoryEntriesCompanion data) {
+    return CategoryEntry(
+      categoryId: data.categoryId.present
+          ? data.categoryId.value
+          : this.categoryId,
+      sourceId: data.sourceId.present ? data.sourceId.value : this.sourceId,
+      entryId: data.entryId.present ? data.entryId.value : this.entryId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CategoryEntry(')
+          ..write('categoryId: $categoryId, ')
+          ..write('sourceId: $sourceId, ')
+          ..write('entryId: $entryId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(categoryId, sourceId, entryId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CategoryEntry &&
+          other.categoryId == this.categoryId &&
+          other.sourceId == this.sourceId &&
+          other.entryId == this.entryId);
+}
+
+class CategoryEntriesCompanion extends UpdateCompanion<CategoryEntry> {
+  final Value<int> categoryId;
+  final Value<String> sourceId;
+  final Value<String> entryId;
+  final Value<int> rowid;
+  const CategoryEntriesCompanion({
+    this.categoryId = const Value.absent(),
+    this.sourceId = const Value.absent(),
+    this.entryId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CategoryEntriesCompanion.insert({
+    required int categoryId,
+    required String sourceId,
+    required String entryId,
+    this.rowid = const Value.absent(),
+  }) : categoryId = Value(categoryId),
+       sourceId = Value(sourceId),
+       entryId = Value(entryId);
+  static Insertable<CategoryEntry> custom({
+    Expression<int>? categoryId,
+    Expression<String>? sourceId,
+    Expression<String>? entryId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (categoryId != null) 'category_id': categoryId,
+      if (sourceId != null) 'source_id': sourceId,
+      if (entryId != null) 'entry_id': entryId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CategoryEntriesCompanion copyWith({
+    Value<int>? categoryId,
+    Value<String>? sourceId,
+    Value<String>? entryId,
+    Value<int>? rowid,
+  }) {
+    return CategoryEntriesCompanion(
+      categoryId: categoryId ?? this.categoryId,
+      sourceId: sourceId ?? this.sourceId,
+      entryId: entryId ?? this.entryId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (categoryId.present) {
+      map['category_id'] = Variable<int>(categoryId.value);
+    }
+    if (sourceId.present) {
+      map['source_id'] = Variable<String>(sourceId.value);
+    }
+    if (entryId.present) {
+      map['entry_id'] = Variable<String>(entryId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CategoryEntriesCompanion(')
+          ..write('categoryId: $categoryId, ')
+          ..write('sourceId: $sourceId, ')
+          ..write('entryId: $entryId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $DownloadsTable extends Downloads
+    with TableInfo<$DownloadsTable, Download> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DownloadsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _sourceIdMeta = const VerificationMeta(
+    'sourceId',
+  );
+  @override
+  late final GeneratedColumn<String> sourceId = GeneratedColumn<String>(
+    'source_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _entryIdMeta = const VerificationMeta(
+    'entryId',
+  );
+  @override
+  late final GeneratedColumn<String> entryId = GeneratedColumn<String>(
+    'entry_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _unitIdMeta = const VerificationMeta('unitId');
+  @override
+  late final GeneratedColumn<String> unitId = GeneratedColumn<String>(
+    'unit_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<MediaType, String> type =
+      GeneratedColumn<String>(
+        'type',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<MediaType>($DownloadsTable.$convertertype);
+  static const VerificationMeta _unitTitleMeta = const VerificationMeta(
+    'unitTitle',
+  );
+  @override
+  late final GeneratedColumn<String> unitTitle = GeneratedColumn<String>(
+    'unit_title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _numberMeta = const VerificationMeta('number');
+  @override
+  late final GeneratedColumn<double> number = GeneratedColumn<double>(
+    'number',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<DownloadState, String> state =
+      GeneratedColumn<String>(
+        'state',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<DownloadState>($DownloadsTable.$converterstate);
+  static const VerificationMeta _doneMeta = const VerificationMeta('done');
+  @override
+  late final GeneratedColumn<int> done = GeneratedColumn<int>(
+    'done',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _totalMeta = const VerificationMeta('total');
+  @override
+  late final GeneratedColumn<int> total = GeneratedColumn<int>(
+    'total',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _bytesMeta = const VerificationMeta('bytes');
+  @override
+  late final GeneratedColumn<int> bytes = GeneratedColumn<int>(
+    'bytes',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _filesMeta = const VerificationMeta('files');
+  @override
+  late final GeneratedColumn<String> files = GeneratedColumn<String>(
+    'files',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _problemMeta = const VerificationMeta(
+    'problem',
+  );
+  @override
+  late final GeneratedColumn<String> problem = GeneratedColumn<String>(
+    'problem',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _addedAtMeta = const VerificationMeta(
+    'addedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> addedAt = GeneratedColumn<DateTime>(
+    'added_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    sourceId,
+    entryId,
+    unitId,
+    type,
+    unitTitle,
+    number,
+    state,
+    done,
+    total,
+    bytes,
+    files,
+    problem,
+    addedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'downloads';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Download> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('source_id')) {
+      context.handle(
+        _sourceIdMeta,
+        sourceId.isAcceptableOrUnknown(data['source_id']!, _sourceIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sourceIdMeta);
+    }
+    if (data.containsKey('entry_id')) {
+      context.handle(
+        _entryIdMeta,
+        entryId.isAcceptableOrUnknown(data['entry_id']!, _entryIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_entryIdMeta);
+    }
+    if (data.containsKey('unit_id')) {
+      context.handle(
+        _unitIdMeta,
+        unitId.isAcceptableOrUnknown(data['unit_id']!, _unitIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_unitIdMeta);
+    }
+    if (data.containsKey('unit_title')) {
+      context.handle(
+        _unitTitleMeta,
+        unitTitle.isAcceptableOrUnknown(data['unit_title']!, _unitTitleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_unitTitleMeta);
+    }
+    if (data.containsKey('number')) {
+      context.handle(
+        _numberMeta,
+        number.isAcceptableOrUnknown(data['number']!, _numberMeta),
+      );
+    }
+    if (data.containsKey('done')) {
+      context.handle(
+        _doneMeta,
+        done.isAcceptableOrUnknown(data['done']!, _doneMeta),
+      );
+    }
+    if (data.containsKey('total')) {
+      context.handle(
+        _totalMeta,
+        total.isAcceptableOrUnknown(data['total']!, _totalMeta),
+      );
+    }
+    if (data.containsKey('bytes')) {
+      context.handle(
+        _bytesMeta,
+        bytes.isAcceptableOrUnknown(data['bytes']!, _bytesMeta),
+      );
+    }
+    if (data.containsKey('files')) {
+      context.handle(
+        _filesMeta,
+        files.isAcceptableOrUnknown(data['files']!, _filesMeta),
+      );
+    }
+    if (data.containsKey('problem')) {
+      context.handle(
+        _problemMeta,
+        problem.isAcceptableOrUnknown(data['problem']!, _problemMeta),
+      );
+    }
+    if (data.containsKey('added_at')) {
+      context.handle(
+        _addedAtMeta,
+        addedAt.isAcceptableOrUnknown(data['added_at']!, _addedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_addedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {sourceId, entryId, unitId};
+  @override
+  Download map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Download(
+      sourceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_id'],
+      )!,
+      entryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}entry_id'],
+      )!,
+      unitId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit_id'],
+      )!,
+      type: $DownloadsTable.$convertertype.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}type'],
+        )!,
+      ),
+      unitTitle: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit_title'],
+      )!,
+      number: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}number'],
+      ),
+      state: $DownloadsTable.$converterstate.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}state'],
+        )!,
+      ),
+      done: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}done'],
+      )!,
+      total: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}total'],
+      )!,
+      bytes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}bytes'],
+      )!,
+      files: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}files'],
+      )!,
+      problem: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}problem'],
+      ),
+      addedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}added_at'],
+      )!,
+    );
+  }
+
+  @override
+  $DownloadsTable createAlias(String alias) {
+    return $DownloadsTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<MediaType, String, String> $convertertype =
+      const EnumNameConverter<MediaType>(MediaType.values);
+  static JsonTypeConverter2<DownloadState, String, String> $converterstate =
+      const EnumNameConverter<DownloadState>(DownloadState.values);
+}
+
+class Download extends DataClass implements Insertable<Download> {
+  final String sourceId;
+  final String entryId;
+  final String unitId;
+  final MediaType type;
+  final String unitTitle;
+  final double? number;
+  final DownloadState state;
+
+  /// Pages of a chapter, or bytes of an episode. 0 while that is not known.
+  final int done;
+  final int total;
+
+  /// On disk, once finished.
+  final int bytes;
+
+  /// JSON of what is in its folder; see `DownloadedFiles`.
+  final String files;
+  final String? problem;
+  final DateTime addedAt;
+  const Download({
+    required this.sourceId,
+    required this.entryId,
+    required this.unitId,
+    required this.type,
+    required this.unitTitle,
+    this.number,
+    required this.state,
+    required this.done,
+    required this.total,
+    required this.bytes,
+    required this.files,
+    this.problem,
+    required this.addedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['source_id'] = Variable<String>(sourceId);
+    map['entry_id'] = Variable<String>(entryId);
+    map['unit_id'] = Variable<String>(unitId);
+    {
+      map['type'] = Variable<String>(
+        $DownloadsTable.$convertertype.toSql(type),
+      );
+    }
+    map['unit_title'] = Variable<String>(unitTitle);
+    if (!nullToAbsent || number != null) {
+      map['number'] = Variable<double>(number);
+    }
+    {
+      map['state'] = Variable<String>(
+        $DownloadsTable.$converterstate.toSql(state),
+      );
+    }
+    map['done'] = Variable<int>(done);
+    map['total'] = Variable<int>(total);
+    map['bytes'] = Variable<int>(bytes);
+    map['files'] = Variable<String>(files);
+    if (!nullToAbsent || problem != null) {
+      map['problem'] = Variable<String>(problem);
+    }
+    map['added_at'] = Variable<DateTime>(addedAt);
+    return map;
+  }
+
+  DownloadsCompanion toCompanion(bool nullToAbsent) {
+    return DownloadsCompanion(
+      sourceId: Value(sourceId),
+      entryId: Value(entryId),
+      unitId: Value(unitId),
+      type: Value(type),
+      unitTitle: Value(unitTitle),
+      number: number == null && nullToAbsent
+          ? const Value.absent()
+          : Value(number),
+      state: Value(state),
+      done: Value(done),
+      total: Value(total),
+      bytes: Value(bytes),
+      files: Value(files),
+      problem: problem == null && nullToAbsent
+          ? const Value.absent()
+          : Value(problem),
+      addedAt: Value(addedAt),
+    );
+  }
+
+  factory Download.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Download(
+      sourceId: serializer.fromJson<String>(json['sourceId']),
+      entryId: serializer.fromJson<String>(json['entryId']),
+      unitId: serializer.fromJson<String>(json['unitId']),
+      type: $DownloadsTable.$convertertype.fromJson(
+        serializer.fromJson<String>(json['type']),
+      ),
+      unitTitle: serializer.fromJson<String>(json['unitTitle']),
+      number: serializer.fromJson<double?>(json['number']),
+      state: $DownloadsTable.$converterstate.fromJson(
+        serializer.fromJson<String>(json['state']),
+      ),
+      done: serializer.fromJson<int>(json['done']),
+      total: serializer.fromJson<int>(json['total']),
+      bytes: serializer.fromJson<int>(json['bytes']),
+      files: serializer.fromJson<String>(json['files']),
+      problem: serializer.fromJson<String?>(json['problem']),
+      addedAt: serializer.fromJson<DateTime>(json['addedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'sourceId': serializer.toJson<String>(sourceId),
+      'entryId': serializer.toJson<String>(entryId),
+      'unitId': serializer.toJson<String>(unitId),
+      'type': serializer.toJson<String>(
+        $DownloadsTable.$convertertype.toJson(type),
+      ),
+      'unitTitle': serializer.toJson<String>(unitTitle),
+      'number': serializer.toJson<double?>(number),
+      'state': serializer.toJson<String>(
+        $DownloadsTable.$converterstate.toJson(state),
+      ),
+      'done': serializer.toJson<int>(done),
+      'total': serializer.toJson<int>(total),
+      'bytes': serializer.toJson<int>(bytes),
+      'files': serializer.toJson<String>(files),
+      'problem': serializer.toJson<String?>(problem),
+      'addedAt': serializer.toJson<DateTime>(addedAt),
+    };
+  }
+
+  Download copyWith({
+    String? sourceId,
+    String? entryId,
+    String? unitId,
+    MediaType? type,
+    String? unitTitle,
+    Value<double?> number = const Value.absent(),
+    DownloadState? state,
+    int? done,
+    int? total,
+    int? bytes,
+    String? files,
+    Value<String?> problem = const Value.absent(),
+    DateTime? addedAt,
+  }) => Download(
+    sourceId: sourceId ?? this.sourceId,
+    entryId: entryId ?? this.entryId,
+    unitId: unitId ?? this.unitId,
+    type: type ?? this.type,
+    unitTitle: unitTitle ?? this.unitTitle,
+    number: number.present ? number.value : this.number,
+    state: state ?? this.state,
+    done: done ?? this.done,
+    total: total ?? this.total,
+    bytes: bytes ?? this.bytes,
+    files: files ?? this.files,
+    problem: problem.present ? problem.value : this.problem,
+    addedAt: addedAt ?? this.addedAt,
+  );
+  Download copyWithCompanion(DownloadsCompanion data) {
+    return Download(
+      sourceId: data.sourceId.present ? data.sourceId.value : this.sourceId,
+      entryId: data.entryId.present ? data.entryId.value : this.entryId,
+      unitId: data.unitId.present ? data.unitId.value : this.unitId,
+      type: data.type.present ? data.type.value : this.type,
+      unitTitle: data.unitTitle.present ? data.unitTitle.value : this.unitTitle,
+      number: data.number.present ? data.number.value : this.number,
+      state: data.state.present ? data.state.value : this.state,
+      done: data.done.present ? data.done.value : this.done,
+      total: data.total.present ? data.total.value : this.total,
+      bytes: data.bytes.present ? data.bytes.value : this.bytes,
+      files: data.files.present ? data.files.value : this.files,
+      problem: data.problem.present ? data.problem.value : this.problem,
+      addedAt: data.addedAt.present ? data.addedAt.value : this.addedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Download(')
+          ..write('sourceId: $sourceId, ')
+          ..write('entryId: $entryId, ')
+          ..write('unitId: $unitId, ')
+          ..write('type: $type, ')
+          ..write('unitTitle: $unitTitle, ')
+          ..write('number: $number, ')
+          ..write('state: $state, ')
+          ..write('done: $done, ')
+          ..write('total: $total, ')
+          ..write('bytes: $bytes, ')
+          ..write('files: $files, ')
+          ..write('problem: $problem, ')
+          ..write('addedAt: $addedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    sourceId,
+    entryId,
+    unitId,
+    type,
+    unitTitle,
+    number,
+    state,
+    done,
+    total,
+    bytes,
+    files,
+    problem,
+    addedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Download &&
+          other.sourceId == this.sourceId &&
+          other.entryId == this.entryId &&
+          other.unitId == this.unitId &&
+          other.type == this.type &&
+          other.unitTitle == this.unitTitle &&
+          other.number == this.number &&
+          other.state == this.state &&
+          other.done == this.done &&
+          other.total == this.total &&
+          other.bytes == this.bytes &&
+          other.files == this.files &&
+          other.problem == this.problem &&
+          other.addedAt == this.addedAt);
+}
+
+class DownloadsCompanion extends UpdateCompanion<Download> {
+  final Value<String> sourceId;
+  final Value<String> entryId;
+  final Value<String> unitId;
+  final Value<MediaType> type;
+  final Value<String> unitTitle;
+  final Value<double?> number;
+  final Value<DownloadState> state;
+  final Value<int> done;
+  final Value<int> total;
+  final Value<int> bytes;
+  final Value<String> files;
+  final Value<String?> problem;
+  final Value<DateTime> addedAt;
+  final Value<int> rowid;
+  const DownloadsCompanion({
+    this.sourceId = const Value.absent(),
+    this.entryId = const Value.absent(),
+    this.unitId = const Value.absent(),
+    this.type = const Value.absent(),
+    this.unitTitle = const Value.absent(),
+    this.number = const Value.absent(),
+    this.state = const Value.absent(),
+    this.done = const Value.absent(),
+    this.total = const Value.absent(),
+    this.bytes = const Value.absent(),
+    this.files = const Value.absent(),
+    this.problem = const Value.absent(),
+    this.addedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DownloadsCompanion.insert({
+    required String sourceId,
+    required String entryId,
+    required String unitId,
+    required MediaType type,
+    required String unitTitle,
+    this.number = const Value.absent(),
+    required DownloadState state,
+    this.done = const Value.absent(),
+    this.total = const Value.absent(),
+    this.bytes = const Value.absent(),
+    this.files = const Value.absent(),
+    this.problem = const Value.absent(),
+    required DateTime addedAt,
+    this.rowid = const Value.absent(),
+  }) : sourceId = Value(sourceId),
+       entryId = Value(entryId),
+       unitId = Value(unitId),
+       type = Value(type),
+       unitTitle = Value(unitTitle),
+       state = Value(state),
+       addedAt = Value(addedAt);
+  static Insertable<Download> custom({
+    Expression<String>? sourceId,
+    Expression<String>? entryId,
+    Expression<String>? unitId,
+    Expression<String>? type,
+    Expression<String>? unitTitle,
+    Expression<double>? number,
+    Expression<String>? state,
+    Expression<int>? done,
+    Expression<int>? total,
+    Expression<int>? bytes,
+    Expression<String>? files,
+    Expression<String>? problem,
+    Expression<DateTime>? addedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (sourceId != null) 'source_id': sourceId,
+      if (entryId != null) 'entry_id': entryId,
+      if (unitId != null) 'unit_id': unitId,
+      if (type != null) 'type': type,
+      if (unitTitle != null) 'unit_title': unitTitle,
+      if (number != null) 'number': number,
+      if (state != null) 'state': state,
+      if (done != null) 'done': done,
+      if (total != null) 'total': total,
+      if (bytes != null) 'bytes': bytes,
+      if (files != null) 'files': files,
+      if (problem != null) 'problem': problem,
+      if (addedAt != null) 'added_at': addedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DownloadsCompanion copyWith({
+    Value<String>? sourceId,
+    Value<String>? entryId,
+    Value<String>? unitId,
+    Value<MediaType>? type,
+    Value<String>? unitTitle,
+    Value<double?>? number,
+    Value<DownloadState>? state,
+    Value<int>? done,
+    Value<int>? total,
+    Value<int>? bytes,
+    Value<String>? files,
+    Value<String?>? problem,
+    Value<DateTime>? addedAt,
+    Value<int>? rowid,
+  }) {
+    return DownloadsCompanion(
+      sourceId: sourceId ?? this.sourceId,
+      entryId: entryId ?? this.entryId,
+      unitId: unitId ?? this.unitId,
+      type: type ?? this.type,
+      unitTitle: unitTitle ?? this.unitTitle,
+      number: number ?? this.number,
+      state: state ?? this.state,
+      done: done ?? this.done,
+      total: total ?? this.total,
+      bytes: bytes ?? this.bytes,
+      files: files ?? this.files,
+      problem: problem ?? this.problem,
+      addedAt: addedAt ?? this.addedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (sourceId.present) {
+      map['source_id'] = Variable<String>(sourceId.value);
+    }
+    if (entryId.present) {
+      map['entry_id'] = Variable<String>(entryId.value);
+    }
+    if (unitId.present) {
+      map['unit_id'] = Variable<String>(unitId.value);
+    }
+    if (type.present) {
+      map['type'] = Variable<String>(
+        $DownloadsTable.$convertertype.toSql(type.value),
+      );
+    }
+    if (unitTitle.present) {
+      map['unit_title'] = Variable<String>(unitTitle.value);
+    }
+    if (number.present) {
+      map['number'] = Variable<double>(number.value);
+    }
+    if (state.present) {
+      map['state'] = Variable<String>(
+        $DownloadsTable.$converterstate.toSql(state.value),
+      );
+    }
+    if (done.present) {
+      map['done'] = Variable<int>(done.value);
+    }
+    if (total.present) {
+      map['total'] = Variable<int>(total.value);
+    }
+    if (bytes.present) {
+      map['bytes'] = Variable<int>(bytes.value);
+    }
+    if (files.present) {
+      map['files'] = Variable<String>(files.value);
+    }
+    if (problem.present) {
+      map['problem'] = Variable<String>(problem.value);
+    }
+    if (addedAt.present) {
+      map['added_at'] = Variable<DateTime>(addedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DownloadsCompanion(')
+          ..write('sourceId: $sourceId, ')
+          ..write('entryId: $entryId, ')
+          ..write('unitId: $unitId, ')
+          ..write('type: $type, ')
+          ..write('unitTitle: $unitTitle, ')
+          ..write('number: $number, ')
+          ..write('state: $state, ')
+          ..write('done: $done, ')
+          ..write('total: $total, ')
+          ..write('bytes: $bytes, ')
+          ..write('files: $files, ')
+          ..write('problem: $problem, ')
+          ..write('addedAt: $addedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $PreferencesTable extends Preferences
     with TableInfo<$PreferencesTable, Preference> {
   @override
@@ -2520,6 +3796,11 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ProgressTable progress = $ProgressTable(this);
   late final $LinksTable links = $LinksTable(this);
   late final $PendingUpdatesTable pendingUpdates = $PendingUpdatesTable(this);
+  late final $CategoriesTable categories = $CategoriesTable(this);
+  late final $CategoryEntriesTable categoryEntries = $CategoryEntriesTable(
+    this,
+  );
+  late final $DownloadsTable downloads = $DownloadsTable(this);
   late final $PreferencesTable preferences = $PreferencesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -2532,8 +3813,21 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     progress,
     links,
     pendingUpdates,
+    categories,
+    categoryEntries,
+    downloads,
     preferences,
   ];
+  @override
+  StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'categories',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('category_entries', kind: UpdateKind.delete)],
+    ),
+  ]);
 }
 
 typedef $$RepositoriesTableCreateCompanionBuilder =
@@ -3807,6 +5101,900 @@ typedef $$PendingUpdatesTableProcessedTableManager =
       PendingUpdate,
       PrefetchHooks Function()
     >;
+typedef $$CategoriesTableCreateCompanionBuilder = CategoriesCompanion Function({
+  Value<int> id,
+  required String name,
+  required int position,
+});
+typedef $$CategoriesTableUpdateCompanionBuilder = CategoriesCompanion Function({
+  Value<int> id,
+  Value<String> name,
+  Value<int> position,
+});
+
+final class $$CategoriesTableReferences
+    extends BaseReferences<_$AppDatabase, $CategoriesTable, Category> {
+  $$CategoriesTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static MultiTypedResultKey<$CategoryEntriesTable, List<CategoryEntry>>
+  _categoryEntriesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.categoryEntries,
+    aliasName: 'categories__id__category_entries__category_id',
+  );
+
+  $$CategoryEntriesTableProcessedTableManager get categoryEntriesRefs {
+    final manager = $$CategoryEntriesTableTableManager(
+      $_db,
+      $_db.categoryEntries,
+    ).filter((f) => f.categoryId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _categoryEntriesRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$CategoriesTableFilterComposer
+    extends Composer<_$AppDatabase, $CategoriesTable> {
+  $$CategoriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  Expression<bool> categoryEntriesRefs(
+    Expression<bool> Function($$CategoryEntriesTableFilterComposer f) f,
+  ) {
+    final $$CategoryEntriesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.categoryEntries,
+      getReferencedColumn: (t) => t.categoryId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CategoryEntriesTableFilterComposer(
+            $db: $db,
+            $table: $db.categoryEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$CategoriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $CategoriesTable> {
+  $$CategoriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CategoriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CategoriesTable> {
+  $$CategoriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<int> get position =>
+      $composableBuilder(column: $table.position, builder: (column) => column);
+
+  Expression<T> categoryEntriesRefs<T extends Object>(
+    Expression<T> Function($$CategoryEntriesTableAnnotationComposer a) f,
+  ) {
+    final $$CategoryEntriesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.categoryEntries,
+      getReferencedColumn: (t) => t.categoryId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CategoryEntriesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.categoryEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$CategoriesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CategoriesTable,
+          Category,
+          $$CategoriesTableFilterComposer,
+          $$CategoriesTableOrderingComposer,
+          $$CategoriesTableAnnotationComposer,
+          $$CategoriesTableCreateCompanionBuilder,
+          $$CategoriesTableUpdateCompanionBuilder,
+          (Category, $$CategoriesTableReferences),
+          Category,
+          PrefetchHooks Function({bool categoryEntriesRefs})
+        > {
+  $$CategoriesTableTableManager(_$AppDatabase db, $CategoriesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CategoriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CategoriesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CategoriesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> name = const Value.absent(),
+            Value<int> position = const Value.absent(),
+          }) => CategoriesCompanion(id: id, name: name, position: position),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String name,
+                required int position,
+              }) => CategoriesCompanion.insert(
+                id: id,
+                name: name,
+                position: position,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$CategoriesTable, Category>(table),
+                  $$CategoriesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({categoryEntriesRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [
+                if (categoryEntriesRefs) db.categoryEntries,
+              ],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (categoryEntriesRefs)
+                    await $_getPrefetchedDataByColumns<
+                      Category,
+                      $CategoriesTable,
+                      CategoryEntry,
+                      $CategoryEntriesTable
+                    >(
+                      currentTable: table,
+                      referencedTable: $$CategoriesTableReferences
+                          ._categoryEntriesRefsTable(db),
+                      managerFromTypedResult: (p0) =>
+                          $$CategoriesTableReferences(
+                            db,
+                            table,
+                            p0,
+                          ).categoryEntriesRefs,
+                      currentColumn: 'id',
+                      referencedColumn: 'category_id',
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$CategoriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CategoriesTable,
+      Category,
+      $$CategoriesTableFilterComposer,
+      $$CategoriesTableOrderingComposer,
+      $$CategoriesTableAnnotationComposer,
+      $$CategoriesTableCreateCompanionBuilder,
+      $$CategoriesTableUpdateCompanionBuilder,
+      (Category, $$CategoriesTableReferences),
+      Category,
+      PrefetchHooks Function({bool categoryEntriesRefs})
+    >;
+typedef $$CategoryEntriesTableCreateCompanionBuilder =
+    CategoryEntriesCompanion Function({
+      required int categoryId,
+      required String sourceId,
+      required String entryId,
+      Value<int> rowid,
+    });
+typedef $$CategoryEntriesTableUpdateCompanionBuilder =
+    CategoryEntriesCompanion Function({
+      Value<int> categoryId,
+      Value<String> sourceId,
+      Value<String> entryId,
+      Value<int> rowid,
+    });
+
+final class $$CategoryEntriesTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $CategoryEntriesTable, CategoryEntry> {
+  $$CategoryEntriesTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $CategoriesTable _categoryIdTable(_$AppDatabase db) => db.categories
+      .createAlias('category_entries__category_id__categories__id');
+
+  $$CategoriesTableProcessedTableManager get categoryId {
+    final $_column = $_itemColumn<int>('category_id')!;
+
+    final manager = $$CategoriesTableTableManager(
+      $_db,
+      $_db.categories,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_categoryIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$CategoryEntriesTableFilterComposer
+    extends Composer<_$AppDatabase, $CategoryEntriesTable> {
+  $$CategoryEntriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get sourceId => $composableBuilder(
+    column: $table.sourceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get entryId => $composableBuilder(
+    column: $table.entryId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$CategoriesTableFilterComposer get categoryId {
+    final $$CategoriesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.categoryId,
+      referencedTable: $db.categories,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CategoriesTableFilterComposer(
+            $db: $db,
+            $table: $db.categories,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CategoryEntriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $CategoryEntriesTable> {
+  $$CategoryEntriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get sourceId => $composableBuilder(
+    column: $table.sourceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get entryId => $composableBuilder(
+    column: $table.entryId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$CategoriesTableOrderingComposer get categoryId {
+    final $$CategoriesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.categoryId,
+      referencedTable: $db.categories,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CategoriesTableOrderingComposer(
+            $db: $db,
+            $table: $db.categories,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CategoryEntriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CategoryEntriesTable> {
+  $$CategoryEntriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get sourceId =>
+      $composableBuilder(column: $table.sourceId, builder: (column) => column);
+
+  GeneratedColumn<String> get entryId =>
+      $composableBuilder(column: $table.entryId, builder: (column) => column);
+
+  $$CategoriesTableAnnotationComposer get categoryId {
+    final $$CategoriesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.categoryId,
+      referencedTable: $db.categories,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CategoriesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.categories,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CategoryEntriesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CategoryEntriesTable,
+          CategoryEntry,
+          $$CategoryEntriesTableFilterComposer,
+          $$CategoryEntriesTableOrderingComposer,
+          $$CategoryEntriesTableAnnotationComposer,
+          $$CategoryEntriesTableCreateCompanionBuilder,
+          $$CategoryEntriesTableUpdateCompanionBuilder,
+          (CategoryEntry, $$CategoryEntriesTableReferences),
+          CategoryEntry,
+          PrefetchHooks Function({bool categoryId})
+        > {
+  $$CategoryEntriesTableTableManager(
+    _$AppDatabase db,
+    $CategoryEntriesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CategoryEntriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CategoryEntriesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CategoryEntriesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> categoryId = const Value.absent(),
+                Value<String> sourceId = const Value.absent(),
+                Value<String> entryId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CategoryEntriesCompanion(
+                categoryId: categoryId,
+                sourceId: sourceId,
+                entryId: entryId,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required int categoryId,
+                required String sourceId,
+                required String entryId,
+                Value<int> rowid = const Value.absent(),
+              }) => CategoryEntriesCompanion.insert(
+                categoryId: categoryId,
+                sourceId: sourceId,
+                entryId: entryId,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$CategoryEntriesTable, CategoryEntry>(table),
+                  $$CategoryEntriesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({categoryId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (categoryId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.categoryId,
+                        referencedTable: $$CategoryEntriesTableReferences
+                            ._categoryIdTable(db),
+                        referencedColumn: $$CategoryEntriesTableReferences
+                            ._categoryIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$CategoryEntriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CategoryEntriesTable,
+      CategoryEntry,
+      $$CategoryEntriesTableFilterComposer,
+      $$CategoryEntriesTableOrderingComposer,
+      $$CategoryEntriesTableAnnotationComposer,
+      $$CategoryEntriesTableCreateCompanionBuilder,
+      $$CategoryEntriesTableUpdateCompanionBuilder,
+      (CategoryEntry, $$CategoryEntriesTableReferences),
+      CategoryEntry,
+      PrefetchHooks Function({bool categoryId})
+    >;
+typedef $$DownloadsTableCreateCompanionBuilder = DownloadsCompanion Function({
+  required String sourceId,
+  required String entryId,
+  required String unitId,
+  required MediaType type,
+  required String unitTitle,
+  Value<double?> number,
+  required DownloadState state,
+  Value<int> done,
+  Value<int> total,
+  Value<int> bytes,
+  Value<String> files,
+  Value<String?> problem,
+  required DateTime addedAt,
+  Value<int> rowid,
+});
+typedef $$DownloadsTableUpdateCompanionBuilder = DownloadsCompanion Function({
+  Value<String> sourceId,
+  Value<String> entryId,
+  Value<String> unitId,
+  Value<MediaType> type,
+  Value<String> unitTitle,
+  Value<double?> number,
+  Value<DownloadState> state,
+  Value<int> done,
+  Value<int> total,
+  Value<int> bytes,
+  Value<String> files,
+  Value<String?> problem,
+  Value<DateTime> addedAt,
+  Value<int> rowid,
+});
+
+class $$DownloadsTableFilterComposer
+    extends Composer<_$AppDatabase, $DownloadsTable> {
+  $$DownloadsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get sourceId => $composableBuilder(
+    column: $table.sourceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get entryId => $composableBuilder(
+    column: $table.entryId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unitId => $composableBuilder(
+    column: $table.unitId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<MediaType, MediaType, String> get type =>
+      $composableBuilder(
+        column: $table.type,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<String> get unitTitle => $composableBuilder(
+    column: $table.unitTitle,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get number => $composableBuilder(
+    column: $table.number,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<DownloadState, DownloadState, String>
+  get state => $composableBuilder(
+    column: $table.state,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<int> get done => $composableBuilder(
+    column: $table.done,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get total => $composableBuilder(
+    column: $table.total,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get bytes => $composableBuilder(
+    column: $table.bytes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get files => $composableBuilder(
+    column: $table.files,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get problem => $composableBuilder(
+    column: $table.problem,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get addedAt => $composableBuilder(
+    column: $table.addedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$DownloadsTableOrderingComposer
+    extends Composer<_$AppDatabase, $DownloadsTable> {
+  $$DownloadsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get sourceId => $composableBuilder(
+    column: $table.sourceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get entryId => $composableBuilder(
+    column: $table.entryId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unitId => $composableBuilder(
+    column: $table.unitId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unitTitle => $composableBuilder(
+    column: $table.unitTitle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get number => $composableBuilder(
+    column: $table.number,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get state => $composableBuilder(
+    column: $table.state,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get done => $composableBuilder(
+    column: $table.done,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get total => $composableBuilder(
+    column: $table.total,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get bytes => $composableBuilder(
+    column: $table.bytes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get files => $composableBuilder(
+    column: $table.files,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get problem => $composableBuilder(
+    column: $table.problem,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get addedAt => $composableBuilder(
+    column: $table.addedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$DownloadsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $DownloadsTable> {
+  $$DownloadsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get sourceId =>
+      $composableBuilder(column: $table.sourceId, builder: (column) => column);
+
+  GeneratedColumn<String> get entryId =>
+      $composableBuilder(column: $table.entryId, builder: (column) => column);
+
+  GeneratedColumn<String> get unitId =>
+      $composableBuilder(column: $table.unitId, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<MediaType, String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumn<String> get unitTitle =>
+      $composableBuilder(column: $table.unitTitle, builder: (column) => column);
+
+  GeneratedColumn<double> get number =>
+      $composableBuilder(column: $table.number, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DownloadState, String> get state =>
+      $composableBuilder(column: $table.state, builder: (column) => column);
+
+  GeneratedColumn<int> get done =>
+      $composableBuilder(column: $table.done, builder: (column) => column);
+
+  GeneratedColumn<int> get total =>
+      $composableBuilder(column: $table.total, builder: (column) => column);
+
+  GeneratedColumn<int> get bytes =>
+      $composableBuilder(column: $table.bytes, builder: (column) => column);
+
+  GeneratedColumn<String> get files =>
+      $composableBuilder(column: $table.files, builder: (column) => column);
+
+  GeneratedColumn<String> get problem =>
+      $composableBuilder(column: $table.problem, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get addedAt =>
+      $composableBuilder(column: $table.addedAt, builder: (column) => column);
+}
+
+class $$DownloadsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $DownloadsTable,
+          Download,
+          $$DownloadsTableFilterComposer,
+          $$DownloadsTableOrderingComposer,
+          $$DownloadsTableAnnotationComposer,
+          $$DownloadsTableCreateCompanionBuilder,
+          $$DownloadsTableUpdateCompanionBuilder,
+          (Download, BaseReferences<_$AppDatabase, $DownloadsTable, Download>),
+          Download,
+          PrefetchHooks Function()
+        > {
+  $$DownloadsTableTableManager(_$AppDatabase db, $DownloadsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DownloadsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DownloadsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$DownloadsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> sourceId = const Value.absent(),
+                Value<String> entryId = const Value.absent(),
+                Value<String> unitId = const Value.absent(),
+                Value<MediaType> type = const Value.absent(),
+                Value<String> unitTitle = const Value.absent(),
+                Value<double?> number = const Value.absent(),
+                Value<DownloadState> state = const Value.absent(),
+                Value<int> done = const Value.absent(),
+                Value<int> total = const Value.absent(),
+                Value<int> bytes = const Value.absent(),
+                Value<String> files = const Value.absent(),
+                Value<String?> problem = const Value.absent(),
+                Value<DateTime> addedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DownloadsCompanion(
+                sourceId: sourceId,
+                entryId: entryId,
+                unitId: unitId,
+                type: type,
+                unitTitle: unitTitle,
+                number: number,
+                state: state,
+                done: done,
+                total: total,
+                bytes: bytes,
+                files: files,
+                problem: problem,
+                addedAt: addedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String sourceId,
+                required String entryId,
+                required String unitId,
+                required MediaType type,
+                required String unitTitle,
+                Value<double?> number = const Value.absent(),
+                required DownloadState state,
+                Value<int> done = const Value.absent(),
+                Value<int> total = const Value.absent(),
+                Value<int> bytes = const Value.absent(),
+                Value<String> files = const Value.absent(),
+                Value<String?> problem = const Value.absent(),
+                required DateTime addedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => DownloadsCompanion.insert(
+                sourceId: sourceId,
+                entryId: entryId,
+                unitId: unitId,
+                type: type,
+                unitTitle: unitTitle,
+                number: number,
+                state: state,
+                done: done,
+                total: total,
+                bytes: bytes,
+                files: files,
+                problem: problem,
+                addedAt: addedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$DownloadsTable, Download>(table),
+                  BaseReferences<_$AppDatabase, $DownloadsTable, Download>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$DownloadsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $DownloadsTable,
+      Download,
+      $$DownloadsTableFilterComposer,
+      $$DownloadsTableOrderingComposer,
+      $$DownloadsTableAnnotationComposer,
+      $$DownloadsTableCreateCompanionBuilder,
+      $$DownloadsTableUpdateCompanionBuilder,
+      (Download, BaseReferences<_$AppDatabase, $DownloadsTable, Download>),
+      Download,
+      PrefetchHooks Function()
+    >;
 typedef $$PreferencesTableCreateCompanionBuilder =
     PreferencesCompanion Function({
       required String key,
@@ -3970,6 +6158,12 @@ class $AppDatabaseManager {
       $$LinksTableTableManager(_db, _db.links);
   $$PendingUpdatesTableTableManager get pendingUpdates =>
       $$PendingUpdatesTableTableManager(_db, _db.pendingUpdates);
+  $$CategoriesTableTableManager get categories =>
+      $$CategoriesTableTableManager(_db, _db.categories);
+  $$CategoryEntriesTableTableManager get categoryEntries =>
+      $$CategoryEntriesTableTableManager(_db, _db.categoryEntries);
+  $$DownloadsTableTableManager get downloads =>
+      $$DownloadsTableTableManager(_db, _db.downloads);
   $$PreferencesTableTableManager get preferences =>
       $$PreferencesTableTableManager(_db, _db.preferences);
 }

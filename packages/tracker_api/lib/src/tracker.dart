@@ -37,15 +37,8 @@ abstract interface class Tracker {
 
   Future<TrackedState> state(String token, int mediaId);
 
-  /// Adds the title when it is not on the list yet. What is null stays as it
-  /// is.
-  Future<ListEntry> save(
-    String token,
-    int mediaId, {
-    ListStatus? status,
-    int? progress,
-    int? score,
-  });
+  /// Adds the title when it is not on the list yet.
+  Future<ListEntry> save(String token, int mediaId, ListChange change);
 
   Future<void> remove(String token, int entryId);
 }

@@ -22,7 +22,25 @@ class HistoryPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => PageColumn(
     child: Column(
       children: [
-        const PageHeader(title: 'History'),
+        PageHeader(
+          title: 'History',
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 10,
+            children: [
+              FloatingIconButton(
+                icon: Icons.insights_rounded,
+                label: 'Statistics',
+                onTap: () => context.push(Routes.statistics),
+              ),
+              FloatingIconButton(
+                icon: Icons.download_rounded,
+                label: 'Downloads',
+                onTap: () => context.push(Routes.downloads),
+              ),
+            ],
+          ),
+        ),
         Expanded(
           child: AsyncView(
             value: ref.watch(historyProvider),

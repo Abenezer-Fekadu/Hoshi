@@ -38,7 +38,10 @@ class ProgressSync {
 
   Future<void> finished(TitleKey key, MediaUnit unit) async {
     final number = unit.number;
-    if (number == null || !_ref.read(preferencesProvider).updateLists) return;
+    if (number == null ||
+        !_ref.read(preferencesProvider).get(Settings.updateLists)) {
+      return;
+    }
     final link = await _ref.read(linkRepositoryProvider).watchLink(key).first;
     if (link == null) return;
     final ids = MediaIds(anilist: link.anilistId, mal: link.malId);
@@ -117,15 +120,10 @@ class ProgressSync {
     final entry = await accounts.withToken((signIn) async {
       // Ask first: the list may have moved on from another device.
       final state = await tracker.state(signIn.token, update.mediaId);
-      final change = advance(state, update.progress);
+      final change = advance(state, update.progress, today: DateTime.now());
       return change == null
           ? null
-          : tracker.save(
-              signIn.token,
-              update.mediaId,
-              status: change.status,
-              progress: change.progress,
-            );
+          : tracker.save(signIn.token, update.mediaId, change);
     });
     if (entry == null || tracker.id != _ref.read(mainTrackerProvider).id) {
       return;

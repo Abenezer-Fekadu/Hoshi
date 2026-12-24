@@ -13,6 +13,7 @@ import '../features/browse/browse_page.dart';
 import '../features/details/details_page.dart';
 import '../features/discover/discover_page.dart';
 import '../features/discover/shelf_page.dart';
+import '../features/downloads/downloads_page.dart';
 import '../features/extensions/extension_page.dart';
 import '../features/extensions/extensions_page.dart';
 import '../features/history/history_page.dart';
@@ -21,8 +22,21 @@ import '../features/home/list_page.dart';
 import '../features/media/media_page.dart';
 import '../features/player/player_page.dart';
 import '../features/reader/reader_page.dart';
+import '../features/settings/pages/about_page.dart';
+import '../features/settings/pages/appearance_page.dart';
+import '../features/settings/pages/data_page.dart';
+import '../features/settings/pages/download_settings.dart';
+import '../features/settings/pages/extension_settings.dart';
+import '../features/settings/pages/library_page.dart';
+import '../features/settings/pages/player_settings.dart';
+import '../features/settings/pages/privacy_page.dart';
+import '../features/settings/pages/reader_settings.dart';
+import '../features/settings/pages/tracking_page.dart';
 import '../features/settings/settings_page.dart';
+import '../features/settings/settings_topic.dart';
+import '../features/statistics/statistics_page.dart';
 import '../features/updates/releases_page.dart';
+import 'links.dart';
 import 'shell.dart';
 
 /// Builds locations, so that no screen has to spell out a path.
@@ -38,6 +52,11 @@ abstract final class Routes {
   /// Every version of the app, and what changed in it.
   static const releases = '/releases';
 
+  /// What is on this device.
+  static const downloads = '/downloads';
+
+  static const statistics = '/statistics';
+
   /// Browses the extensions themselves, without the catalogue.
   static const sources = '/sources';
 
@@ -52,6 +71,8 @@ abstract final class Routes {
       '/list/${type.name}/${status.name}';
 
   static String title(TitleKey key) => _build('/title', key);
+
+  static String settingsOf(SettingsTopic topic) => '$settings/${topic.name}';
 
   /// Opens the reader or the player, whichever suits the title.
   static String unit(TitleKey key, String unitId) => _build(
@@ -77,11 +98,14 @@ abstract final class Routes {
 
 final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
-    initialLocation: switch (ref.read(preferencesProvider).startPage) {
+    initialLocation: switch (ref
+        .read(preferencesProvider)
+        .get(Settings.startPage)) {
       StartPage.home => Routes.home,
       StartPage.discover => Routes.discover,
       StartPage.history => Routes.history,
     },
+    redirect: (context, state) => siteLink(state.uri),
     routes: [
       StatefulShellRoute(
         builder: (context, state, shell) => AppShell(shell: shell),
@@ -98,7 +122,24 @@ final routerProvider = Provider<GoRouter>((ref) {
                   ExtensionPage(id: state.pathParameters['id']!),
             ),
           ]),
-          _branch(Routes.settings, const SettingsPage()),
+          _branch(Routes.settings, const SettingsPage(), [
+            for (final topic in SettingsTopic.values)
+              GoRoute(
+                path: topic.name,
+                pageBuilder: (context, state) => _page(state, switch (topic) {
+                  SettingsTopic.appearance => const AppearancePage(),
+                  SettingsTopic.library => const LibraryPage(),
+                  SettingsTopic.player => const PlayerSettingsPage(),
+                  SettingsTopic.reader => const ReaderSettingsPage(),
+                  SettingsTopic.extensions => const ExtensionSettingsPage(),
+                  SettingsTopic.downloads => const DownloadSettingsPage(),
+                  SettingsTopic.tracking => const TrackingPage(),
+                  SettingsTopic.data => const DataPage(),
+                  SettingsTopic.privacy => const PrivacyPage(),
+                  SettingsTopic.about => const AboutPage(),
+                }),
+              ),
+          ]),
         ],
       ),
       GoRoute(
@@ -140,6 +181,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.releases,
         pageBuilder: (context, state) => _page(state, const ReleasesPage()),
+      ),
+      GoRoute(
+        path: Routes.downloads,
+        pageBuilder: (context, state) => _page(state, const DownloadsPage()),
+      ),
+      GoRoute(
+        path: Routes.statistics,
+        pageBuilder: (context, state) => _page(state, const StatisticsPage()),
       ),
       GoRoute(
         path: Routes.sources,

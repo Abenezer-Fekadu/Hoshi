@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:source_api/source_api.dart';
 
 import 'database/database.dart';
+import 'preferences/preferences.dart';
 import 'providers.dart';
 import 'sources/source_providers.dart';
 import 'tracking/progress_sync.dart';
@@ -34,6 +35,7 @@ class HistoryItem {
 final libraryRepositoryProvider = Provider<LibraryRepository>(
   (ref) => LibraryRepository(
     ref.watch(databaseProvider),
+    isPrivate: () => ref.read(preferencesProvider).get(Settings.incognito),
     onFinished: (key, unit) =>
         ref.read(progressSyncProvider).finished(key, unit),
   ),
@@ -60,12 +62,15 @@ final progressProvider = StreamProvider.autoDispose
 
 /// The person's library, history and reading position.
 class LibraryRepository {
-  LibraryRepository(this._db, {this.onFinished});
+  LibraryRepository(this._db, {this.onFinished, this.isPrivate});
 
   final AppDatabase _db;
 
   /// Called the first time an episode or chapter is finished.
   final void Function(TitleKey key, MediaUnit unit)? onFinished;
+
+  /// Whether nothing is to be remembered right now.
+  final bool Function()? isPrivate;
 
   Stream<List<SavedTitle>> watchLibrary(MediaType type) =>
       (_db.select(_db.titles)
@@ -136,6 +141,8 @@ class LibraryRepository {
 
   /// [completed] is sticky: going back to an earlier page of a finished
   /// chapter does not make it unread.
+  ///
+  /// Incognito mode ignores this, unless the person [asked] for it.
   Future<void> saveProgress({
     required TitleKey key,
     required MediaEntry entry,
@@ -143,7 +150,9 @@ class LibraryRepository {
     required int position,
     required int total,
     required bool completed,
+    bool asked = false,
   }) async {
+    if (!asked && (isPrivate?.call() ?? false)) return;
     final first = await _db.transaction(() async {
       await remember(key, entry);
       final previous =

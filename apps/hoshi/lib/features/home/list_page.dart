@@ -4,6 +4,9 @@ import 'package:source_api/source_api.dart' show MediaType;
 import 'package:tracker_api/tracker_api.dart';
 
 import '../../app/theme.dart';
+import '../../core/preferences/preferences.dart';
+import '../../core/tracking/catalogue_providers.dart';
+import '../../core/tracking/list_order.dart';
 import '../../core/tracking/my_list.dart';
 import '../../core/widgets/floating.dart';
 import '../../core/widgets/message_view.dart';
@@ -37,10 +40,11 @@ class _ListPageState extends ConsumerState<ListPage> {
           onRetry: () => ref.invalidate(myListProvider(type)),
           data: (list) {
             final all = list ?? const <ListItem>[];
-            final items = [
-              for (final item in all)
-                if (item.entry.status == _status) item,
-            ];
+            final items = inOrder(
+              ref.setting(Settings.listOrder),
+              all.where((item) => item.entry.status == _status),
+              ref.watch(titleOfProvider),
+            );
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

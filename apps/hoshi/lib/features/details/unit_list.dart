@@ -6,12 +6,14 @@ import 'package:source_api/source_api.dart';
 import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../core/database/database.dart';
+import '../../core/downloads/downloads.dart';
 import '../../core/library_repository.dart';
 import '../../core/preferences/preferences.dart';
 import '../../core/sources/source_providers.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/page_header.dart';
+import '../downloads/download_button.dart';
 import '../history/history_page.dart' show progressLabel;
 import 'next_unit.dart';
 
@@ -30,30 +32,73 @@ class UnitList extends ConsumerWidget {
     final type = titleKey.type;
     final manga = type == MediaType.manga;
     final units = details.units;
-    final layout = ref.watch(
-      preferencesProvider.select((p) => p.layouts[type]!),
-    );
+    final layout = ref.setting(Settings.layout(type));
     final progress =
         ref.watch(progressProvider(titleKey)).value ??
         const <String, UnitProgress>{};
+    final downloads =
+        ref.watch(titleDownloadsProvider(titleKey)).value ??
+        const <String, Download>{};
     final list = layout == UnitLayout.list;
+
+    void download({int? most}) {
+      final wanted = [
+        for (final unit in units)
+          if (!isFinished(unit, progress[unit.id], tracked) &&
+              !downloads.containsKey(unit.id))
+            unit,
+      ].take(most ?? units.length).toList();
+      showMessage(
+        context,
+        wanted.isEmpty
+            ? 'There is nothing left to download'
+            : 'Downloading ${wanted.length} '
+                  '${manga ? 'chapter' : 'episode'}'
+                  '${wanted.length == 1 ? '' : 's'}',
+      );
+      ref
+          .read(downloadServiceProvider)
+          .add(titleKey, details.entry, wanted)
+          .ignore();
+    }
+
     return SliverMainAxisGroup(
       slivers: [
         SliverToBoxAdapter(
           child: SectionTitle(
             manga ? 'Chapters' : 'Episodes',
-            trailing: IconButton(
-              tooltip: list ? 'Show as numbers' : 'Show as a list',
-              icon: Icon(
-                list ? Icons.grid_view_rounded : Icons.view_agenda_outlined,
-              ),
-              onPressed: () => ref
-                  .read(preferencesProvider.notifier)
-                  .update(
-                    (p) => p.copyWith(
-                      layouts: {type: list ? UnitLayout.grid : UnitLayout.list},
-                    ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (units.isNotEmpty)
+                  PopupMenuButton<int?>(
+                    tooltip: 'Download several',
+                    icon: const Icon(Icons.download_rounded),
+                    onSelected: (most) =>
+                        download(most: most == 0 ? null : most),
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 1, child: Text('Download the next')),
+                      PopupMenuItem(
+                        value: 5,
+                        child: Text('Download the next 5'),
+                      ),
+                      PopupMenuItem(
+                        value: 0,
+                        child: Text('Download all unfinished'),
+                      ),
+                    ],
                   ),
+                IconButton(
+                  tooltip: list ? 'Show as numbers' : 'Show as a list',
+                  icon: Icon(
+                    list ? Icons.grid_view_rounded : Icons.view_agenda_outlined,
+                  ),
+                  onPressed: () => ref.change(
+                    Settings.layout(type),
+                    list ? UnitLayout.grid : UnitLayout.list,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -75,6 +120,7 @@ class UnitList extends ConsumerWidget {
                 units[index],
                 progress[units[index].id],
                 tracked,
+                downloads[units[index].id],
               ),
             ),
           )
@@ -152,6 +198,7 @@ class _UnitCard extends ConsumerWidget {
     this.unit,
     this.progress,
     this.tracked,
+    this.download,
   );
 
   final TitleKey titleKey;
@@ -159,6 +206,7 @@ class _UnitCard extends ConsumerWidget {
   final MediaUnit unit;
   final UnitProgress? progress;
   final int tracked;
+  final Download? download;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -194,21 +242,34 @@ class _UnitCard extends ConsumerWidget {
                   ),
                 ),
                 subtitle: subtitle.isEmpty ? null : Text(subtitle),
-                trailing: IconButton(
-                  tooltip: completed
-                      ? 'Mark as not finished'
-                      : finished
-                      ? 'Finished on your list'
-                      : 'Mark as finished',
-                  icon: Icon(
-                    finished
-                        ? Icons.check_circle_rounded
-                        : Icons.radio_button_unchecked_rounded,
-                    color: finished ? colors.primary : colors.outline,
-                  ),
-                  onPressed: finished && !completed
-                      ? null
-                      : () => _toggle(ref, completed),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    DownloadButton(
+                      download,
+                      onStart: () => ref.read(downloadServiceProvider).add(
+                        titleKey,
+                        details.entry,
+                        [unit],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: completed
+                          ? 'Mark as not finished'
+                          : finished
+                          ? 'Finished on your list'
+                          : 'Mark as finished',
+                      icon: Icon(
+                        finished
+                            ? Icons.check_circle_rounded
+                            : Icons.radio_button_unchecked_rounded,
+                        color: finished ? colors.primary : colors.outline,
+                      ),
+                      onPressed: finished && !completed
+                          ? null
+                          : () => _toggle(ref, completed),
+                    ),
+                  ],
                 ),
                 onTap: () => context.push(Routes.unit(titleKey, unit.id)),
               ),
@@ -230,6 +291,7 @@ class _UnitCard extends ConsumerWidget {
             position: progress?.total ?? 0,
             total: progress?.total ?? 0,
             completed: true,
+            asked: true,
           );
   }
 }

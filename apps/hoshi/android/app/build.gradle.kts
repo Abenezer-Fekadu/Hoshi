@@ -60,4 +60,6 @@ flutter {
 dependencies {
     // For FileProvider.
     implementation("androidx.core:core:1.13.1")
+    // The theme that the app lock needs on Android 8 and older.
+    implementation("androidx.appcompat:appcompat:1.7.0")
 }

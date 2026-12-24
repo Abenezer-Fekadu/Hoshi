@@ -185,9 +185,7 @@ class _ClientIdFormState extends ConsumerState<_ClientIdForm> {
       setState(() => _error = 'The client ID is a number.');
       return;
     }
-    ref
-        .read(preferencesProvider.notifier)
-        .update((p) => p.copyWith(anilistClientId: id));
+    ref.change(Settings.anilistClientId, id);
   }
 
   @override

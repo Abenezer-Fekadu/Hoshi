@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/router.dart';
 import '../../app/theme.dart';
+import '../../core/category_repository.dart';
 import '../../core/format.dart';
 import '../../core/library_repository.dart';
 import '../../core/sources/source_providers.dart';
@@ -21,11 +22,13 @@ import '../../core/widgets/motion.dart';
 import '../../core/widgets/page_header.dart';
 import '../../core/widgets/title_scaffold.dart';
 import '../../core/widgets/title_tile.dart';
+import '../categories/category_sheet.dart';
 import '../details/details_page.dart' show unitIcon;
 import '../details/next_unit.dart';
 import '../details/unit_list.dart';
 import 'list_editor.dart';
 import 'media_tile.dart';
+import 'quick_track.dart';
 import 'source_bar.dart';
 
 enum _Tab { units, about }
@@ -83,6 +86,7 @@ class _CatalogTitlePageState extends ConsumerState<CatalogTitlePage> {
               onRetry: () => ref.invalidate(catalogDetailsProvider(_key.id)),
             ),
       actions: [
+        if (entry != null) CategoryButton(catalogueMember(_key.id)),
         if (details?.webUrl != null)
           FloatingIconButton(
             icon: Icons.open_in_new_rounded,
@@ -94,7 +98,7 @@ class _CatalogTitlePageState extends ConsumerState<CatalogTitlePage> {
           ),
       ],
       slivers: [
-        SliverToBoxAdapter(child: _header(context, title, details, tab)),
+        SliverToBoxAdapter(child: _header(context, title, details, tab, entry)),
         if (details == null)
           const UnitListSkeleton()
         else if (tab == _Tab.about)
@@ -123,6 +127,7 @@ class _CatalogTitlePageState extends ConsumerState<CatalogTitlePage> {
     String title,
     CatalogDetails? details,
     _Tab tab,
+    ListEntry? entry,
   ) {
     final media = details?.media;
     final manga = _key.type == MediaType.manga;
@@ -150,6 +155,10 @@ class _CatalogTitlePageState extends ConsumerState<CatalogTitlePage> {
               fontWeight: FontWeight.w700,
             ),
           ),
+        ],
+        if (media != null && entry != null) ...[
+          const SizedBox(height: 20),
+          TrackCard(ListItem(media, entry), title: title),
         ],
         const SizedBox(height: 22),
         Align(
@@ -258,6 +267,26 @@ class _About extends StatelessWidget {
         const SizedBox(height: 14),
         for (final MapEntry(:key, :value) in facts.entries)
           if (value != null) _fact(context, key, value),
+        if (details.links.isNotEmpty) ...[
+          const SectionTitle('Official links'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: gutter),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final (:name, :url) in details.links)
+                  ActionChip(
+                    avatar: const Icon(Icons.open_in_new_rounded, size: 16),
+                    label: Text(name),
+                    tooltip: url.host,
+                    onPressed: () =>
+                        launchUrl(url, mode: LaunchMode.externalApplication),
+                  ),
+              ],
+            ),
+          ),
+        ],
         if (details.related.isNotEmpty) ...[
           const SectionTitle('Related'),
           TitleShelf(

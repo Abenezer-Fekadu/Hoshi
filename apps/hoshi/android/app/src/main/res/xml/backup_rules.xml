@@ -3,4 +3,6 @@
      could not be read on another one. For Android 11 and older. -->
 <full-backup-content>
     <exclude domain="sharedpref" path="." />
+    <!-- Too large, and quick to get again. -->
+    <exclude domain="file" path="downloads" />
 </full-backup-content>

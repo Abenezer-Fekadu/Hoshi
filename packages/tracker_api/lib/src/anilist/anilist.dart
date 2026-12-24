@@ -137,24 +137,33 @@ class AniList implements Catalogue, Tracker {
   );
 
   @override
-  Future<ListEntry> save(
-    String token,
-    int mediaId, {
-    ListStatus? status,
-    int? progress,
-    int? score,
-  }) => _client.run(
-    saveMutation,
-    {
-      'mediaId': mediaId,
-      // Leaving a value out keeps it. Sending null could clear it.
-      'status': ?(status?.name.toUpperCase()),
-      'progress': ?progress,
-      'score': ?score,
-    },
-    (data) => parseEntry(data['SaveMediaListEntry']),
-    token: token,
-  );
+  Future<ListEntry> save(String token, int mediaId, ListChange change) =>
+      _client.run(
+        saveMutation,
+        {
+          'mediaId': mediaId,
+          // Leaving a value out keeps it. Sending null could clear it.
+          'status': ?change.status?.name.toUpperCase(),
+          'progress': ?change.progress,
+          'progressVolumes': ?change.volumes,
+          'score': ?change.score,
+          'repeat': ?change.repeats,
+          'startedAt': ?_fuzzy(change.startedOn),
+          'completedAt': ?_fuzzy(change.finishedOn),
+          'notes': ?change.notes,
+          'private': ?change.isPrivate,
+        },
+        (data) => parseEntry(data['SaveMediaListEntry']),
+        token: token,
+      );
+
+  static Map<String, int?>? _fuzzy(DateChange? change) => change == null
+      ? null
+      : {
+          'year': change.date?.year,
+          'month': change.date?.month,
+          'day': change.date?.day,
+        };
 
   @override
   Future<void> remove(String token, int entryId) =>

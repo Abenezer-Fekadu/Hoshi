@@ -35,3 +35,13 @@ String formatUntil(DateTime date) {
   if (left.inMinutes > 0) return count(left.inMinutes, 'minute');
   return 'any moment now';
 }
+
+/// "640 KB", "12 MB" or "1.4 GB".
+String formatBytes(int bytes) {
+  const mega = 1000 * 1000;
+  if (bytes >= 1000 * mega) {
+    return '${(bytes / (1000 * mega)).toStringAsFixed(1)} GB';
+  }
+  if (bytes >= mega) return '${(bytes / mega).round()} MB';
+  return '${(bytes / 1000).round()} KB';
+}

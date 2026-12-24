@@ -1,7 +1,8 @@
 # Write an extension
 
 An extension is a folder in `extensions/` with two files. `tsukimi` is a
-complete example that covers anime and manga in about 120 lines.
+complete example that covers anime and manga in about 120 lines. `archive` uses
+a JSON API, and `peppercarrot` a site that publishes its comic for reuse.
 
 ## 1. manifest.json
 

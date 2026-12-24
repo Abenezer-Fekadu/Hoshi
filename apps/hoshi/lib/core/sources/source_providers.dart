@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:source_api/source_api.dart';
 
+import '../downloads/downloads.dart';
 import 'extension_service.dart';
 
 final installedExtensionsProvider = StreamProvider<List<InstalledExtension>>(
@@ -60,6 +61,8 @@ typedef UnitKey = ({String sourceId, String unitId});
 
 final pagesProvider = FutureProvider.autoDispose
     .family<List<RemoteFile>, UnitKey>((ref, key) async {
+      final kept = await ref.read(downloadServiceProvider).pages(key);
+      if (kept != null) return kept;
       final source = await ref.watch(sourceProvider(key.sourceId).future);
       final pages = await source.pages(key.unitId);
       if (pages.isEmpty) {

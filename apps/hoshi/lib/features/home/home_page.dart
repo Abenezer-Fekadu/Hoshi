@@ -6,10 +6,13 @@ import 'package:tracker_api/tracker_api.dart';
 
 import '../../app/router.dart';
 import '../../app/theme.dart';
+import '../../core/category_repository.dart';
 import '../../core/database/database.dart';
 import '../../core/library_repository.dart';
 import '../../core/preferences/preferences.dart';
 import '../../core/tracking/accounts.dart';
+import '../../core/tracking/catalogue_providers.dart';
+import '../../core/tracking/list_order.dart';
 import '../../core/tracking/my_list.dart';
 import '../../core/widgets/cover_flight.dart';
 import '../../core/widgets/floating.dart';
@@ -29,7 +32,7 @@ class HomePage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final type = ref.watch(preferencesProvider.select((p) => p.mediaType));
+    final type = ref.setting(Settings.mediaType);
     return FadeSwitcher(child: _Home(type, key: ValueKey(type)));
   }
 }
@@ -49,22 +52,42 @@ class _HomeState extends ConsumerState<_Home> {
   /// Which of the unfinished titles is in front. Its cover colours the page.
   var _focused = 0;
 
+  /// The category to show, or null for everything.
+  int? _category;
+
   @override
   Widget build(BuildContext context) {
     final type = widget.type;
     final tracker = ref.watch(mainTrackerProvider);
     final signIn = ref.watch(signInProvider(tracker.id));
     final list = ref.watch(myListProvider(type));
-    final items = list.value ?? const <ListItem>[];
-    final saved =
-        ref.watch(libraryProvider(type)).value ?? const <SavedTitle>[];
+    final categories = ref.watch(categoriesProvider).value ?? const [];
+    final members = ref.watch(categoryMembersProvider).value ?? const {};
+    // It may have been deleted in the settings.
+    final category = categories.any((c) => c.id == _category)
+        ? _category
+        : null;
+    bool shown(CategoryMember title) =>
+        category == null || (members[category]?.contains(title) ?? false);
+    final all = list.value ?? const <ListItem>[];
+    final items = inOrder(
+      ref.setting(Settings.listOrder),
+      all.where((item) => shown(catalogueMember(item.media.ids.anilist))),
+      ref.watch(titleOfProvider),
+    );
+    final lists = ref.watch(preferencesProvider).get(Settings.homeLists);
+    final saved = [
+      for (final title
+          in ref.watch(libraryProvider(type)).value ?? const <SavedTitle>[])
+        if (shown((sourceId: title.sourceId, entryId: title.entryId))) title,
+    ];
     final unfinished = [
       for (final item in ref.watch(historyProvider).value ?? <HistoryItem>[])
         if (item.title.type == type && !item.progress.completed) item,
     ];
     final cover = unfinished.isNotEmpty
         ? unfinished[_focused.clamp(0, unfinished.length - 1)].title.cover
-        : items.firstOrNull?.media.cover ?? saved.firstOrNull?.cover;
+        : all.firstOrNull?.media.cover ?? saved.firstOrNull?.cover;
 
     return Stack(
       children: [
@@ -111,8 +134,18 @@ class _HomeState extends ConsumerState<_Home> {
                   )
                 else if (!list.hasValue)
                   const SliverToBoxAdapter(child: _ListSkeleton())
-                else if (items.isEmpty)
+                else if (all.isEmpty)
                   SliverToBoxAdapter(child: _emptyList(context, type)),
+                if (categories.isNotEmpty)
+                  SliverToBoxAdapter(child: _categoryBar(categories, category)),
+                if (category != null && items.isEmpty && saved.isEmpty)
+                  SliverToBoxAdapter(
+                    child: MessageView(
+                      icon: Icons.folder_open_rounded,
+                      title: 'No ${type.name} in this category',
+                      message: 'Use the folder button on the page of a title.',
+                    ),
+                  ),
                 for (final status in const [
                   ListStatus.current,
                   ListStatus.repeating,
@@ -121,10 +154,11 @@ class _HomeState extends ConsumerState<_Home> {
                   ListStatus.completed,
                   ListStatus.dropped,
                 ])
-                  ..._shelf(status, [
-                    for (final item in items)
-                      if (item.entry.status == status) item,
-                  ]),
+                  if (lists.contains(status))
+                    ..._shelf(status, category == null, [
+                      for (final item in items)
+                        if (item.entry.status == status) item,
+                    ]),
                 if (saved.isNotEmpty) ...[
                   const SliverToBoxAdapter(
                     child: SectionTitle('Saved on this device'),
@@ -145,20 +179,45 @@ class _HomeState extends ConsumerState<_Home> {
     );
   }
 
-  List<Widget> _shelf(ListStatus status, List<ListItem> items) => [
+  Widget _categoryBar(List<Category> categories, int? chosen) =>
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(gutter, 22, gutter, 0),
+        child: Row(
+          spacing: 8,
+          children: [
+            for (final (id, name) in [
+              (null, 'All'),
+              for (final category in categories) (category.id, category.name),
+            ])
+              ChoiceChip(
+                label: Text(name),
+                showCheckmark: false,
+                selected: id == chosen,
+                onSelected: (_) => setState(() => _category = id),
+              ),
+          ],
+        ),
+      );
+
+  List<Widget> _shelf(ListStatus status, bool whole, List<ListItem> items) => [
     if (items.isNotEmpty) ...[
       SliverToBoxAdapter(
         child: SectionTitle(
           status.label(widget.type),
-          trailing: TextButton(
-            onPressed: () => context.push(Routes.list(widget.type, status)),
-            child: Text('Show all ${items.length}'),
-          ),
+          // The page behind this knows nothing of categories.
+          trailing: !whole
+              ? null
+              : TextButton(
+                  onPressed: () =>
+                      context.push(Routes.list(widget.type, status)),
+                  child: Text('Show all ${items.length}'),
+                ),
         ),
       ),
       SliverToBoxAdapter(
         child: TitleShelf(
-          count: items.length.clamp(0, _shelfLength),
+          count: whole ? items.length.clamp(0, _shelfLength) : items.length,
           itemBuilder: (index) => ListItemTile(items[index], from: 'home'),
         ),
       ),

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart';
 import 'package:tracker_api/tracker_api.dart';
 
+import '../backup/backup_service.dart';
 import '../updates/update_service.dart';
 
 /// The words to show for any error. Unexpected ones stay generic here and go
@@ -13,6 +14,7 @@ String errorMessage(Object error) {
   if (error is SourceException) return error.message;
   if (error is TrackerException) return error.message;
   if (error is UpdateException) return error.message;
+  if (error is BackupException) return error.message;
   debugPrint('Unexpected error: $error');
   return 'Something went wrong. Please try again.';
 }
@@ -118,14 +120,30 @@ class AsyncView<T> extends StatelessWidget {
   };
 }
 
-void showMessage(BuildContext context, String message) {
-  final screen = MediaQuery.sizeOf(context);
+void showMessage(
+  BuildContext context,
+  String message, {
+  SnackBarAction? action,
+}) => showMessageOn(ScaffoldMessenger.of(context), message, action: action);
+
+/// For after the widget that asked may have gone: the messenger stays.
+void showMessageOn(
+  ScaffoldMessengerState messenger,
+  String message, {
+  SnackBarAction? action,
+}) {
+  final screen = MediaQuery.sizeOf(messenger.context);
   final side = math.max(16.0, (screen.width - 420) / 2);
-  ScaffoldMessenger.of(context)
+  messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
-        content: Text(message, textAlign: TextAlign.center),
+        content: Text(
+          message,
+          textAlign: action == null ? TextAlign.center : TextAlign.start,
+        ),
+        action: action,
+        persist: false,
         // Clear of the dock.
         margin: EdgeInsets.fromLTRB(side, 0, side, 96),
       ),

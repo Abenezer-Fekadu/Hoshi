@@ -7,7 +7,9 @@ and Saikou.
   chapter and your list is updated, or later if you are offline.
 - **Extensions** supply the episodes and chapters. Each one is a small
   JavaScript file for one website, installed from inside the app. Hoshi comes
-  with none.
+  with none, and offers three.
+- **Your list by hand**, too: status, progress, score, dates, notes and more.
+- **Downloads, statistics, categories, backups and incognito mode.**
 
 | Home | Discover | A title |
 | --- | --- | --- |
@@ -45,7 +47,9 @@ cd apps/hoshi && flutter run
 ```
 
 Then, in the app: **Extensions → Add repository → Use the practice site on this
-computer → Add**, and install **Tsukimi**.
+computer → Add**, and install **Tsukimi**. In a release build, choose **Add
+Hoshi's own extensions** instead. The practice site is only offered in debug
+builds.
 
 The practice site also stands in for AniList, with a small list of its own. To
 use that instead of the real one, start the app like this and sign in with the
@@ -76,6 +80,24 @@ To build the ID in, so that nobody has to enter it, set `ANILIST_CLIENT_ID` for
 
 The ID is not a secret. AniList also shows a client secret; Hoshi does not use
 it, so keep it out of the project.
+
+## Extensions
+
+| Extension | What it brings |
+| --- | --- |
+| Internet Archive | Public domain cartoons |
+| Pepper&Carrot | A free comic by David Revoy (CC BY) |
+| Tsukimi | The practice site, for development |
+
+Extensions made for Mihon, such as those of Keiyoushi, cannot be installed. They
+are Android programs written against Mihon's own code; Hoshi runs scripts, so
+that the same extension works on every platform.
+
+## Open AniList links in Hoshi
+
+On Android, share a title's link to **Open in Hoshi**. To have links open by
+themselves, go to **Settings → Tracking → Links** and allow `anilist.co` there:
+Android leaves that choice to you.
 
 ## Install and update
 
@@ -118,7 +140,7 @@ an update signed with the same key, so without it nobody can update.
 | `packages/source_api` | The contract every source fulfils. Pure Dart |
 | `packages/extension_engine` | Runs extensions in a sandbox, and installs them |
 | `extensions` | The extensions, and the index that makes them a repository |
-| `tools/practice_site` | The website the first extension scrapes, and a stand-in for AniList |
+| `tools/practice_site` | The website the Tsukimi extension scrapes, and a stand-in for AniList |
 | `tools/extension_cli` | Checks extensions and builds `extensions/index.json` |
 
 - [How it fits together](docs/architecture.md)
@@ -138,7 +160,8 @@ cd packages/tracker_api && dart test
 tools/engine_test.sh
 ```
 
-The last one runs the real extension against the real practice site. It needs
+The last one runs the extensions: Tsukimi against the practice site, the others
+against recorded answers. It needs
 CMake, a C compiler and Python 3, and works on Linux and macOS.
 
 After changing a table in `apps/hoshi/lib/core/database`, run

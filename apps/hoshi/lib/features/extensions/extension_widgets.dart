@@ -68,7 +68,7 @@ class ExtensionTile extends StatelessWidget {
         title: Text(manifest.name),
         titleTextStyle: Theme.of(context).textTheme.titleMedium,
         subtitle: Text(
-          '${typesLabel(manifest)}, ${manifest.language.toUpperCase()}, '
+          '${typesLabel(manifest)}, ${manifest.language == 'all' ? 'many languages' : manifest.language.toUpperCase()}, '
           'version ${manifest.version}',
         ),
         trailing: trailing,

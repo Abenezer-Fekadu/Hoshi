@@ -4,8 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/downloads/downloads.dart';
+import '../core/preferences/preferences.dart';
 import '../core/tracking/progress_sync.dart';
 import '../core/updates/updates.dart';
+import '../core/widgets/message_view.dart';
 import '../core/widgets/motion.dart';
 import '../features/extensions/extension_providers.dart';
 import '../features/updates/update_sheet.dart';
@@ -72,6 +75,9 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   @override
   Widget build(BuildContext context) {
+    ref
+      ..watch(downloadResumerProvider)
+      ..watch(extensionUpdaterProvider);
     final updates = ref.watch(availableUpdatesProvider).length;
     final media = MediaQuery.of(context);
     final typing = media.viewInsets.bottom > 0;
@@ -105,37 +111,44 @@ class _AppShellState extends ConsumerState<AppShell> {
                 offset: Offset(0, hidden ? 2 : 0),
                 duration: Motion.of(context, Motion.glide),
                 curve: hidden ? Curves.easeInOutCubic : Motion.spring,
-                child: Dock(
-                  index: widget.shell.currentIndex,
-                  onSelected: _select,
-                  // In the same order as the branches in `router.dart`.
-                  items: [
-                    const DockItem(
-                      'Home',
-                      Icons.home_outlined,
-                      Icons.home_rounded,
-                    ),
-                    const DockItem(
-                      'Discover',
-                      Icons.explore_outlined,
-                      Icons.explore_rounded,
-                    ),
-                    const DockItem(
-                      'History',
-                      Icons.history_rounded,
-                      Icons.history_rounded,
-                    ),
-                    DockItem(
-                      'Extensions',
-                      Icons.extension_outlined,
-                      Icons.extension_rounded,
-                      badge: updates,
-                    ),
-                    DockItem(
-                      'Settings',
-                      Icons.tune_rounded,
-                      Icons.tune_rounded,
-                      badge: ref.watch(newReleaseProvider) == null ? 0 : 1,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 8,
+                  children: [
+                    if (ref.setting(Settings.incognito)) const _IncognitoPill(),
+                    Dock(
+                      index: widget.shell.currentIndex,
+                      onSelected: _select,
+                      // In the same order as the branches in `router.dart`.
+                      items: [
+                        const DockItem(
+                          'Home',
+                          Icons.home_outlined,
+                          Icons.home_rounded,
+                        ),
+                        const DockItem(
+                          'Discover',
+                          Icons.explore_outlined,
+                          Icons.explore_rounded,
+                        ),
+                        const DockItem(
+                          'History',
+                          Icons.history_rounded,
+                          Icons.history_rounded,
+                        ),
+                        DockItem(
+                          'Extensions',
+                          Icons.extension_outlined,
+                          Icons.extension_rounded,
+                          badge: updates,
+                        ),
+                        DockItem(
+                          'Settings',
+                          Icons.tune_rounded,
+                          Icons.tune_rounded,
+                          badge: ref.watch(newReleaseProvider) == null ? 0 : 1,
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -143,6 +156,55 @@ class _AppShellState extends ConsumerState<AppShell> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// A reminder that nothing is being remembered. Tapping it ends that.
+class _IncognitoPill extends ConsumerWidget {
+  const _IncognitoPill();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = Theme.of(context).colorScheme;
+    return Entrance(
+      child: Pressable(
+        label: 'Incognito mode is on. Turn it off',
+        radius: 17,
+        onTap: () {
+          ref.change(Settings.incognito, false);
+          showMessage(context, 'Incognito mode is off');
+        },
+        child: Container(
+          height: 34,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: colors.inverseSurface,
+            borderRadius: BorderRadius.circular(17),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 8,
+            children: [
+              Icon(
+                Icons.visibility_off_rounded,
+                size: 16,
+                color: colors.onInverseSurface,
+              ),
+              Text(
+                'Incognito',
+                style: Theme.of(context).textTheme.labelLarge
+                    ?.copyWith(color: colors.onInverseSurface),
+              ),
+              Icon(
+                Icons.close_rounded,
+                size: 16,
+                color: colors.onInverseSurface,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -56,6 +56,7 @@ void main() {
       details: const MediaDetails(entry: _entry, units: _units),
       source: () async => source,
       library: library,
+      downloaded: (_) async => null,
       client: MockClient(
         (request) async => http.Response(
           'WEBVTT',

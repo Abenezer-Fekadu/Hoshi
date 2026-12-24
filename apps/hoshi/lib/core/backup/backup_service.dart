@@ -1,0 +1,199 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:source_api/source_api.dart';
+
+import '../database/database.dart';
+import '../preferences/preferences.dart';
+import '../providers.dart';
+
+class BackupException implements Exception {
+  const BackupException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+final backupServiceProvider = Provider<BackupService>(
+  (ref) => BackupService(ref.watch(databaseProvider)),
+);
+
+/// What a backup holds, for showing before it is restored.
+class Backup {
+  const Backup._(this.createdAt, this._tables);
+
+  final DateTime createdAt;
+  final Map<String, List<Map<String, dynamic>>> _tables;
+
+  List<Map<String, dynamic>> _rows(String table) => _tables[table] ?? const [];
+
+  int get titles =>
+      _rows('titles').where((title) => title['savedAt'] != null).length;
+  int get units => _rows('progress').length;
+  int get extensions => _rows('extensions').length;
+  int get categories => _rows('categories').length;
+}
+
+/// Writes what the app knows to a file and reads it back.
+///
+/// Sign-ins are left out, because they would let whoever has the file into the
+/// account. Downloads are left out for their size.
+class BackupService {
+  const BackupService(this._db);
+
+  static const _format = 1;
+
+  final AppDatabase _db;
+
+  Future<String> create() => _db.transaction(() async {
+    Future<List<Object?>> all<T extends Table, R extends DataClass>(
+      TableInfo<T, R> table,
+    ) async => [for (final row in await _db.select(table).get()) row.toJson()];
+    final preferences = [
+      for (final row in await _db.select(_db.preferences).get())
+        if (!Settings.ofThisDevice.contains(row.key)) row.toJson(),
+    ];
+    return jsonEncode({
+      'app': 'hoshi',
+      'format': _format,
+      'createdAt': DateTime.now().toIso8601String(),
+      'tables': {
+        'repositories': await all(_db.repositories),
+        'extensions': await all(_db.extensions),
+        'titles': await all(_db.titles),
+        'progress': await all(_db.progress),
+        'links': await all(_db.links),
+        'categories': await all(_db.categories),
+        'categoryEntries': await all(_db.categoryEntries),
+        'preferences': preferences,
+      },
+    });
+  });
+
+  Backup read(List<int> bytes) {
+    try {
+      final json = jsonDecode(utf8.decode(bytes)) as Map;
+      if (json['app'] != 'hoshi') throw const FormatException();
+      if (json['format'] as int > _format) {
+        throw const BackupException(
+          'This backup was made by a newer version of Hoshi. Update first.',
+        );
+      }
+      return Backup._(DateTime.parse(json['createdAt'] as String), {
+        for (final MapEntry(:key, :value) in (json['tables'] as Map).entries)
+          key as String: (value as List).cast<Map<String, dynamic>>(),
+      });
+    } on BackupException {
+      rethrow;
+    } on Object {
+      throw const BackupException('This file is not a Hoshi backup.');
+    }
+  }
+
+  /// Adds the backup to what is here. Where both know something, the one that
+  /// is further along is kept. Either all of it is restored or nothing.
+  Future<void> restore(Backup backup) async {
+    try {
+      await _db.transaction(() => _restore(backup));
+    } on Object catch (error) {
+      if (error is BackupException) rethrow;
+      throw const BackupException(
+        'This backup is damaged. Nothing was changed.',
+      );
+    }
+  }
+
+  Future<void> _restore(Backup backup) async {
+    for (final json in backup._rows('repositories')) {
+      await _db
+          .into(_db.repositories)
+          .insertOnConflictUpdate(Repository.fromJson(json));
+    }
+
+    final installed = {
+      for (final row in await _db.select(_db.extensions).get())
+        row.id: _version(row),
+    };
+    for (final json in backup._rows('extensions')) {
+      final row = Extension.fromJson(json);
+      if (_version(row) >= (installed[row.id] ?? 0)) {
+        await _db.into(_db.extensions).insertOnConflictUpdate(row);
+      }
+    }
+
+    for (final json in backup._rows('titles')) {
+      final row = SavedTitle.fromJson(json);
+      await _db
+          .into(_db.titles)
+          .insert(
+            row,
+            onConflict: row.savedAt == null
+                ? DoNothing()
+                : DoUpdate<$TitlesTable, SavedTitle>(
+                    (_) => TitlesCompanion(savedAt: Value(row.savedAt)),
+                    where: (old) => old.savedAt.isNull(),
+                  ),
+          );
+    }
+
+    for (final json in backup._rows('progress')) {
+      final row = UnitProgress.fromJson(json);
+      await _db
+          .into(_db.progress)
+          .insert(
+            row,
+            onConflict: DoUpdate<$ProgressTable, UnitProgress>(
+              (_) => row.toCompanion(false),
+              where: (old) => old.updatedAt.isSmallerThanValue(row.updatedAt),
+            ),
+          );
+    }
+
+    for (final json in backup._rows('links')) {
+      await _db
+          .into(_db.links)
+          .insert(TitleLink.fromJson(json), mode: InsertMode.insertOrIgnore);
+    }
+
+    // Numbers of categories differ between devices, names do not.
+    final known = {
+      for (final row in await _db.select(_db.categories).get())
+        row.name.toLowerCase(): row.id,
+    };
+    final ids = <int, int>{};
+    for (final json in backup._rows('categories')) {
+      final row = Category.fromJson(json);
+      ids[row.id] = known[row.name.toLowerCase()] ??= await _db
+          .into(_db.categories)
+          .insert(
+            CategoriesCompanion.insert(
+              name: row.name,
+              position: known.length + row.position,
+            ),
+          );
+    }
+    for (final json in backup._rows('categoryEntries')) {
+      final row = CategoryEntry.fromJson(json);
+      final id = ids[row.categoryId];
+      if (id == null) continue;
+      await _db
+          .into(_db.categoryEntries)
+          .insertOnConflictUpdate(row.copyWith(categoryId: id));
+    }
+
+    for (final json in backup._rows('preferences')) {
+      final row = Preference.fromJson(json);
+      if (Settings.ofThisDevice.contains(row.key)) continue;
+      await _db.into(_db.preferences).insertOnConflictUpdate(row);
+    }
+  }
+
+  /// Also refuses an extension that this version of the app cannot run.
+  static int _version(Extension row) {
+    final manifest = SourceManifest.fromJson(jsonDecode(row.manifest));
+    return manifest.isSupported ? manifest.version : -1;
+  }
+}

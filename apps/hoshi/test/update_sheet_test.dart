@@ -82,17 +82,20 @@ void main() {
     expect(find.text('Better things in 1.1.0'), findsOneWidget);
     expect(find.text('Better things in 1.0.0'), findsNothing);
     expect(find.text('Update (20 MB)'), findsOneWidget);
-    expect(container.read(preferencesProvider).announcedVersion, '1.2.0');
+    expect(
+      container.read(preferencesProvider).get(Settings.announcedVersion),
+      '1.2.0',
+    );
   });
 
   testWidgets('mentions a version only once', (tester) async {
     await open(
       tester,
       version: '1.0.0',
-      preferences: const AppPreferences(
-        lastVersion: '1.0.0',
-        announcedVersion: '1.2.0',
-      ),
+      preferences: const AppPreferences({
+        'lastVersion': '1.0.0',
+        'announcedVersion': '1.2.0',
+      }),
     );
     expect(find.text('Hoshi 1.2.0 is here'), findsNothing);
     expect(container.read(newReleaseProvider)?.version, Version(1, 2, 0));
@@ -102,18 +105,21 @@ void main() {
     await open(
       tester,
       version: '1.2.0',
-      preferences: const AppPreferences(lastVersion: '1.0.0'),
+      preferences: const AppPreferences({'lastVersion': '1.0.0'}),
     );
     expect(find.text('Hoshi is now 1.2.0'), findsOneWidget);
     expect(find.text('Better things in 1.1.0'), findsOneWidget);
-    expect(container.read(preferencesProvider).lastVersion, '1.2.0');
+    expect(
+      container.read(preferencesProvider).get(Settings.lastVersion),
+      '1.2.0',
+    );
   });
 
   testWidgets('does not ask GitHub when switched off', (tester) async {
     await open(
       tester,
       version: '1.0.0',
-      preferences: const AppPreferences(checkForUpdates: false),
+      preferences: const AppPreferences({'checkForUpdates': 'false'}),
     );
     expect(service.checks, 0);
   });

@@ -95,6 +95,39 @@ dependency_overrides:
 "Find subtitles online" is Lumen's. It sends the title to two public services of
 Stremio, and only when someone opens that search.
 
+## Downloads
+
+`core/downloads` keeps one row for each episode or chapter, and the queue is
+those rows in order. `DownloadService` works through it, continues half-finished
+videos where the site allows it, and picks up again after a restart. The player
+and the reader ask for a finished download before they ask the extension.
+Downloads stop while the app is closed.
+
+## Pictures
+
+`core/widgets/image_store.dart` has one store for covers and one for pages, so a
+slow chapter does not hold up the covers. A request without an answer is given
+up after 15 seconds and tried again.
+
+## Statistics
+
+`core/statistics.dart` does the sums, without any widgets, so that they can be
+tested. Totals come from the tracker's list; activity comes from the progress
+stored on this device, by the day each episode or chapter was last open.
+
+## Backup and privacy
+
+A backup (`core/backup`) is a file with the library, categories, history and
+settings. It leaves out accounts and downloads. While incognito is on, playing
+and reading leave nothing in the history or on the tracker; changes made by hand
+still count. Hiding the content and the lock are in
+`core/privacy` and, on Android, in `MainActivity`.
+
+## Links
+
+`app/links.dart` turns an anilist.co address into a page of the app. Android
+delivers shared text and opened links as the same kind of address.
+
 ## Updating the app
 
 `core/updates` asks GitHub for the project's releases when the app opens or comes
@@ -158,7 +191,7 @@ is the only store, and screens watch it, so a change appears everywhere.
 
 | To… | Change |
 | --- | --- |
-| Add a preference | `core/preferences/preferences.dart`, then `features/settings` |
+| Add a setting | `core/preferences/settings.dart`, then `features/settings` |
 | Store something new | `core/database/database.dart`: add it, raise `schemaVersion`, write a migration |
 | Add a field to titles | `source_api/lib/src/media.dart` and `extensions/hoshi.d.ts` |
 | Give extensions a new function | `prelude.dart`, `JsMediaSource._start` and `hoshi.d.ts` |
@@ -175,4 +208,4 @@ is the only store, and screens watch it, so a change appears everywhere.
 - Cookies are not kept between requests, so sites with a login do not work.
 - AniList is the only tracker, and its code has to be pasted: the app cannot
   receive it by itself yet.
-- No downloads, or notifications for new episodes.
+- No notifications for new episodes, and no downloads while the app is closed.

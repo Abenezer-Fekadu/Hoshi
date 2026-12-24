@@ -39,24 +39,11 @@ class MyListNotifier extends AsyncNotifier<List<ListItem>?> {
         .withToken((s) => tracker.list(s.token, s.account, type));
   }
 
-  Future<void> save(
-    CatalogMedia media, {
-    ListStatus? status,
-    int? progress,
-    int? score,
-  }) async {
+  Future<void> save(CatalogMedia media, ListChange change) async {
     final tracker = ref.read(mainTrackerProvider);
     final entry = await ref
         .read(signInProvider(tracker.id).notifier)
-        .withToken(
-          (s) => tracker.save(
-            s.token,
-            media.ids.anilist,
-            status: status,
-            progress: progress,
-            score: score,
-          ),
-        );
+        .withToken((s) => tracker.save(s.token, media.ids.anilist, change));
     show(media.ids.anilist, entry, media: media);
   }
 

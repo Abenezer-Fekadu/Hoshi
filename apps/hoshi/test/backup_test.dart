@@ -1,0 +1,161 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart' hide isNull;
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hoshi/core/backup/backup_service.dart';
+import 'package:hoshi/core/category_repository.dart';
+import 'package:hoshi/core/database/database.dart';
+import 'package:hoshi/core/library_repository.dart';
+import 'package:hoshi/core/preferences/preferences.dart';
+import 'package:hoshi/core/sources/source_providers.dart';
+import 'package:source_api/source_api.dart';
+import 'package:sqlite3/sqlite3.dart' show sqlite3;
+
+const TitleKey _key = (sourceId: 's', entryId: '/a', type: MediaType.manga);
+const _entry = MediaEntry(id: '/a', type: MediaType.manga, title: 'A');
+
+void main() {
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+  late AppDatabase from;
+  late AppDatabase to;
+
+  setUp(() {
+    from = AppDatabase(NativeDatabase.memory());
+    to = AppDatabase(NativeDatabase.memory());
+  });
+  tearDown(() async {
+    await from.close();
+    await to.close();
+  });
+
+  Future<void> read(AppDatabase database, int page, {bool completed = false}) =>
+      LibraryRepository(database).saveProgress(
+        key: _key,
+        entry: _entry,
+        unit: const MediaUnit(id: '/a/1', title: 'Chapter 1'),
+        position: page,
+        total: 9,
+        completed: completed,
+      );
+
+  Future<void> prefer(AppDatabase database, String key, String value) =>
+      database
+          .into(database.preferences)
+          .insertOnConflictUpdate(
+            PreferencesCompanion.insert(key: key, value: value),
+          );
+
+  Future<Backup> move() async {
+    final service = BackupService(to);
+    final backup = service.read(
+      utf8.encode(await BackupService(from).create()),
+    );
+    await service.restore(backup);
+    return backup;
+  }
+
+  test('brings everything to another device', () async {
+    await LibraryRepository(from).setSaved(_key, _entry, true);
+    await read(from, 4);
+    final categories = CategoryRepository(from);
+    await categories.put(
+      (sourceId: 's', entryId: '/a'),
+      await categories.create('Cosy'),
+      inside: true,
+    );
+    await prefer(from, Settings.pureBlack.key, 'true');
+    await prefer(from, Settings.appLock.key, 'true');
+
+    // The same category under another number.
+    await CategoryRepository(to).create('Other');
+    await CategoryRepository(to).create('cosy');
+
+    final backup = await move();
+    expect((backup.titles, backup.units, backup.categories), (1, 1, 1));
+
+    final library = LibraryRepository(to);
+    final saved = await library.watchLibrary(MediaType.manga).first;
+    expect(saved.single.name, 'A');
+    final progress = await library.watchProgress(_key).first;
+    expect(progress['/a/1']!.position, 4);
+
+    final all = await CategoryRepository(to).watchAll().first;
+    expect(all.map((c) => c.name), ['Other', 'cosy']);
+    final members = await CategoryRepository(to).watchMembers().first;
+    expect(members[all.last.id], {(sourceId: 's', entryId: '/a')});
+
+    final preferences = await loadPreferences(to);
+    expect(preferences.get(Settings.pureBlack), isTrue);
+    expect(preferences.get(Settings.appLock), isFalse);
+  });
+
+  test('never moves back what is further along here', () async {
+    await read(from, 2);
+    // Times are kept in whole seconds.
+    await Future<void>.delayed(const Duration(milliseconds: 1100));
+    await read(to, 9, completed: true);
+    await move();
+    final progress = await LibraryRepository(to).watchProgress(_key).first;
+    expect(progress['/a/1']!.position, 9);
+    expect(progress['/a/1']!.completed, isTrue);
+  });
+
+  test('refuses other files, and changes nothing with a damaged one', () async {
+    final service = BackupService(to);
+    for (final text in ['', '[]', '{"app":"other"}', 'PNG']) {
+      expect(
+        () => service.read(utf8.encode(text)),
+        throwsA(isA<BackupException>()),
+      );
+    }
+    final newer = jsonDecode(await BackupService(from).create()) as Map
+      ..['format'] = 99;
+    expect(
+      () => service.read(utf8.encode(jsonEncode(newer))),
+      throwsA(
+        isA<BackupException>().having(
+          (e) => e.message,
+          'message',
+          contains('newer'),
+        ),
+      ),
+    );
+
+    await LibraryRepository(from).setSaved(_key, _entry, true);
+    final json = jsonDecode(await BackupService(from).create()) as Map;
+    ((json['tables'] as Map)['links'] as List).add({'broken': true});
+    await expectLater(
+      service.restore(service.read(utf8.encode(jsonEncode(json)))),
+      throwsA(isA<BackupException>()),
+    );
+    expect(
+      await LibraryRepository(to).watchLibrary(MediaType.manga).first,
+      isEmpty,
+    );
+  });
+
+  test('a database of version 0.1 is brought up to date', () async {
+    final raw = sqlite3.openInMemory();
+    final old = AppDatabase(
+      NativeDatabase.opened(raw, closeUnderlyingOnClose: false),
+    );
+    await LibraryRepository(old).setSaved(_key, _entry, true);
+    await old.close();
+    raw.execute('''
+      DROP TABLE category_entries;
+      DROP TABLE categories;
+      DROP TABLE downloads;
+      PRAGMA user_version = 2;
+    ''');
+
+    final database = AppDatabase(NativeDatabase.opened(raw));
+    expect(await CategoryRepository(database).create('New'), 1);
+    expect(await database.select(database.downloads).get(), isEmpty);
+    final saved = await LibraryRepository(database)
+        .watchLibrary(MediaType.manga)
+        .first;
+    expect(saved, hasLength(1));
+    await database.close();
+  });
+}

@@ -117,7 +117,7 @@ void main() {
   test('can be switched off', () async {
     await container
         .read(preferencesProvider.notifier)
-        .update((p) => p.copyWith(updateLists: false));
+        .set(Settings.updateLists, false);
     await finish(1);
     expect(tracker.saves, 0);
     expect(await waiting(), 0);

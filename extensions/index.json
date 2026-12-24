@@ -3,6 +3,122 @@
   "extensions": [
     {
       "manifest": {
+        "id": "archive",
+        "name": "Internet Archive",
+        "version": 1,
+        "apiVersion": 1,
+        "language": "all",
+        "types": [
+          "anime",
+          "manga"
+        ],
+        "description": "Early animation and comics from archive.org: the curated cartoon collection, and works published up to 1930.",
+        "author": "Hoshi",
+        "icon": "館",
+        "hosts": [
+          "archive.org"
+        ],
+        "minRequestIntervalMs": 300,
+        "settings": [
+          {
+            "key": "language",
+            "type": "select",
+            "title": "Comics in",
+            "default": "eng",
+            "options": [
+              {
+                "value": "eng",
+                "label": "English"
+              },
+              {
+                "value": "any",
+                "label": "Any language"
+              }
+            ]
+          },
+          {
+            "key": "pageWidth",
+            "type": "select",
+            "title": "Page size",
+            "description": "Larger pages are sharper and use more data.",
+            "default": "1200",
+            "options": [
+              {
+                "value": "800",
+                "label": "Small"
+              },
+              {
+                "value": "1200",
+                "label": "Medium"
+              },
+              {
+                "value": "2000",
+                "label": "Large"
+              }
+            ]
+          }
+        ]
+      },
+      "script": "archive/main.js",
+      "sha256": "a49b60c5cc08041d68a38d08a3e60faf0c0dca8516101146dbbaa898a3ff4ca4"
+    },
+    {
+      "manifest": {
+        "id": "peppercarrot",
+        "name": "Pepper&Carrot",
+        "version": 1,
+        "apiVersion": 1,
+        "language": "all",
+        "types": [
+          "manga"
+        ],
+        "description": "The open webcomic by David Revoy about a young witch and her cat. Published under CC BY 4.0.",
+        "author": "Hoshi",
+        "icon": "P",
+        "hosts": [
+          "www.peppercarrot.com"
+        ],
+        "minRequestIntervalMs": 300,
+        "settings": [
+          {
+            "key": "language",
+            "type": "select",
+            "title": "Language",
+            "default": "en",
+            "options": [
+              {
+                "value": "en",
+                "label": "English"
+              },
+              {
+                "value": "ja",
+                "label": "日本語"
+              },
+              {
+                "value": "fr",
+                "label": "Français"
+              },
+              {
+                "value": "de",
+                "label": "Deutsch"
+              },
+              {
+                "value": "es",
+                "label": "Español"
+              },
+              {
+                "value": "pt",
+                "label": "Português"
+              }
+            ]
+          }
+        ]
+      },
+      "script": "peppercarrot/main.js",
+      "sha256": "f152331f7f4c0f9d0bdb2c1b59d8c6f70fe933a5e6c9790bb0cc9983eba59773"
+    },
+    {
+      "manifest": {
         "id": "tsukimi",
         "name": "Tsukimi",
         "version": 1,

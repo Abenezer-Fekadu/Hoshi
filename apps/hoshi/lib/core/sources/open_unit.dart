@@ -2,7 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:source_api/source_api.dart';
 
 import '../database/database.dart';
+import '../downloads/downloads.dart';
 import '../library_repository.dart';
+import '../preferences/preferences.dart';
 import 'source_providers.dart';
 
 /// An episode or chapter that is about to be shown, and what surrounds it.
@@ -12,6 +14,7 @@ class OpenUnit {
     required this.details,
     required this.index,
     required this.resumeAt,
+    this.skipped = const {},
   });
 
   final TitleKey key;
@@ -21,9 +24,31 @@ class OpenUnit {
   /// Where to start: seconds or pages, as in `Progress.position`.
   final int resumeAt;
 
+  /// Ids of units to pass over on the way to the next one.
+  final Set<String> skipped;
+
   MediaUnit get unit => details.units[index];
   MediaUnit? get previous => index == 0 ? null : details.units[index - 1];
-  MediaUnit? get next => details.units.elementAtOrNull(index + 1);
+  MediaUnit? get next => details.units
+      .skip(index + 1)
+      .where((unit) => !skipped.contains(unit.id))
+      .firstOrNull;
+}
+
+/// What the person does not want to come across after [index].
+Set<String> unitsToSkip(
+  List<MediaUnit> units,
+  int index, {
+  required Set<String> finished,
+  required bool duplicates,
+}) {
+  final numbers = {units[index].number};
+  return {
+    for (final unit in units.skip(index + 1))
+      if (finished.contains(unit.id) ||
+          (duplicates && unit.number != null && !numbers.add(unit.number)))
+        unit.id,
+  };
 }
 
 /// Where to pick up again. Something finished starts over, unless the person
@@ -37,14 +62,36 @@ final openUnitProvider = FutureProvider.autoDispose
     .family<OpenUnit, OpenUnitKey>((ref, key) async {
       // Read once: progress changes all the time while the unit is open.
       final library = ref.watch(libraryRepositoryProvider);
-      final details = await ref.watch(detailsProvider(key.title).future);
+      final downloads = ref.watch(downloadServiceProvider);
+      MediaDetails details;
+      try {
+        details = await ref.watch(detailsProvider(key.title).future);
+      } on SourceException {
+        // Without its site, a title is what was downloaded of it.
+        final kept = await downloads.details(key.title);
+        if (kept == null) rethrow;
+        details = kept;
+      }
       final index = details.units.indexWhere((unit) => unit.id == key.unitId);
       if (index < 0) {
         throw const SourceException('This is no longer available here.');
       }
       final progress = await library.watchProgress(key.title).first;
       final saved = progress[key.unitId];
+      final preferences = ref.read(preferencesProvider);
       return OpenUnit(
+        skipped: key.title.type != MediaType.manga
+            ? const {}
+            : unitsToSkip(
+                details.units,
+                index,
+                finished: {
+                  if (preferences.get(Settings.skipFinished))
+                    for (final MapEntry(key: id, :value) in progress.entries)
+                      if (value.completed) id,
+                },
+                duplicates: preferences.get(Settings.skipDuplicates),
+              ),
         key: key.title,
         details: details,
         index: index,
