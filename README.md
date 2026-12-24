@@ -125,7 +125,8 @@ version are under **Settings → Release notes**.
 3. Push both to `main`.
 4. Open [the Release page under Actions](https://github.com/Abenezer-Fekadu/Hoshi/actions/workflows/release.yml),
    choose **Run workflow** and confirm. Pushing a tag such as `v0.2.0` does the
-   same.
+   same. To try it first, switch off **Publish it for everyone**: the APK is then
+   only attached to the run.
 
 GitHub then runs the tests, builds the signed APK and publishes it with the
 notes. It needs these once, under **Settings → Secrets and variables →
@@ -135,7 +136,7 @@ Actions**:
 | --- | --- | --- |
 | `HOSHI_KEYSTORE_BASE64` | Secret | The signing key, as base64 |
 | `HOSHI_KEYSTORE_PASSWORD` | Secret | Its password |
-| `ANILIST_CLIENT_ID` | Variable, optional | See [Connect AniList](#connect-anilist) |
+| `ANILIST_CLIENT_ID` | Variable | See [Connect AniList](#connect-anilist) |
 
 Keep a copy of the signing key somewhere safe and private. Android only installs
 an update signed with the same key, so without it nobody can update.

@@ -1,9 +1,15 @@
 # Publishes a version: raise it in apps/hoshi/pubspec.yaml, describe it in
 # CHANGELOG.md, push, then run this from the Actions page, or push a tag such
-# as v1.2.3. See the README.
+# as v1.2.3. See the README. With "publish" switched off, it only builds the
+# package, to be tried first.
 name: Release
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish it for everyone
+        type: boolean
+        default: true
   push:
     tags: ["v*"]
 permissions:
@@ -15,6 +21,8 @@ jobs:
   release:
     needs: test
     runs-on: ubuntu-latest
+    env:
+      PUBLISH: ${{ github.event_name == 'push' || inputs.publish }}
     permissions:
       contents: write
     steps:
@@ -25,7 +33,7 @@ jobs:
           if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
             echo "The tag is $GITHUB_REF_NAME, but the app is version $version"; exit 1
           fi
-          if git ls-remote --exit-code --tags origin "v$version" && [ "$GITHUB_REF_TYPE" != tag ]; then
+          if [ "$PUBLISH" = true ] && git ls-remote --exit-code --tags origin "v$version" && [ "$GITHUB_REF_TYPE" != tag ]; then
             echo "Version $version is out already. Raise it in apps/hoshi/pubspec.yaml"; exit 1
           fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
@@ -44,8 +52,11 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.HOSHI_KEYSTORE_BASE64 }}
           HOSHI_KEYSTORE_PASSWORD: ${{ secrets.HOSHI_KEYSTORE_PASSWORD }}
           HOSHI_KEYSTORE: ${{ runner.temp }}/hoshi.keystore
-          ANILIST_CLIENT_ID: ${{ vars.ANILIST_CLIENT_ID }}
+          # Not a secret, but it works if it was saved as one.
+          ANILIST_CLIENT_ID: ${{ vars.ANILIST_CLIENT_ID || secrets.ANILIST_CLIENT_ID }}
         run: |
+          [[ "$ANILIST_CLIENT_ID" =~ ^[0-9]+$ ]] || {
+            echo "ANILIST_CLIENT_ID is missing or not a number. See Connect AniList in the README"; exit 1; }
           [ -n "$KEYSTORE_BASE64" ] || { echo "Add the HOSHI_KEYSTORE_BASE64 secret first"; exit 1; }
           base64 --decode <<<"$KEYSTORE_BASE64" > "$HOSHI_KEYSTORE"
           tools/build_apk.sh
@@ -56,7 +67,14 @@ jobs:
           signer=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$signer" verify --print-certs dist/*.apk | tee "$RUNNER_TEMP/certs"
           grep -q c28e170166bee3415362351bfee8ef26e212303cec2a3c66855becbbcd39783c "$RUNNER_TEMP/certs"
+      - name: Keep it with this run
+        uses: actions/upload-artifact@v4
+        with:
+          name: hoshi-${{ env.VERSION }}
+          path: dist/*.apk
+          if-no-files-found: error
       - name: Publish
+        if: env.PUBLISH == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
