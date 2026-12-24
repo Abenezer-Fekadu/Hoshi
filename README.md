@@ -85,7 +85,7 @@ it, so keep it out of the project.
 
 | Extension | What it brings |
 | --- | --- |
-| Internet Archive | Public domain cartoons |
+| Internet Archive | Early cartoons and comics |
 | Pepper&Carrot | A free comic by David Revoy (CC BY) |
 | Tsukimi | The practice site, for development |
 

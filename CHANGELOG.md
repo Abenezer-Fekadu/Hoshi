@@ -11,7 +11,7 @@ GitHub. Write for the people who use the app.
 - **Downloads.** Keep episodes and chapters on your device. The queue shows how
   far each one is, and lets you pause, reorder or cancel.
 - **Statistics.** The time you spent, your streak, favourite genres and scores.
-- **Two real extensions**: Internet Archive for public domain cartoons, and the
+- **Two real extensions**: Internet Archive for early cartoons and comics, and the
   comic Pepper&Carrot. Find them under Extensions, Add repository.
 - **Settings in sections**, with many new choices for the player, the reader,
   appearance, downloads and extensions.
