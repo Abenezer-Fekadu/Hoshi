@@ -22,6 +22,7 @@ import '../features/media/media_page.dart';
 import '../features/player/player_page.dart';
 import '../features/reader/reader_page.dart';
 import '../features/settings/settings_page.dart';
+import '../features/updates/releases_page.dart';
 import 'shell.dart';
 
 /// Builds locations, so that no screen has to spell out a path.
@@ -33,6 +34,9 @@ abstract final class Routes {
   static const history = '/history';
   static const extensions = '/extensions';
   static const settings = '/settings';
+
+  /// Every version of the app, and what changed in it.
+  static const releases = '/releases';
 
   /// Browses the extensions themselves, without the catalogue.
   static const sources = '/sources';
@@ -132,6 +136,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             status: ListStatus.values.byName(state.pathParameters['status']!),
           ),
         ),
+      ),
+      GoRoute(
+        path: Routes.releases,
+        pageBuilder: (context, state) => _page(state, const ReleasesPage()),
       ),
       GoRoute(
         path: Routes.sources,

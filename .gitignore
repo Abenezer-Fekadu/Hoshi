@@ -5,3 +5,4 @@
 build/
 .flutter-plugins-dependencies
 .DS_Store
+dist/

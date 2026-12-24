@@ -15,10 +15,8 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
+        // Never change this: Android would treat the result as another app.
         applicationId = "dev.hoshi.hoshi"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
@@ -29,11 +27,22 @@ android {
         versionName = flutter.versionName
     }
 
+    // Set by tools/build_apk.sh. Updates only install over a version that was
+    // signed with the same key.
+    val keystore = System.getenv("HOSHI_KEYSTORE")
+    if (keystore != null) {
+        signingConfigs.create("hoshi") {
+            storeFile = file(keystore)
+            storePassword = System.getenv("HOSHI_KEYSTORE_PASSWORD")
+            keyAlias = "hoshi"
+            keyPassword = System.getenv("HOSHI_KEYSTORE_PASSWORD")
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Without the key, `flutter run --release` still works.
+            signingConfig = signingConfigs.getByName(if (keystore != null) "hoshi" else "debug")
         }
     }
 }
@@ -46,4 +55,9 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // For FileProvider.
+    implementation("androidx.core:core:1.13.1")
 }

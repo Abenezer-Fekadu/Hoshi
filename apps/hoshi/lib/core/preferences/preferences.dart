@@ -58,6 +58,9 @@ class AppPreferences {
     this.sources = const {},
     this.updateLists = true,
     this.anilistClientId = '',
+    this.checkForUpdates = true,
+    this.lastVersion = '',
+    this.announcedVersion = '',
   });
 
   /// Unknown or missing values fall back to the defaults.
@@ -95,6 +98,9 @@ class AppPreferences {
       },
       updateLists: values['updateLists'] != 'false',
       anilistClientId: values['anilistClientId'] ?? '',
+      checkForUpdates: values['checkForUpdates'] != 'false',
+      lastVersion: values['lastVersion'] ?? '',
+      announcedVersion: values['announcedVersion'] ?? '',
     );
   }
 
@@ -119,6 +125,15 @@ class AppPreferences {
   /// Only used when the app was built without one; see `accounts.dart`.
   final String anilistClientId;
 
+  /// Look for a new version of the app when it opens.
+  final bool checkForUpdates;
+
+  /// The version that ran last, to tell when the app was updated.
+  final String lastVersion;
+
+  /// The newest version the person was told about.
+  final String announcedVersion;
+
   Map<String, String> toMap() => {
     'themeMode': themeMode.name,
     'accent': accent.name,
@@ -133,6 +148,9 @@ class AppPreferences {
       'source.${key.name}': value,
     'updateLists': '$updateLists',
     'anilistClientId': anilistClientId,
+    'checkForUpdates': '$checkForUpdates',
+    'lastVersion': lastVersion,
+    'announcedVersion': announcedVersion,
   };
 
   AppPreferences copyWith({
@@ -147,6 +165,9 @@ class AppPreferences {
     Map<MediaType, String>? sources,
     bool? updateLists,
     String? anilistClientId,
+    bool? checkForUpdates,
+    String? lastVersion,
+    String? announcedVersion,
   }) => AppPreferences(
     themeMode: themeMode ?? this.themeMode,
     accent: accent ?? this.accent,
@@ -159,6 +180,9 @@ class AppPreferences {
     sources: {...this.sources, ...?sources},
     updateLists: updateLists ?? this.updateLists,
     anilistClientId: anilistClientId ?? this.anilistClientId,
+    checkForUpdates: checkForUpdates ?? this.checkForUpdates,
+    lastVersion: lastVersion ?? this.lastVersion,
+    announcedVersion: announcedVersion ?? this.announcedVersion,
   );
 }
 

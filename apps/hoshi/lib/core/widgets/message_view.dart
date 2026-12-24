@@ -5,11 +5,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart';
 import 'package:tracker_api/tracker_api.dart';
 
+import '../updates/update_service.dart';
+
 /// The words to show for any error. Unexpected ones stay generic here and go
 /// to the console in full.
 String errorMessage(Object error) {
   if (error is SourceException) return error.message;
   if (error is TrackerException) return error.message;
+  if (error is UpdateException) return error.message;
   debugPrint('Unexpected error: $error');
   return 'Something went wrong. Please try again.';
 }

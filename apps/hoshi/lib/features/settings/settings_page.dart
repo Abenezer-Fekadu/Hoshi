@@ -12,6 +12,7 @@ import '../../core/preferences/preferences.dart';
 import '../../core/tracking/accounts.dart';
 import '../../core/tracking/progress_sync.dart';
 import '../../core/tracking/source_match.dart';
+import '../../core/updates/updates.dart';
 import '../../core/widgets/floating.dart';
 import '../../core/widgets/floating_sheet.dart';
 import '../../core/widgets/message_view.dart';
@@ -19,6 +20,7 @@ import '../../core/widgets/motion.dart';
 import '../../core/widgets/page_header.dart';
 import '../accounts/account_avatar.dart';
 import '../accounts/sign_in_sheet.dart';
+import '../updates/version_tile.dart';
 
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
@@ -163,6 +165,23 @@ class SettingsPage extends ConsumerWidget {
                     onTap: () => _clearHistory(context, ref),
                   ),
                 ]),
+                _Section('Updates', [
+                  const VersionTile(),
+                  const Divider(),
+                  ListTile(
+                    title: const Text('Release notes'),
+                    subtitle: const Text('What changed in each version'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.push(Routes.releases),
+                  ),
+                  const Divider(),
+                  SwitchListTile(
+                    title: const Text('Look for updates automatically'),
+                    value: preferences.checkForUpdates,
+                    onChanged: (value) =>
+                        change((p) => p.copyWith(checkForUpdates: value)),
+                  ),
+                ]),
                 _Section('About', [
                   ListTile(
                     title: const Text('How does this work?'),
@@ -171,12 +190,13 @@ class SettingsPage extends ConsumerWidget {
                   ),
                   const Divider(),
                   ListTile(
-                    title: const Text('Hoshi 0.1.0'),
-                    subtitle: const Text('Open source licences'),
+                    title: const Text('Open source licences'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => showLicensePage(
                       context: context,
                       applicationName: 'Hoshi',
-                      applicationVersion: '0.1.0',
+                      applicationVersion:
+                          '${ref.read(appVersionProvider).value ?? ''}',
                     ),
                   ),
                 ]),

@@ -19,7 +19,7 @@ Built with Flutter as a project for learning how such apps work. Anime plays in
 | Platform | State |
 | --- | --- |
 | Linux | Built and used during development |
-| Android | Builds. Not yet tried on a device |
+| Android | Tried in an emulator, not yet on a phone |
 | iOS, macOS, Windows | Set up, never built |
 
 ## Try it
@@ -71,14 +71,43 @@ Browsing works without an account. Signing in needs a client ID, which is free:
 2. Use `https://anilist.co/api/v2/oauth/pin` as the **Redirect URL**.
 3. In Hoshi, choose **Connect AniList** and enter the client ID.
 
-To build the ID in, so that nobody has to enter it:
-
-```bash
-flutter build apk --dart-define=ANILIST_CLIENT_ID=12345
-```
+To build the ID in, so that nobody has to enter it, set `ANILIST_CLIENT_ID` for
+`tools/build_apk.sh`, or as a variable on GitHub for releases.
 
 The ID is not a secret. AniList also shows a client secret; Hoshi does not use
 it, so keep it out of the project.
+
+## Install and update
+
+Download the APK from the
+[latest release](https://github.com/Abenezer-Fekadu/Hoshi/releases/latest) on an
+Android phone and open it. After that Hoshi looks for new versions itself, shows
+what changed since yours, and installs them once you agree. The notes of every
+version are under **Settings → Release notes**.
+
+### Publish a version
+
+1. Raise `version` in `apps/hoshi/pubspec.yaml`. Use three numbers, like `0.2.0`.
+2. Describe it under a heading with that number in [CHANGELOG.md](CHANGELOG.md).
+   That text is what people see in the app.
+3. Push both to `main`, then push a tag:
+
+```bash
+git tag v0.2.0 && git push origin v0.2.0
+```
+
+GitHub then runs the tests, builds the signed APK and publishes it with the
+notes. It needs these once, under **Settings → Secrets and variables →
+Actions**:
+
+| Name | Kind | Value |
+| --- | --- | --- |
+| `HOSHI_KEYSTORE_BASE64` | Secret | The signing key, as base64 |
+| `HOSHI_KEYSTORE_PASSWORD` | Secret | Its password |
+| `ANILIST_CLIENT_ID` | Variable, optional | See [Connect AniList](#connect-anilist) |
+
+Keep a copy of the signing key somewhere safe and private. Android only installs
+an update signed with the same key, so without it nobody can update.
 
 ## Where things are
 

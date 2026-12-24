@@ -1,0 +1,49 @@
+# Publishes a version: raise it in apps/hoshi/pubspec.yaml, describe it in
+# CHANGELOG.md, push, then push a tag such as v1.2.3. See the README.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the notes, and check that the tag and the version agree
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          grep -qxF "version: $version" apps/hoshi/pubspec.yaml
+          tools/release_notes.sh "$version" > "$RUNNER_TEMP/notes.md"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - name: Build the signed package
+        env:
+          KEYSTORE_BASE64: ${{ secrets.HOSHI_KEYSTORE_BASE64 }}
+          HOSHI_KEYSTORE_PASSWORD: ${{ secrets.HOSHI_KEYSTORE_PASSWORD }}
+          HOSHI_KEYSTORE: ${{ runner.temp }}/hoshi.keystore
+          ANILIST_CLIENT_ID: ${{ vars.ANILIST_CLIENT_ID }}
+        run: |
+          [ -n "$KEYSTORE_BASE64" ] || { echo "Add the HOSHI_KEYSTORE_BASE64 secret first"; exit 1; }
+          base64 --decode <<<"$KEYSTORE_BASE64" > "$HOSHI_KEYSTORE"
+          tools/build_apk.sh
+          rm "$HOSHI_KEYSTORE"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/*.apk --verify-tag \
+            --title "Hoshi ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md"

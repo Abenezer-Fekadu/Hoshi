@@ -5,8 +5,10 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/tracking/progress_sync.dart';
+import '../core/updates/updates.dart';
 import '../core/widgets/motion.dart';
 import '../features/extensions/extension_providers.dart';
+import '../features/updates/update_sheet.dart';
 import 'dock.dart';
 import 'theme.dart';
 
@@ -28,13 +30,16 @@ class _AppShellState extends ConsumerState<AppShell> {
   /// Coming back to the app is often coming back to a connection.
   late final AppLifecycleListener _lifecycle;
 
-  void _send() => ref.read(progressSyncProvider).send().ignore();
+  void _resumed() {
+    ref.read(progressSyncProvider).send().ignore();
+    announceUpdates(context, ref).ignore();
+  }
 
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(onResume: _send);
-    _send();
+    _lifecycle = AppLifecycleListener(onResume: _resumed);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _resumed());
   }
 
   @override
@@ -126,10 +131,11 @@ class _AppShellState extends ConsumerState<AppShell> {
                       Icons.extension_rounded,
                       badge: updates,
                     ),
-                    const DockItem(
+                    DockItem(
                       'Settings',
                       Icons.tune_rounded,
                       Icons.tune_rounded,
+                      badge: ref.watch(newReleaseProvider) == null ? 0 : 1,
                     ),
                   ],
                 ),

@@ -95,6 +95,17 @@ dependency_overrides:
 "Find subtitles online" is Lumen's. It sends the title to two public services of
 Stremio, and only when someone opens that search.
 
+## Updating the app
+
+`core/updates` asks GitHub for the project's releases when the app opens or comes
+back, at most every six hours. A new version is announced once, and stays marked
+on the Settings tab. After an update, the notes since the version that ran before
+are shown.
+
+The APK must match the SHA-256 that GitHub lists for it. `MainActivity` then
+opens Android's own installer, which asks the person and refuses anything not
+signed with the same key. On other systems the button opens the download page.
+
 ## Look and motion
 
 One dock floats over every main screen, and covers colour the page behind them.
