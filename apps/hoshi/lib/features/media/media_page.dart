@@ -7,7 +7,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/router.dart';
 import '../../app/theme.dart';
-import '../../core/category_repository.dart';
 import '../../core/format.dart';
 import '../../core/library_repository.dart';
 import '../../core/sources/source_providers.dart';
@@ -15,19 +14,15 @@ import '../../core/tracking/catalogue_providers.dart';
 import '../../core/tracking/my_list.dart';
 import '../../core/tracking/source_match.dart';
 import '../../core/widgets/cover_flight.dart';
-import '../../core/widgets/expandable_text.dart';
 import '../../core/widgets/floating.dart';
 import '../../core/widgets/message_view.dart';
-import '../../core/widgets/motion.dart';
-import '../../core/widgets/page_header.dart';
 import '../../core/widgets/title_scaffold.dart';
-import '../../core/widgets/title_tile.dart';
-import '../categories/category_sheet.dart';
 import '../details/details_page.dart' show unitIcon;
 import '../details/next_unit.dart';
 import '../details/unit_list.dart';
+import '../lists/list_picker.dart';
+import 'about_title.dart';
 import 'list_editor.dart';
-import 'media_tile.dart';
 import 'quick_track.dart';
 import 'source_bar.dart';
 
@@ -86,7 +81,10 @@ class _CatalogTitlePageState extends ConsumerState<CatalogTitlePage> {
               onRetry: () => ref.invalidate(catalogDetailsProvider(_key.id)),
             ),
       actions: [
-        if (entry != null) CategoryButton(catalogueMember(_key.id)),
+        if (media != null)
+          switch (keptMedia(media, title)) {
+            (final key, final entry) => ListsButton(key, entry),
+          },
         if (details?.webUrl != null)
           FloatingIconButton(
             icon: Icons.open_in_new_rounded,
@@ -102,7 +100,7 @@ class _CatalogTitlePageState extends ConsumerState<CatalogTitlePage> {
         if (details == null)
           const UnitListSkeleton()
         else if (tab == _Tab.about)
-          _About(details)
+          AboutTitle(details)
         else ...[
           SliverToBoxAdapter(
             child: SourceBar(
@@ -235,96 +233,4 @@ class _SourceUnits extends ConsumerWidget {
     ),
     _ => const UnitListSkeleton(),
   };
-}
-
-class _About extends StatelessWidget {
-  const _About(this.details);
-
-  final CatalogDetails details;
-
-  @override
-  Widget build(BuildContext context) {
-    final media = details.media;
-    final others = media.titles.all;
-    final facts = {
-      'Status': media.status?.label,
-      'Studio': details.studio,
-      'Length': switch (details.minutesPerEpisode) {
-        null => null,
-        1 => '1 minute',
-        final minutes => '$minutes minutes',
-      },
-      'Also known as': others.length < 2 ? null : others.skip(1).join('\n'),
-    };
-    return SliverList.list(
-      children: [
-        const SizedBox(height: 22),
-        if (details.description != null)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: gutter),
-            child: Entrance(child: ExpandableText(details.description!)),
-          ),
-        const SizedBox(height: 14),
-        for (final MapEntry(:key, :value) in facts.entries)
-          if (value != null) _fact(context, key, value),
-        if (details.links.isNotEmpty) ...[
-          const SectionTitle('Official links'),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: gutter),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final (:name, :url) in details.links)
-                  ActionChip(
-                    avatar: const Icon(Icons.open_in_new_rounded, size: 16),
-                    label: Text(name),
-                    tooltip: url.host,
-                    onPressed: () =>
-                        launchUrl(url, mode: LaunchMode.externalApplication),
-                  ),
-              ],
-            ),
-          ),
-        ],
-        if (details.related.isNotEmpty) ...[
-          const SectionTitle('Related'),
-          TitleShelf(
-            count: details.related.length,
-            itemBuilder: (index) {
-              final RelatedMedia(:relation, :media) = details.related[index];
-              return MediaTile(media, from: 'related', caption: relation);
-            },
-          ),
-        ],
-        if (details.recommended.isNotEmpty) ...[
-          const SectionTitle('You might also like'),
-          TitleShelf(
-            count: details.recommended.length,
-            itemBuilder: (index) =>
-                MediaTile(details.recommended[index], from: 'recommended'),
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _fact(BuildContext context, String name, String value) => Padding(
-    padding: const EdgeInsets.fromLTRB(gutter, 6, gutter, 6),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 130,
-          child: Text(
-            name,
-            style: TextStyle(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-        Expanded(child: Text(value)),
-      ],
-    ),
-  );
 }

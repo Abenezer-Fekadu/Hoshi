@@ -6,7 +6,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/downloads/downloads.dart';
 import '../core/preferences/preferences.dart';
+import '../core/tracking/accounts.dart';
 import '../core/tracking/progress_sync.dart';
+import '../core/tracking/sign_in_return.dart';
 import '../core/updates/updates.dart';
 import '../core/widgets/message_view.dart';
 import '../core/widgets/motion.dart';
@@ -28,7 +30,11 @@ class AppShell extends ConsumerStatefulWidget {
 class _AppShellState extends ConsumerState<AppShell> {
   static const _margin = 14.0;
 
+  /// How long a second press of the back button closes the app.
+  static const _leaveWithin = Duration(seconds: 2);
+
   var _tucked = false;
+  DateTime? _backAt;
 
   /// Coming back to the app is often coming back to a connection.
   late final AppLifecycleListener _lifecycle;
@@ -63,6 +69,17 @@ class _AppShellState extends ConsumerState<AppShell> {
     return false;
   }
 
+  /// Brings the dock back when a page became too short to scroll.
+  bool _onMetrics(ScrollMetricsNotification change) {
+    final metrics = change.metrics;
+    if (_tucked &&
+        metrics.axis == Axis.vertical &&
+        metrics.maxScrollExtent <= metrics.minScrollExtent) {
+      setState(() => _tucked = false);
+    }
+    return false;
+  }
+
   void _select(int index) {
     HapticFeedback.selectionClick().ignore();
     setState(() => _tucked = false);
@@ -73,9 +90,40 @@ class _AppShellState extends ConsumerState<AppShell> {
     );
   }
 
+  /// The back button goes home first, and closes the app only when it is
+  /// pressed twice there. Pages on top of this one have gone before.
+  void _back() {
+    if (widget.shell.currentIndex != 0) {
+      _select(0);
+      return;
+    }
+    final now = DateTime.now();
+    final last = _backAt;
+    if (last != null && now.difference(last) < _leaveWithin) {
+      SystemNavigator.pop().ignore();
+      return;
+    }
+    _backAt = now;
+    showMessage(context, 'Press back again to exit', duration: _leaveWithin);
+  }
+
+  /// Greets somebody who has just connected, however they did it.
+  void _greet(AsyncValue<SignIn?>? before, AsyncValue<SignIn?> now) {
+    final name = now.value?.account.name;
+    if (name != null && (before?.hasValue ?? false) && before!.value == null) {
+      showMessage(context, 'Welcome, $name');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     ref
+      ..listen(signInProvider(ref.watch(mainTrackerProvider).id), _greet)
+      ..listen(signInReturnProvider, (_, now) {
+        if (now case AsyncError(:final error)) {
+          showMessage(context, errorMessage(error));
+        }
+      })
       ..watch(downloadResumerProvider)
       ..watch(extensionUpdaterProvider);
     final updates = ref.watch(availableUpdatesProvider).length;
@@ -83,79 +131,89 @@ class _AppShellState extends ConsumerState<AppShell> {
     final typing = media.viewInsets.bottom > 0;
     final hidden = typing || (_tucked && !media.accessibleNavigation);
 
-    return Scaffold(
-      body: Stack(
-        children: [
-          MediaQuery(
-            // Pages see the dock as part of the screen's own edge.
-            data: media.copyWith(
-              padding: media.padding.copyWith(
-                bottom: media.padding.bottom + Dock.height + _margin,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (_, _) => _back(),
+      child: Scaffold(
+        body: Stack(
+          children: [
+            MediaQuery(
+              // Pages see the dock as part of the screen's own edge.
+              data: media.copyWith(
+                padding: media.padding.copyWith(
+                  bottom: media.padding.bottom + Dock.height + _margin,
+                ),
               ),
-            ),
-            child: NotificationListener<UserScrollNotification>(
-              onNotification: _onScroll,
-              child: widget.shell,
-            ),
-          ),
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                _margin,
-                0,
-                _margin,
-                media.padding.bottom + _margin,
-              ),
-              child: AnimatedSlide(
-                offset: Offset(0, hidden ? 2 : 0),
-                duration: Motion.of(context, Motion.glide),
-                curve: hidden ? Curves.easeInOutCubic : Motion.spring,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 8,
-                  children: [
-                    if (ref.setting(Settings.incognito)) const _IncognitoPill(),
-                    Dock(
-                      index: widget.shell.currentIndex,
-                      onSelected: _select,
-                      // In the same order as the branches in `router.dart`.
-                      items: [
-                        const DockItem(
-                          'Home',
-                          Icons.home_outlined,
-                          Icons.home_rounded,
-                        ),
-                        const DockItem(
-                          'Discover',
-                          Icons.explore_outlined,
-                          Icons.explore_rounded,
-                        ),
-                        const DockItem(
-                          'History',
-                          Icons.history_rounded,
-                          Icons.history_rounded,
-                        ),
-                        DockItem(
-                          'Extensions',
-                          Icons.extension_outlined,
-                          Icons.extension_rounded,
-                          badge: updates,
-                        ),
-                        DockItem(
-                          'Settings',
-                          Icons.tune_rounded,
-                          Icons.tune_rounded,
-                          badge: ref.watch(newReleaseProvider) == null ? 0 : 1,
-                        ),
-                      ],
-                    ),
-                  ],
+              child: NotificationListener<ScrollMetricsNotification>(
+                onNotification: _onMetrics,
+                child: NotificationListener<UserScrollNotification>(
+                  onNotification: _onScroll,
+                  child: widget.shell,
                 ),
               ),
             ),
-          ),
-        ],
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  _margin,
+                  0,
+                  _margin,
+                  media.padding.bottom + _margin,
+                ),
+                child: AnimatedSlide(
+                  offset: Offset(0, hidden ? 2 : 0),
+                  duration: Motion.of(context, Motion.glide),
+                  curve: hidden ? Curves.easeInOutCubic : Motion.spring,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 8,
+                    children: [
+                      if (ref.setting(Settings.incognito))
+                        const _IncognitoPill(),
+                      Dock(
+                        index: widget.shell.currentIndex,
+                        onSelected: _select,
+                        // In the same order as the branches in `router.dart`.
+                        items: [
+                          const DockItem(
+                            'Home',
+                            Icons.home_outlined,
+                            Icons.home_rounded,
+                          ),
+                          const DockItem(
+                            'Discover',
+                            Icons.explore_outlined,
+                            Icons.explore_rounded,
+                          ),
+                          const DockItem(
+                            'History',
+                            Icons.history_rounded,
+                            Icons.history_rounded,
+                          ),
+                          DockItem(
+                            'Extensions',
+                            Icons.extension_outlined,
+                            Icons.extension_rounded,
+                            badge: updates,
+                          ),
+                          DockItem(
+                            'Settings',
+                            Icons.tune_rounded,
+                            Icons.tune_rounded,
+                            badge: ref.watch(newReleaseProvider) == null
+                                ? 0
+                                : 1,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

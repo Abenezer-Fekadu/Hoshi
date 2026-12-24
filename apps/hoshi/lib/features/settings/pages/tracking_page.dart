@@ -6,6 +6,7 @@ import '../../../app/links.dart';
 import '../../../core/preferences/preferences.dart';
 import '../../../core/tracking/accounts.dart';
 import '../../../core/tracking/progress_sync.dart';
+import '../../../core/widgets/floating_sheet.dart';
 import '../../../core/widgets/message_view.dart';
 import '../../accounts/account_avatar.dart';
 import '../../accounts/sign_in_sheet.dart';
@@ -122,6 +123,7 @@ class _Account extends ConsumerWidget {
                   title: 'Sign out of ${tracker.name}?',
                   message: 'Your list stays at ${tracker.name}.',
                   action: 'Sign out',
+                  icon: Icons.logout_rounded,
                 )) {
                   await ref.read(signInProvider(tracker.id).notifier).signOut();
                 }

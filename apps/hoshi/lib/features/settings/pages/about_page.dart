@@ -99,6 +99,7 @@ class AboutPage extends ConsumerWidget {
   void _explain(BuildContext context) => showFloatingSheet<void>(
     context,
     title: 'How does this work?',
+    icon: Icons.lightbulb_rounded,
     builder: (_) => const SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(24, 4, 24, 24),
       child: Column(

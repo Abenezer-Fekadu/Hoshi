@@ -156,6 +156,8 @@ class SourceBar extends ConsumerWidget {
     final chosen = await showFloatingSheet<String>(
       context,
       title: 'Extension for this title',
+      subtitle: 'Where the episodes or chapters come from',
+      icon: Icons.extension_rounded,
       builder: (context) => ListView(
         shrinkWrap: true,
         padding: const EdgeInsets.only(bottom: 12),

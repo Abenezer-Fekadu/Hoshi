@@ -29,6 +29,13 @@ class CatalogPage {
   final bool hasNextPage;
 }
 
+class CreditPage {
+  const CreditPage(this.credits, {required this.hasNextPage});
+
+  final List<Credit> credits;
+  final bool hasNextPage;
+}
+
 /// A place to find anime and manga. Works without signing in. Every method
 /// throws [TrackerException] on failure, and nothing else.
 abstract interface class Catalogue {
@@ -40,4 +47,9 @@ abstract interface class Catalogue {
   Future<CatalogPage> search(String query, MediaType type, int page);
 
   Future<CatalogDetails> details(int id);
+
+  /// The characters of a title, the main ones first.
+  Future<CreditPage> characters(int id, int page);
+
+  Future<PersonDetails> person(PersonKind kind, int id);
 }

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:source_api/source_api.dart';
 
 import '../database/database.dart';
+import '../home_sections.dart';
 import '../preferences/preferences.dart';
 import '../providers.dart';
 
@@ -187,9 +188,22 @@ class BackupService {
     for (final json in backup._rows('preferences')) {
       final row = Preference.fromJson(json);
       if (Settings.ofThisDevice.contains(row.key)) continue;
-      await _db.into(_db.preferences).insertOnConflictUpdate(row);
+      await _db
+          .into(_db.preferences)
+          .insertOnConflictUpdate(
+            row.key != Settings.homeParts.key
+                ? row
+                : row.copyWith(value: _renumbered(row.value, ids)),
+          );
     }
   }
+
+  /// The parts of Home with the numbers that the lists have here.
+  static String _renumbered(String parts, Map<int, int> ids) =>
+      parts.replaceAllMapped(
+        RegExp('${HomeSection.ownPrefix}(\\d+)'),
+        (match) => '${HomeSection.ownPrefix}${ids[int.parse(match[1]!)] ?? 0}',
+      );
 
   /// Also refuses an extension that this version of the app cannot run.
   static int _version(Extension row) {

@@ -18,9 +18,9 @@ void main() {
     String? to(String link) => siteLink(Uri.parse(link));
     expect(to('https://anilist.co/anime/1/Cowboy-Bebop/'), '/media/anime/1');
     expect(to('https://anilist.co/manga/30002'), '/media/manga/30002');
-    expect(to('https://anilist.co/user/someone'), '/home');
-    expect(to('https://example.com/anime/1'), '/home');
-    expect(to('/settings/reader'), isNull);
+    expect(to('https://anilist.co/character/40/Luffy'), '/person/character/40');
+    expect(to('https://anilist.co/user/someone'), isNull);
+    expect(to('https://example.com/anime/1'), isNull);
   });
 
   test('taps follow the direction and the settings', () {

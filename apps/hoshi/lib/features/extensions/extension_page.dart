@@ -10,6 +10,7 @@ import '../../app/theme.dart';
 import '../../core/sources/extension_service.dart';
 import '../../core/sources/source_providers.dart';
 import '../../core/widgets/floating.dart';
+import '../../core/widgets/floating_sheet.dart';
 import '../../core/widgets/message_view.dart';
 import 'extension_widgets.dart';
 
@@ -120,27 +121,17 @@ class ExtensionPage extends ConsumerWidget {
     ExtensionService service,
     SourceManifest manifest,
   ) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Uninstall ${manifest.name}?'),
-        content: const Text(
+    final confirmed = await confirm(
+      context,
+      title: 'Uninstall ${manifest.name}?',
+      message:
           'Its settings are removed. Titles in your library stay, and work '
           'again if you reinstall it.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Uninstall'),
-          ),
-        ],
-      ),
+      action: 'Uninstall',
+      icon: Icons.extension_off_rounded,
+      danger: true,
     );
-    if (confirmed != true) return;
+    if (!confirmed) return;
     if (context.mounted) context.go(Routes.extensions);
     await service.uninstall(id);
   }

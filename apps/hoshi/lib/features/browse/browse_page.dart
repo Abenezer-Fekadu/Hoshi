@@ -16,6 +16,7 @@ import '../../core/widgets/message_view.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/page_header.dart';
 import '../../core/widgets/title_tile.dart';
+import '../lists/list_picker.dart';
 import 'feed.dart';
 
 /// Popular, latest and search, for one source or for all of them at once.
@@ -205,6 +206,7 @@ TitleTile _tile(BuildContext context, String sourceId, MediaEntry entry) {
   return TitleTile(
     flight: flight,
     onTap: () => context.push(Routes.title(key), extra: flight),
+    onLongPress: () => showListPicker(context, key, entry),
   );
 }
 

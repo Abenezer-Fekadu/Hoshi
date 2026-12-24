@@ -65,8 +65,12 @@ class TitleTile extends StatelessWidget {
             if (badge != null)
               Positioned(
                 left: 8,
+                right: 8,
                 bottom: progress == null ? 8 : 24,
-                child: _Badge(badge!),
+                child: Align(
+                  alignment: Alignment.bottomLeft,
+                  child: _Badge(badge!),
+                ),
               ),
             if (progress != null)
               Positioned(
@@ -113,6 +117,8 @@ class _Badge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       child: Text(
         text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: Theme.of(context).textTheme.labelMedium
             ?.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
       ),

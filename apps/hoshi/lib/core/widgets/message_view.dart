@@ -124,13 +124,20 @@ void showMessage(
   BuildContext context,
   String message, {
   SnackBarAction? action,
-}) => showMessageOn(ScaffoldMessenger.of(context), message, action: action);
+  Duration? duration,
+}) => showMessageOn(
+  ScaffoldMessenger.of(context),
+  message,
+  action: action,
+  duration: duration,
+);
 
 /// For after the widget that asked may have gone: the messenger stays.
 void showMessageOn(
   ScaffoldMessengerState messenger,
   String message, {
   SnackBarAction? action,
+  Duration? duration,
 }) {
   final screen = MediaQuery.sizeOf(messenger.context);
   final side = math.max(16.0, (screen.width - 420) / 2);
@@ -143,6 +150,7 @@ void showMessageOn(
           textAlign: action == null ? TextAlign.center : TextAlign.start,
         ),
         action: action,
+        duration: duration ?? const Duration(seconds: 4),
         persist: false,
         // Clear of the dock.
         margin: EdgeInsets.fromLTRB(side, 0, side, 96),

@@ -8,7 +8,7 @@ import '../../../core/preferences/preferences.dart';
 import '../../../core/sources/source_providers.dart';
 import '../../../core/tracking/source_match.dart';
 import '../../extensions/extension_providers.dart';
-import '../../extensions/repositories_dialog.dart';
+import '../../extensions/repositories_sheet.dart';
 import '../settings_widgets.dart';
 
 class ExtensionSettingsPage extends ConsumerWidget {
@@ -42,7 +42,7 @@ class ExtensionSettingsPage extends ConsumerWidget {
             subtitle: repositories.isEmpty
                 ? 'Where extensions come from'
                 : repositories.map((r) => r.name).join(', '),
-            onTap: () => showRepositoriesDialog(context),
+            onTap: () => showRepositories(context),
           ),
           const ToggleRow(
             Settings.updateExtensions,

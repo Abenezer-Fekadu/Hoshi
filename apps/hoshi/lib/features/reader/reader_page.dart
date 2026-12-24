@@ -476,6 +476,7 @@ class _Bars extends ConsumerWidget {
                 onPressed: () => showFloatingSheet<void>(
                   context,
                   title: 'Reader',
+                  icon: Icons.auto_stories_rounded,
                   builder: (_) => const SingleChildScrollView(
                     padding: EdgeInsets.only(bottom: 16),
                     child: ReaderSettings(),

@@ -23,6 +23,12 @@ final categoryMembersProvider = StreamProvider<Map<int, Set<CategoryMember>>>(
   (ref) => ref.watch(categoryRepositoryProvider).watchMembers(),
 );
 
+final categoryTitlesProvider = StreamProvider<Map<int, List<SavedTitle>>>(
+  (ref) => ref.watch(categoryRepositoryProvider).watchTitles(),
+);
+
+/// The person's own lists. The app calls them lists; here they are categories
+/// to tell them apart from the lists of a tracker.
 class CategoryRepository {
   const CategoryRepository(this._db);
 
@@ -46,6 +52,31 @@ class CategoryRepository {
         }
         return members;
       });
+
+  /// What is in each category, the last added first.
+  Stream<Map<int, List<SavedTitle>>> watchTitles() {
+    final query =
+        _db.select(_db.categoryEntries).join([
+          innerJoin(
+            _db.titles,
+            _db.titles.sourceId.equalsExp(_db.categoryEntries.sourceId) &
+                _db.titles.entryId.equalsExp(_db.categoryEntries.entryId),
+          ),
+        ])..orderBy([
+          OrderingTerm.desc(
+            const CustomExpression<int>('category_entries.rowid'),
+          ),
+        ]);
+    return query.watch().map((rows) {
+      final titles = <int, List<SavedTitle>>{};
+      for (final row in rows) {
+        (titles[row.readTable(_db.categoryEntries).categoryId] ??= []).add(
+          row.readTable(_db.titles),
+        );
+      }
+      return titles;
+    });
+  }
 
   /// Returns the category of that name, which may be there already.
   Future<int> create(String name) => _db.transaction(() async {

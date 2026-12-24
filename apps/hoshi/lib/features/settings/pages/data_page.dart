@@ -11,6 +11,7 @@ import '../../../core/downloads/downloads.dart';
 import '../../../core/format.dart';
 import '../../../core/library_repository.dart';
 import '../../../core/preferences/preferences.dart';
+import '../../../core/widgets/floating_sheet.dart';
 import '../../../core/widgets/image_store.dart';
 import '../../../core/widgets/message_view.dart';
 import '../settings_widgets.dart';
@@ -65,10 +66,11 @@ class _DataPageState extends ConsumerState<DataPage> {
       message:
           'From $when, with ${backup.titles} saved titles, your place in '
           '${backup.units} episodes and chapters, ${backup.categories} '
-          'categories and ${backup.extensions} extensions.\n\n'
+          'lists and ${backup.extensions} extensions.\n\n'
           'It is added to what is here. Extensions are programs, so only '
           'restore a backup you made yourself.',
       action: 'Restore',
+      icon: Icons.settings_backup_restore_rounded,
     );
     if (!accepted) return null;
     await service.restore(backup);
@@ -100,8 +102,8 @@ class _DataPageState extends ConsumerState<DataPage> {
             ),
           ],
           note:
-              'It holds your saved titles, categories, history, extensions '
-              'and settings. Not your sign-in, which would give anybody with '
+              'It holds your saved titles, lists, history, extensions and '
+              'settings. Not your sign-in, which would give anybody with '
               'the file your account, and not your downloads.',
         ),
         SettingsSection('Space', [
@@ -138,6 +140,8 @@ class _DataPageState extends ConsumerState<DataPage> {
                     'Your place in every episode and chapter is forgotten. '
                     'Your lists are kept.',
                 action: 'Clear history',
+                icon: Icons.history_toggle_off_rounded,
+                danger: true,
               )) {
                 return null;
               }

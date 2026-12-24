@@ -11,12 +11,12 @@ import '../../core/format.dart';
 import '../../core/library_repository.dart';
 import '../../core/sources/source_providers.dart';
 import '../../core/widgets/floating.dart';
+import '../../core/widgets/floating_sheet.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/page_header.dart';
 import '../../core/widgets/remote_image.dart';
 import '../settings/settings_topic.dart';
-import '../settings/settings_widgets.dart' show confirm;
 import 'download_button.dart';
 import 'download_queue.dart';
 
@@ -220,6 +220,8 @@ class _TitleState extends ConsumerState<_Title> {
                                 '$count of ${title.name}. '
                                 'Your place in them is kept.',
                             action: 'Delete',
+                            icon: Icons.delete_rounded,
+                            danger: true,
                           )) {
                             await service.remove(rows);
                           }

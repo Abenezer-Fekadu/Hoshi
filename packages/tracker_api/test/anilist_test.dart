@@ -60,6 +60,18 @@ void main() {
       expect(details.media.unitCount, 3);
       expect(details.related.first.relation, 'Sequel');
 
+      expect(details.trailer?.site, 'YouTube');
+      expect(details.studios, hasLength(1));
+      expect(details.season, 'Fall 2026');
+      expect(
+        '${details.startedOn}, ${details.endedOn}',
+        '3 October 2026, December 2026',
+      );
+      expect(details.rankings.first, endsWith('most popular all time'));
+      expect(details.scores, hasLength(10));
+      expect(details.audience[ListStatus.paused], greaterThan(0));
+      expect(details.tags.where((tag) => tag.isSpoiler), hasLength(1));
+
       final account = await anilist.account(token);
       Future<ListEntry?> entry() async => (await anilist.list(
         token,
@@ -95,6 +107,36 @@ void main() {
       await anilist.remove(token, after.id);
       expect(await entry(), isNull);
       expect((await anilist.state(token, id)).entry, isNull);
+    });
+
+    test('knows the characters and who is behind them', () async {
+      final first = await anilist.characters(1, 1);
+      final second = await anilist.characters(1, 2);
+      expect((first.hasNextPage, second.hasNextPage), (true, false));
+      final credit = first.credits.first;
+      expect(credit.role, 'Main');
+
+      final character = await anilist.person(
+        PersonKind.character,
+        credit.person.id,
+      );
+      expect(character.person.name, credit.person.name);
+      expect(
+        character.description,
+        'Height: 158 cm\n\nA friend of Yuki who never gives up.',
+      );
+      expect(character.facts, {
+        'Birthday': '6 August',
+        'Age': '17',
+        'Gender': 'Female',
+        'Blood type': 'A',
+      });
+      expect(character.voices.map((v) => v.role), ['Japanese', 'German']);
+
+      final voice = await anilist.person(PersonKind.staff, credit.voice!.id);
+      expect(voice.facts['Active'], 'Since 2004');
+      expect(voice.roles.first.person.name, credit.person.name);
+      expect(voice.titles.single.relation, 'Director, Storyboard');
     });
 
     test('says when the sign-in is not accepted', () async {
@@ -180,7 +222,11 @@ void main() {
     expect(details.description, 'A cat & a dog.\n\nMore. (Source: X)');
     expect(details.media.unitCount, 12);
     expect(details.links, [
-      (name: 'Shop (French)', url: Uri.parse('https://a.com/1')),
+      (
+        name: 'Shop (French)',
+        url: Uri.parse('https://a.com/1'),
+        streams: false,
+      ),
     ]);
     expect(details.related.map((r) => r.relation), ['Side story']);
     expect(details.recommended, hasLength(1));

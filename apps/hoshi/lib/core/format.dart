@@ -36,6 +36,16 @@ String formatUntil(DateTime date) {
   return 'any moment now';
 }
 
+/// "964", "12.8K", "511K" or "1.2M".
+String formatCount(int count) {
+  if (count < 1000) return '$count';
+  final (value, unit) = count < 999500
+      ? (count / 1000, 'K')
+      : (count / 1000000, 'M');
+  final digits = value < 99.95 ? value.toStringAsFixed(1) : '${value.round()}';
+  return '${digits.replaceFirst('.0', '')}$unit';
+}
+
 /// "640 KB", "12 MB" or "1.4 GB".
 String formatBytes(int bytes) {
   const mega = 1000 * 1000;

@@ -132,7 +132,7 @@ class _Statistics extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     spacing: 18,
                     children: [
-                      _Numbers([
+                      NumberRow([
                         ('${activity.streak}', 'days in a row'),
                         ('${activity.byDay.length}', 'active days'),
                         ('${activity.finishedUnits}', '${unit}s finished'),
@@ -232,7 +232,7 @@ class _OnDevice extends ConsumerWidget {
     final bytes = downloads.fold(0, (sum, row) => sum + row.bytes);
     return InkWell(
       onTap: () => context.push(Routes.downloads),
-      child: _Numbers([
+      child: NumberRow([
         ('$saved', 'titles saved'),
         ('${downloads.length}', '${unit}s kept'),
         (formatBytes(bytes), 'in downloads'),
@@ -296,7 +296,7 @@ class _Headline extends StatelessWidget {
               style: theme.textTheme.titleMedium?.copyWith(color: ink),
             ),
             const SizedBox(height: 22),
-            _Numbers([
+            NumberRow([
               anime
                   ? ('${numbers.units}', 'episodes')
                   : ('${numbers.volumes}', 'volumes'),
@@ -306,47 +306,6 @@ class _Headline extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// Up to three numbers side by side.
-class _Numbers extends StatelessWidget {
-  const _Numbers(this.numbers, {this.color});
-
-  final List<(String value, String name)> numbers;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final (value, name) in numbers)
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    value,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      color: color,
-                    ),
-                  ),
-                ),
-                Text(
-                  name,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: color ?? theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-      ],
     );
   }
 }

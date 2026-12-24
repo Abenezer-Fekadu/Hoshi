@@ -13,7 +13,7 @@ import '../../core/widgets/message_view.dart';
 import '../../core/widgets/page_header.dart';
 import 'extension_providers.dart';
 import 'extension_widgets.dart';
-import 'repositories_dialog.dart';
+import 'repositories_sheet.dart';
 
 class ExtensionsPage extends ConsumerWidget {
   const ExtensionsPage({super.key});
@@ -22,7 +22,7 @@ class ExtensionsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final installed = ref.watch(installedExtensionsProvider);
     final repositories = ref.watch(repositoriesProvider);
-    void manage() => showRepositoriesDialog(context);
+    void manage() => showRepositories(context);
 
     return PageColumn(
       child: Column(

@@ -7,20 +7,23 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/preferences/preferences.dart';
 import '../../core/tracking/accounts.dart';
 import '../../core/tracking/progress_sync.dart';
+import '../../core/tracking/sign_in_return.dart';
 import '../../core/widgets/floating_sheet.dart';
 import '../../core/widgets/message_view.dart';
+import '../../core/widgets/motion.dart';
 
-Future<void> showSignIn(BuildContext context, Tracker tracker) async {
-  final name = await showFloatingSheet<String>(
-    context,
-    title: 'Connect ${tracker.name}',
-    builder: (_) => _SignIn(tracker),
-  );
-  if (name != null && context.mounted) showMessage(context, 'Welcome, $name');
-}
+/// The app greets the person itself once they are in; see `shell.dart`.
+Future<void> showSignIn(BuildContext context, Tracker tracker) =>
+    showFloatingSheet<void>(
+      context,
+      title: 'Connect ${tracker.name}',
+      subtitle: 'Your lists, wherever you watch and read',
+      icon: Icons.favorite_rounded,
+      builder: (_) => _SignIn(tracker),
+    );
 
-/// AniList shows a code once the person has agreed, and they paste it here.
-/// Unlike a link back to the app, that works the same on every system.
+/// Sends the person to the tracker, where they say yes. The browser then
+/// brings them back. Where it cannot, the tracker shows a code to paste here.
 class _SignIn extends ConsumerStatefulWidget {
   const _SignIn(this.tracker);
 
@@ -32,6 +35,8 @@ class _SignIn extends ConsumerStatefulWidget {
 
 class _SignInState extends ConsumerState<_SignIn> {
   final _code = TextEditingController();
+  late var _byCode = !canReturnFromBrowser;
+  var _sent = false;
   String? _error;
   var _busy = false;
 
@@ -39,6 +44,19 @@ class _SignInState extends ConsumerState<_SignIn> {
   void dispose() {
     _code.dispose();
     super.dispose();
+  }
+
+  Future<void> _open(String clientId) async {
+    await ref.read(signInReturnProvider.notifier).expect();
+    final opened = await launchUrl(
+      widget.tracker.signInUrl(clientId),
+      mode: LaunchMode.externalApplication,
+    );
+    if (!mounted) return;
+    setState(() {
+      _sent = opened;
+      _error = opened ? null : 'No browser could be opened.';
+    });
   }
 
   Future<void> _paste() async {
@@ -58,14 +76,11 @@ class _SignInState extends ConsumerState<_SignIn> {
       _busy = true;
       _error = null;
     });
-    final provider = signInProvider(widget.tracker.id);
     try {
-      await ref.read(provider.notifier).signIn(_code.text);
+      await ref
+          .read(signInProvider(widget.tracker.id).notifier)
+          .signIn(_code.text);
       ref.read(progressSyncProvider).send().ignore();
-      HapticFeedback.mediumImpact().ignore();
-      if (mounted) {
-        Navigator.pop(context, ref.read(provider).value?.account.name);
-      }
     } on TrackerException catch (error) {
       if (mounted) {
         setState(() {
@@ -78,53 +93,125 @@ class _SignInState extends ConsumerState<_SignIn> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(signInProvider(widget.tracker.id), (_, now) {
+      if (now.value == null) return;
+      HapticFeedback.mediumImpact().ignore();
+      Navigator.pop(context);
+    });
     final clientId = ref.watch(clientIdProvider);
     if (clientId.isEmpty) return const _ClientIdForm();
     final name = widget.tracker.name;
+    final returned = ref.watch(signInReturnProvider);
+    final busy = _busy || returned.isLoading;
+    final error =
+        _error ??
+        switch (returned) {
+          AsyncError(:final error) => errorMessage(error),
+          _ => null,
+        };
+    final colors = Theme.of(context).colorScheme;
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
+      padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Step(1, 'Allow Hoshi to use your list. $name then shows a code.'),
+          for (final (index, (icon, text)) in const [
+            (Icons.collections_bookmark_rounded, 'See your lists on Home'),
+            (Icons.done_all_rounded, 'Have episodes and chapters counted'),
+            (Icons.lock_rounded, 'Your password stays between you and them'),
+          ].indexed)
+            Entrance(
+              index: index + 3,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Row(
+                  spacing: 14,
+                  children: [
+                    Icon(icon, color: colors.primary, size: 22),
+                    Expanded(child: Text(text)),
+                  ],
+                ),
+              ),
+            ),
+          const SizedBox(height: 6),
           FilledButton.icon(
-            onPressed: () => launchUrl(
-              widget.tracker.signInUrl(clientId),
-              mode: LaunchMode.externalApplication,
-            ),
-            icon: const Icon(Icons.open_in_new_rounded, size: 20),
-            label: Text('Open $name'),
-          ),
-          const SizedBox(height: 22),
-          const _Step(2, 'Copy the code and bring it here.'),
-          TextField(
-            controller: _code,
-            enabled: !_busy,
-            obscureText: true,
-            autocorrect: false,
-            enableSuggestions: false,
-            onSubmitted: (_) => _connect(),
-            decoration: InputDecoration(
-              hintText: 'Code',
-              errorText: _error,
-              errorMaxLines: 3,
-            ),
-          ),
-          const SizedBox(height: 12),
-          FilledButton.tonalIcon(
-            onPressed: _busy ? null : _paste,
-            icon: _busy
+            onPressed: busy ? null : () => _open(clientId),
+            icon: busy
                 ? const SizedBox.square(
                     dimension: 18,
                     child: CircularProgressIndicator(strokeWidth: 2.5),
                   )
-                : const Icon(Icons.content_paste_rounded, size: 20),
-            label: Text(_busy ? 'Connecting' : 'Paste and connect'),
+                : const Icon(Icons.open_in_new_rounded, size: 20),
+            label: Text(
+              busy
+                  ? 'Connecting'
+                  : _sent
+                  ? 'Open $name again'
+                  : 'Continue with $name',
+            ),
           ),
+          if (_sent && !_byCode && !busy)
+            Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: Text(
+                'Say yes in the browser, and it brings you back here.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: colors.onSurfaceVariant),
+              ),
+            ),
+          if (error != null && !_byCode)
+            Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: Text(
+                error,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: colors.error),
+              ),
+            ),
+          AnimatedSize(
+            duration: Motion.of(context, Motion.standard),
+            curve: Motion.settle,
+            child: _byCode ? _codeField(name, busy, error) : null,
+          ),
+          if (!_byCode)
+            TextButton(
+              onPressed: () => setState(() => _byCode = true),
+              child: Text('$name showed me a code'),
+            ),
         ],
       ),
     );
   }
+
+  Widget _codeField(String name, bool busy, String? error) => Padding(
+    padding: const EdgeInsets.only(top: 20),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('$name shows a code after you say yes. Bring it here.'),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _code,
+          enabled: !busy,
+          obscureText: true,
+          autocorrect: false,
+          enableSuggestions: false,
+          onSubmitted: (_) => _connect(),
+          decoration: InputDecoration(
+            hintText: 'Code',
+            errorText: error,
+            errorMaxLines: 3,
+          ),
+        ),
+        const SizedBox(height: 12),
+        FilledButton.tonalIcon(
+          onPressed: busy ? null : _paste,
+          icon: const Icon(Icons.content_paste_rounded, size: 20),
+          label: const Text('Paste and connect'),
+        ),
+      ],
+    ),
+  );
 }
 
 class _Step extends StatelessWidget {
@@ -168,7 +255,10 @@ class _ClientIdForm extends ConsumerStatefulWidget {
 }
 
 class _ClientIdFormState extends ConsumerState<_ClientIdForm> {
-  static const _redirect = 'https://anilist.co/api/v2/oauth/pin';
+  /// The second one makes AniList show a code instead of coming back.
+  static final _redirect = canReturnFromBrowser
+      ? '$signInAddress'
+      : 'https://anilist.co/api/v2/oauth/pin';
 
   final _id = TextEditingController();
   String? _error;
@@ -195,8 +285,8 @@ class _ClientIdFormState extends ConsumerState<_ClientIdForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Text(
-          'This copy of Hoshi is not registered with AniList yet. That is '
-          'free and needed only once.',
+          'Whoever made this copy of Hoshi has not registered it with AniList '
+          'yet. You can do that yourself. It is free and needed only once.',
         ),
         const SizedBox(height: 18),
         const _Step(
@@ -215,15 +305,11 @@ class _ClientIdFormState extends ConsumerState<_ClientIdForm> {
         const _Step(2, 'Use this as its Redirect URL.'),
         OutlinedButton.icon(
           onPressed: () async {
-            await Clipboard.setData(const ClipboardData(text: _redirect));
+            await Clipboard.setData(ClipboardData(text: _redirect));
             if (context.mounted) showMessage(context, 'Copied');
           },
           icon: const Icon(Icons.copy_rounded, size: 18),
-          label: const Text(
-            _redirect,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
+          label: Text(_redirect, maxLines: 1, overflow: TextOverflow.ellipsis),
         ),
         const SizedBox(height: 22),
         const _Step(3, 'Enter the client ID it gives you.'),

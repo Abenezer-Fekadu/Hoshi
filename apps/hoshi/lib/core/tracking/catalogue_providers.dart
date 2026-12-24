@@ -33,6 +33,17 @@ final catalogDetailsProvider = FutureProvider.autoDispose
       return details;
     });
 
+typedef PersonKey = ({PersonKind kind, int id});
+
+final personProvider = FutureProvider.autoDispose
+    .family<PersonDetails, PersonKey>((ref, key) async {
+      final person = await ref
+          .watch(catalogueProvider)
+          .person(key.kind, key.id);
+      ref.keepFor(const Duration(minutes: 10));
+      return person;
+    });
+
 extension on Ref {
   /// Going back and forth between pages should not ask the same thing again.
   void keepFor(Duration duration) {

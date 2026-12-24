@@ -9,7 +9,9 @@ and Saikou.
   JavaScript file for one website, installed from inside the app. Hoshi comes
   with none, and offers three.
 - **Your list by hand**, too: status, progress, score, dates, notes and more.
-- **Downloads, statistics, categories, backups and incognito mode.**
+- **Lists of your own** on your device, for any title, with a Home you arrange.
+- **Characters, voices, staff, trailers and scores** on the page of a title.
+- **Downloads, statistics, backups and incognito mode.**
 - **Eight themes**, each in light and dark.
 
 | Home | Discover | A title |
@@ -69,18 +71,25 @@ adb reverse tcp:8080 tcp:8080
 
 ## Connect AniList
 
-Browsing works without an account. Signing in needs a client ID, which is free:
+Browsing and your own lists work without an account. To connect one, people tap
+**Connect AniList**, say yes on AniList's page and are back in the app.
+
+For that, the app has to be registered with AniList. Whoever publishes it does
+that once, for everybody:
 
 1. Open [AniList's developer settings](https://anilist.co/settings/developer)
    and choose **Create New Client**.
-2. Use `https://anilist.co/api/v2/oauth/pin` as the **Redirect URL**.
-3. In Hoshi, choose **Connect AniList** and enter the client ID.
-
-To build the ID in, so that nobody has to enter it, set `ANILIST_CLIENT_ID` for
-`tools/build_apk.sh`, or as a variable on GitHub for releases.
+2. Use `hoshi://anilist` as the **Redirect URL**. It leads back into the app.
+3. Build with the client ID: set `ANILIST_CLIENT_ID` for `tools/build_apk.sh`,
+   and as a variable on GitHub for releases.
 
 The ID is not a secret. AniList also shows a client secret; Hoshi does not use
 it, so keep it out of the project.
+
+A copy that was built without an ID asks for one when somebody connects.
+Windows, Linux and macOS cannot be led back into the app yet. There, use a
+client of your own with `https://anilist.co/api/v2/oauth/pin` as its Redirect
+URL. AniList then shows a code to paste.
 
 ## Extensions
 

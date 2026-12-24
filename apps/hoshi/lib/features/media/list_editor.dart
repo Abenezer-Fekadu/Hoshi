@@ -8,7 +8,7 @@ import '../../core/tracking/accounts.dart';
 import '../../core/tracking/my_list.dart';
 import '../../core/widgets/floating_sheet.dart';
 import '../../core/widgets/message_view.dart';
-import '../accounts/sign_in_sheet.dart';
+import '../lists/list_picker.dart';
 
 IconData statusIcon(ListStatus? status) => switch (status) {
   null => Icons.add_rounded,
@@ -29,23 +29,31 @@ Future<void> editListEntry(
   String title,
 ) async {
   final tracker = ref.read(mainTrackerProvider);
+  final (key, kept) = keptMedia(media, title);
   if (await ref.read(signInProvider(tracker.id).future) == null) {
-    if (context.mounted) await showSignIn(context, tracker);
+    if (context.mounted) {
+      await showListPicker(context, key, kept, connect: tracker);
+    }
     return;
   }
   if (!context.mounted) return;
   final message = await showFloatingSheet<String>(
     context,
     title: title,
-    builder: (_) => _Editor(media),
+    subtitle: 'Your ${tracker.name} list',
+    icon: Icons.stars_rounded,
+    cover: media.cover,
+    builder: (_) =>
+        _Editor(media, onOwnLists: () => showListPicker(context, key, kept)),
   );
   if (message != null && context.mounted) showMessage(context, message);
 }
 
 class _Editor extends ConsumerStatefulWidget {
-  const _Editor(this.media);
+  const _Editor(this.media, {required this.onOwnLists});
 
   final CatalogMedia media;
+  final VoidCallback onOwnLists;
 
   @override
   ConsumerState<_Editor> createState() => _EditorState();
@@ -259,6 +267,13 @@ class _EditorState extends ConsumerState<_Editor> {
                   subtitle: const Text('Only you see this on your list'),
                   value: _private,
                   onChanged: (value) => setState(() => _private = value),
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Your own lists'),
+                  subtitle: const Text('Kept on this device'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: widget.onOwnLists,
                 ),
               ],
             ),

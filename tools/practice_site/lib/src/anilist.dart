@@ -34,7 +34,9 @@ class PracticeAniList {
   Response signIn() => Response.ok(
     '<!doctype html><title>Practice sign-in</title>'
     '<body style="font:18px sans-serif;max-width:32em;margin:15vh auto">'
-    '<h1>Copy this code into Hoshi</h1><p><code>$token</code></p>',
+    '<h1>Let Hoshi use your list?</h1>'
+    '<p><a href="hoshi://anilist#access_token=$token&token_type=Bearer">Yes'
+    '</a></p><p>Or copy this code into Hoshi: <code>$token</code></p>',
     headers: {'content-type': 'text/html; charset=utf-8'},
   );
 
@@ -97,6 +99,17 @@ class PracticeAniList {
       return {
         'Media': {...media.card(id), 'mediaListEntry': _entries[id]},
       };
+    }
+    if (query.contains('characters(page:')) {
+      return {
+        'Media': {'characters': media.characters(v['page']! as int)},
+      };
+    }
+    if (query.contains('Character(id:')) {
+      return {'Character': media.character(v['id']! as int)};
+    }
+    if (query.contains('Staff(id:')) {
+      return {'Staff': media.staff(v['id']! as int)};
     }
     if (query.contains(r'Media(id: $id)')) {
       return {'Media': media.details(v['id']! as int)};
@@ -185,14 +198,158 @@ class _Media {
     };
   }
 
+  Map<String, Object?> _named(int id, String name) => {
+    'id': id,
+    'name': {'full': name},
+    'image': {'large': null},
+  };
+
+  /// Two pages, with the same people in every title.
+  Map<String, Object?> characters(int page) => {
+    'pageInfo': {'hasNextPage': page == 1},
+    'edges': [
+      for (final (i, name) in _cast.indexed)
+        if (i < 4 == (page == 1))
+          {
+            'role': i < 2 ? 'MAIN' : 'SUPPORTING',
+            'node': _named(i + 1, name),
+            'voiceActors': [_named(263, 'Aoi Sato')],
+          },
+    ],
+  };
+
+  Map<String, Object?> _person(int id, String name) => {
+    ..._named(id, name),
+    'name': {
+      'full': name,
+      'native': 'れんしゅう',
+      'alternative': ['The practice one'],
+    },
+    'description':
+        '__Height:__ 158 cm\n\nA friend of [Yuki](https://anilist.co/character/4)'
+        ' who _never_ gives up.~!Until the end.!~',
+    'gender': 'Female',
+    'age': '17',
+    'bloodType': 'A',
+    'dateOfBirth': {'year': null, 'month': 8, 'day': 6},
+    'favourites': 2310,
+    'siteUrl': 'https://anilist.co/character/$id',
+  };
+
+  Map<String, Object?> character(int id) => {
+    ..._person(id, _cast[(id - 1) % _cast.length]),
+    'media': {
+      'edges': [
+        for (final title in [1, 2, 101])
+          {
+            'characterRole': title == 1 ? 'MAIN' : 'SUPPORTING',
+            'node': card(title),
+            'voiceActors': [
+              {..._named(263, 'Aoi Sato'), 'languageV2': 'Japanese'},
+              {..._named(264, 'Clara Beck'), 'languageV2': 'German'},
+            ],
+          },
+      ],
+    },
+  };
+
+  Map<String, Object?> staff(int id) => {
+    ..._person(id, id == 263 ? 'Aoi Sato' : 'Sora Aizawa'),
+    'homeTown': 'Sendai, Japan',
+    'yearsActive': [2004],
+    'primaryOccupations': ['Voice actor'],
+    'dateOfDeath': null,
+    'characterMedia': {
+      'edges': [
+        {
+          'node': card(1),
+          'characters': [_named(1, _cast[0]), _named(4, _cast[3]), null],
+        },
+      ],
+    },
+    'staffMedia': {
+      'edges': [
+        {'staffRole': 'Director', 'node': card(3)},
+        {'staffRole': 'Storyboard', 'node': card(3)},
+      ],
+    },
+  };
+
   Map<String, Object?> details(int id) {
     final (type, title) = site._titles[id]!;
     final first = type == 'ANIME' ? 1 : 101;
     int other(int step) => first + (id - first + step) % 12;
     return {
       ...card(id),
-      'synonyms': <String>[],
+      'synonyms': ['${title.title}: The Practice Years'],
       'description': title.synopsis,
+      'source': 'ORIGINAL',
+      'season': type == 'ANIME' ? 'FALL' : null,
+      'seasonYear': type == 'ANIME' ? 2026 : null,
+      'hashtag': '#${title.slug.replaceAll('-', '')}',
+      'popularity': 12840 + id * 911,
+      'favourites': 1320 + id * 37,
+      'startDate': {'year': 2026, 'month': 10, 'day': 3},
+      'endDate': {'year': 2026, 'month': 12, 'day': null},
+      'trailer': {
+        'id': 'practice$id',
+        'site': 'youtube',
+        'thumbnail': '$origin/media/covers/${title.slug}.jpg',
+      },
+      'tags': [
+        for (final (i, name) in _tags.indexed)
+          {
+            'name': name,
+            'rank': 94 - i * 9,
+            'description': 'Has much to do with ${name.toLowerCase()}.',
+            'isGeneralSpoiler': false,
+            'isMediaSpoiler': i == _tags.length - 1,
+          },
+      ],
+      'rankings': [
+        {'rank': id, 'context': 'highest rated', 'year': 2026},
+        {'rank': id + 3, 'context': 'most popular all time', 'allTime': true},
+      ],
+      'stats': {
+        'scoreDistribution': [
+          for (final (i, amount) in _scores.indexed)
+            {'score': (i + 1) * 10, 'amount': amount * (id % 7 + 1)},
+        ],
+        'statusDistribution': [
+          for (final (i, status) in [
+            'CURRENT',
+            'PLANNING',
+            'COMPLETED',
+            'DROPPED',
+            'PAUSED',
+          ].indexed)
+            {'status': status, 'amount': _scores[9 - i] * 13},
+        ],
+      },
+      'reviews': {
+        'nodes': [
+          {
+            'summary': 'A small story that stays with you long after the end.',
+            'score': 88,
+            'siteUrl': 'https://anilist.co/review/$id',
+            'user': {'name': 'Mika'},
+          },
+          {
+            'summary': 'Lovely to look at, though the middle takes its time.',
+            'score': 71,
+            'siteUrl': 'https://anilist.co/review/${id + 1}',
+            'user': {'name': 'Jonas'},
+          },
+        ],
+      },
+      'characters': characters(1),
+      'staff': {
+        'edges': [
+          {'role': 'Original creator', 'node': _named(200 + id, title.author)},
+          {'role': 'Director', 'node': _named(261, 'Sora Aizawa')},
+          {'role': 'Music', 'node': _named(262, 'Emil Lindqvist')},
+        ],
+      },
       'siteUrl': 'https://anilist.co/${type.toLowerCase()}/$id',
       'externalLinks': [
         {
@@ -200,11 +357,26 @@ class _Media {
           'url': 'https://example.com/$id',
           'language': 'Japanese',
           'isDisabled': false,
+          'type': 'INFO',
+        },
+        {
+          'site': 'Practice TV',
+          'url': 'https://example.com/watch/$id',
+          'language': null,
+          'isDisabled': false,
+          'type': 'STREAMING',
         },
       ],
       'studios': {
-        'nodes': [
-          {'name': title.author},
+        'edges': [
+          {
+            'isMain': true,
+            'node': {'name': title.author},
+          },
+          {
+            'isMain': false,
+            'node': {'name': 'Practice Committee'},
+          },
         ],
       },
       'relations': {
@@ -225,6 +397,17 @@ class _Media {
     };
   }
 }
+
+const _tags = ['Friendship', 'Magic', 'Travel', 'Slice of life', 'Lost memory'];
+const _scores = [4, 3, 6, 11, 30, 58, 140, 260, 210, 120];
+const _cast = [
+  'Hana Mori',
+  'Ren Takeda',
+  'Captain Ito',
+  'Yuki',
+  'The Lamplighter',
+  'Old Bram',
+];
 
 Response _json(Object? body, [int status = 200]) => Response(
   status,

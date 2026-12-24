@@ -39,6 +39,8 @@ Future<void> announceUpdates(BuildContext context, WidgetRef ref) async {
       await showFloatingSheet<void>(
         context,
         title: 'Hoshi is now $version',
+        subtitle: 'Here is what changed',
+        icon: Icons.celebration_rounded,
         builder: (_) => _Notes(changes),
       );
     }
@@ -59,6 +61,7 @@ Future<void> showUpdate(BuildContext context, Release release) =>
     showFloatingSheet<void>(
       context,
       title: 'Hoshi ${release.version} is here',
+      icon: Icons.rocket_launch_rounded,
       builder: (_) => _Update(release),
     );
 

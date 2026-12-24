@@ -59,11 +59,9 @@ void main() {
     await LibraryRepository(from).setSaved(_key, _entry, true);
     await read(from, 4);
     final categories = CategoryRepository(from);
-    await categories.put(
-      (sourceId: 's', entryId: '/a'),
-      await categories.create('Cosy'),
-      inside: true,
-    );
+    final cosy = await categories.create('Cosy');
+    await categories.put((sourceId: 's', entryId: '/a'), cosy, inside: true);
+    await prefer(from, Settings.homeParts.key, 'list-$cosy,-saved');
     await prefer(from, Settings.pureBlack.key, 'true');
     await prefer(from, Settings.appLock.key, 'true');
 
@@ -88,6 +86,10 @@ void main() {
     final preferences = await loadPreferences(to);
     expect(preferences.get(Settings.pureBlack), isTrue);
     expect(preferences.get(Settings.appLock), isFalse);
+    final home = (await to.select(to.preferences).get()).singleWhere(
+      (row) => row.key == Settings.homeParts.key,
+    );
+    expect(home.value, 'list-${all.last.id},-saved');
   });
 
   test('never moves back what is further along here', () async {

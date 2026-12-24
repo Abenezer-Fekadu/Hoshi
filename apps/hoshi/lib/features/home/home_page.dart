@@ -1,20 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:source_api/source_api.dart';
+import 'package:source_api/source_api.dart' show MediaType;
 import 'package:tracker_api/tracker_api.dart';
 
 import '../../app/router.dart';
 import '../../app/theme.dart';
-import '../../core/category_repository.dart';
-import '../../core/database/database.dart';
+import '../../core/home_sections.dart';
 import '../../core/library_repository.dart';
 import '../../core/preferences/preferences.dart';
 import '../../core/tracking/accounts.dart';
-import '../../core/tracking/catalogue_providers.dart';
-import '../../core/tracking/list_order.dart';
 import '../../core/tracking/my_list.dart';
-import '../../core/widgets/cover_flight.dart';
 import '../../core/widgets/floating.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/motion.dart';
@@ -23,7 +19,9 @@ import '../../core/widgets/remote_image.dart';
 import '../../core/widgets/title_tile.dart';
 import '../accounts/account_avatar.dart';
 import '../accounts/sign_in_sheet.dart';
-import '../media/media_tile.dart';
+import '../lists/section_tabs.dart';
+import '../lists/section_titles.dart';
+import 'arrange_sheet.dart';
 import 'continue_carousel.dart';
 
 /// What the person is in the middle of, and their lists.
@@ -52,8 +50,8 @@ class _HomeState extends ConsumerState<_Home> {
   /// Which of the unfinished titles is in front. Its cover colours the page.
   var _focused = 0;
 
-  /// The category to show, or null for everything.
-  int? _category;
+  /// The list in front when lists are shown as tabs.
+  HomeSection? _tab;
 
   @override
   Widget build(BuildContext context) {
@@ -61,33 +59,46 @@ class _HomeState extends ConsumerState<_Home> {
     final tracker = ref.watch(mainTrackerProvider);
     final signIn = ref.watch(signInProvider(tracker.id));
     final list = ref.watch(myListProvider(type));
-    final categories = ref.watch(categoriesProvider).value ?? const [];
-    final members = ref.watch(categoryMembersProvider).value ?? const {};
-    // It may have been deleted in the settings.
-    final category = categories.any((c) => c.id == _category)
-        ? _category
-        : null;
-    bool shown(CategoryMember title) =>
-        category == null || (members[category]?.contains(title) ?? false);
     final all = list.value ?? const <ListItem>[];
-    final items = inOrder(
-      ref.setting(Settings.listOrder),
-      all.where((item) => shown(catalogueMember(item.media.ids.anilist))),
-      ref.watch(titleOfProvider),
-    );
-    final lists = ref.watch(preferencesProvider).get(Settings.homeLists);
-    final saved = [
-      for (final title
-          in ref.watch(libraryProvider(type)).value ?? const <SavedTitle>[])
-        if (shown((sourceId: title.sourceId, entryId: title.entryId))) title,
+    final parts = [
+      for (final (:section, :shown) in ref.watch(homePartsProvider))
+        if (shown) section,
     ];
     final unfinished = [
-      for (final item in ref.watch(historyProvider).value ?? <HistoryItem>[])
-        if (item.title.type == type && !item.progress.completed) item,
+      if (parts.contains(HomeSection.unfinished))
+        for (final item in ref.watch(historyProvider).value ?? <HistoryItem>[])
+          if (item.title.type == type && !item.progress.completed) item,
+    ];
+    final sections = [
+      for (final section in parts)
+        if (section != HomeSection.unfinished)
+          if (titlesOf(ref, section, type, from: 'home') case final titles
+              when titles.count > 0)
+            (section, titles),
     ];
     final cover = unfinished.isNotEmpty
         ? unfinished[_focused.clamp(0, unfinished.length - 1)].title.cover
-        : all.firstOrNull?.media.cover ?? saved.firstOrNull?.cover;
+        : all.firstOrNull?.media.cover ??
+              ref.watch(libraryProvider(type)).value?.firstOrNull?.cover;
+    final carousel = SliverToBoxAdapter(
+      child: unfinished.isEmpty
+          ? null
+          : Entrance(
+              child: ContinueCarousel(
+                unfinished,
+                onFocused: (index) => setState(() => _focused = index),
+              ),
+            ),
+    );
+    // Before anything else, unless the person moved lists above it.
+    final carouselAt = ref.setting(Settings.homeLayout) == HomeLayout.tabs
+        ? 0
+        : sections
+              .takeWhile(
+                (s) =>
+                    parts.indexOf(s.$1) < parts.indexOf(HomeSection.unfinished),
+              )
+              .length;
 
     return Stack(
       children: [
@@ -114,15 +125,7 @@ class _HomeState extends ConsumerState<_Home> {
                     trailing: const MediaTypeSwitch(),
                   ),
                 ),
-                if (unfinished.isNotEmpty)
-                  SliverToBoxAdapter(
-                    child: Entrance(
-                      child: ContinueCarousel(
-                        unfinished,
-                        onFocused: (index) => setState(() => _focused = index),
-                      ),
-                    ),
-                  ),
+                if (carouselAt == 0) carousel,
                 if (signIn.hasValue && signIn.value == null)
                   SliverToBoxAdapter(child: _ConnectCard(tracker))
                 else if (list.hasError && !list.isLoading)
@@ -136,40 +139,29 @@ class _HomeState extends ConsumerState<_Home> {
                   const SliverToBoxAdapter(child: _ListSkeleton())
                 else if (all.isEmpty)
                   SliverToBoxAdapter(child: _emptyList(context, type)),
-                if (categories.isNotEmpty)
-                  SliverToBoxAdapter(child: _categoryBar(categories, category)),
-                if (category != null && items.isEmpty && saved.isEmpty)
-                  SliverToBoxAdapter(
-                    child: MessageView(
-                      icon: Icons.folder_open_rounded,
-                      title: 'No ${type.name} in this category',
-                      message: 'Use the folder button on the page of a title.',
+                if (ref.setting(Settings.homeLayout) == HomeLayout.tabs)
+                  ..._tabs(sections)
+                else
+                  for (final (index, (section, titles))
+                      in sections.indexed) ...[
+                    ..._shelf(section, titles),
+                    if (index + 1 == carouselAt) carousel,
+                  ],
+                SliverToBoxAdapter(
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 28),
+                      child: TextButton.icon(
+                        onPressed: () => showArrangeHome(context),
+                        icon: const Icon(
+                          Icons.dashboard_customize_rounded,
+                          size: 18,
+                        ),
+                        label: const Text('Arrange Home'),
+                      ),
                     ),
                   ),
-                for (final status in const [
-                  ListStatus.current,
-                  ListStatus.repeating,
-                  ListStatus.planning,
-                  ListStatus.paused,
-                  ListStatus.completed,
-                  ListStatus.dropped,
-                ])
-                  if (lists.contains(status))
-                    ..._shelf(status, category == null, [
-                      for (final item in items)
-                        if (item.entry.status == status) item,
-                    ]),
-                if (saved.isNotEmpty) ...[
-                  const SliverToBoxAdapter(
-                    child: SectionTitle('Saved on this device'),
-                  ),
-                  SliverToBoxAdapter(
-                    child: TitleShelf(
-                      count: saved.length,
-                      itemBuilder: (index) => _savedTile(saved[index]),
-                    ),
-                  ),
-                ],
+                ),
                 const SliverToBoxAdapter(child: BottomClearance()),
               ],
             ),
@@ -179,62 +171,50 @@ class _HomeState extends ConsumerState<_Home> {
     );
   }
 
-  Widget _categoryBar(List<Category> categories, int? chosen) =>
-      SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(gutter, 22, gutter, 0),
-        child: Row(
-          spacing: 8,
-          children: [
-            for (final (id, name) in [
-              (null, 'All'),
-              for (final category in categories) (category.id, category.name),
-            ])
-              ChoiceChip(
-                label: Text(name),
-                showCheckmark: false,
-                selected: id == chosen,
-                onSelected: (_) => setState(() => _category = id),
-              ),
-          ],
-        ),
-      );
-
-  List<Widget> _shelf(ListStatus status, bool whole, List<ListItem> items) => [
-    if (items.isNotEmpty) ...[
-      SliverToBoxAdapter(
-        child: SectionTitle(
-          status.label(widget.type),
-          // The page behind this knows nothing of categories.
-          trailing: !whole
-              ? null
-              : TextButton(
-                  onPressed: () =>
-                      context.push(Routes.list(widget.type, status)),
-                  child: Text('Show all ${items.length}'),
-                ),
+  List<Widget> _shelf(HomeSection section, SectionTitles titles) => [
+    SliverToBoxAdapter(
+      child: SectionTitle(
+        section.label(widget.type),
+        trailing: TextButton(
+          onPressed: () => context.push(Routes.list(widget.type, section)),
+          child: Text('Show all ${titles.count}'),
         ),
       ),
-      SliverToBoxAdapter(
-        child: TitleShelf(
-          count: whole ? items.length.clamp(0, _shelfLength) : items.length,
-          itemBuilder: (index) => ListItemTile(items[index], from: 'home'),
-        ),
+    ),
+    SliverToBoxAdapter(
+      child: TitleShelf(
+        count: titles.count.clamp(0, _shelfLength),
+        itemBuilder: titles.tile,
       ),
-    ],
+    ),
   ];
 
-  Widget _savedTile(SavedTitle title) {
-    final flight = CoverFlight(
-      from: 'saved',
-      id: title.key,
-      title: title.name,
-      cover: title.cover,
+  List<Widget> _tabs(List<(HomeSection, SectionTitles)> sections) {
+    if (sections.isEmpty) return const [];
+    final (open, titles) = sections.firstWhere(
+      (section) => section.$1 == _tab,
+      orElse: () => sections.first,
     );
-    return TitleTile(
-      flight: flight,
-      onTap: () => context.push(Routes.title(title.key), extra: flight),
-    );
+    return [
+      SliverToBoxAdapter(
+        child: SectionTabs(
+          [
+            for (final (section, titles) in sections)
+              (section: section, count: titles.count),
+          ],
+          type: widget.type,
+          open: open,
+          onChanged: (section) => setState(() => _tab = section),
+          onArrange: () => showArrangeHome(context),
+        ),
+      ),
+      TitleGrid(
+        // Anew for each tab, so that its posters make their entrance.
+        key: ValueKey(open.id),
+        count: titles.count,
+        itemBuilder: titles.tile,
+      ),
+    ];
   }
 
   Widget _emptyList(BuildContext context, MediaType type) => MessageView(

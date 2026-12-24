@@ -5,11 +5,55 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/statistics.dart';
 import '../../core/widgets/motion.dart';
 
+/// Up to three numbers side by side.
+class NumberRow extends StatelessWidget {
+  const NumberRow(this.numbers, {super.key, this.color});
+
+  final List<(String value, String name)> numbers;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final (value, name) in numbers)
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    value,
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      color: color,
+                    ),
+                  ),
+                ),
+                Text(
+                  name,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: color ?? theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 /// Names with a bar and a number each, all in one colour.
 class BarList extends StatelessWidget {
-  const BarList(this.bars, {super.key});
+  const BarList(this.bars, {super.key, this.format = _plain});
 
   final List<(String name, int value)> bars;
+  final String Function(int value) format;
+
+  static String _plain(int value) => '$value';
 
   @override
   Widget build(BuildContext context) {
@@ -54,9 +98,9 @@ class BarList extends StatelessWidget {
                   ),
                 ),
                 SizedBox(
-                  width: 44,
+                  width: 52,
                   child: Text(
-                    '$value',
+                    format(value),
                     textAlign: TextAlign.end,
                     style: theme.textTheme.labelLarge,
                   ),
@@ -71,9 +115,20 @@ class BarList extends StatelessWidget {
 
 /// How often each score from 1 to 10 was given.
 class ScoreColumns extends StatelessWidget {
-  const ScoreColumns(this.counts, {super.key});
+  const ScoreColumns(
+    this.counts, {
+    super.key,
+    this.noun = 'title',
+    this.plural = 'titles',
+    this.format = BarList._plain,
+  });
 
   final List<int> counts;
+
+  /// What was given a score, or who gave it.
+  final String noun;
+  final String plural;
+  final String Function(int value) format;
 
   @override
   Widget build(BuildContext context) {
@@ -88,8 +143,8 @@ class ScoreColumns extends StatelessWidget {
             Expanded(
               child: Tooltip(
                 message:
-                    'Scored ${index + 1}: $count '
-                    'title${count == 1 ? '' : 's'}',
+                    'Scored ${index + 1}: ${format(count)} '
+                    '${count == 1 ? noun : plural}',
                 triggerMode: TooltipTriggerMode.tap,
                 child: Column(
                   children: [
@@ -100,7 +155,13 @@ class ScoreColumns extends StatelessWidget {
                           children: [
                             // Only the highest is named; the rest on tapping.
                             if (count == most)
-                              Text('$count', style: theme.textTheme.labelLarge),
+                              Text(
+                                format(count),
+                                maxLines: 1,
+                                softWrap: false,
+                                overflow: TextOverflow.visible,
+                                style: theme.textTheme.labelLarge,
+                              ),
                             Flexible(
                               child: FractionallySizedBox(
                                 heightFactor: count == 0

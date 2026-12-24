@@ -75,6 +75,23 @@ class AniList implements Catalogue, Tracker {
     'id': id,
   }, (data) => parseDetails(data['Media']));
 
+  @override
+  Future<CreditPage> characters(int id, int page) => _client.run(
+    charactersQuery,
+    {'id': id, 'page': page},
+    (data) => parseCharacters(data['Media']),
+  );
+
+  @override
+  Future<PersonDetails> person(PersonKind kind, int id) => switch (kind) {
+    PersonKind.character => _client.run(characterQuery, {
+      'id': id,
+    }, (data) => parsePerson(kind, data['Character'])),
+    PersonKind.staff => _client.run(staffQuery, {
+      'id': id,
+    }, (data) => parsePerson(kind, data['Staff'])),
+  };
+
   String _filter(Shelf shelf, MediaType type) {
     final anime = type == MediaType.anime;
     final now = _now();

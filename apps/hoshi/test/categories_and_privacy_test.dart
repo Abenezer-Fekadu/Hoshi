@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hoshi/core/category_repository.dart';
 import 'package:hoshi/core/database/database.dart';
+import 'package:hoshi/core/home_sections.dart';
 import 'package:hoshi/core/library_repository.dart';
 import 'package:hoshi/core/preferences/preferences.dart';
 import 'package:hoshi/core/tracking/list_order.dart';
@@ -71,21 +72,33 @@ void main() {
       'accent': 'mauve',
       'pureBlack': 'maybe',
       'player.speed': '40',
-      'homeLists': 'current,gone,paused',
     });
     expect(preferences.get(Settings.accent), Settings.accent.fallback);
     expect(preferences.get(Settings.pureBlack), isFalse);
     expect(preferences.get(Settings.speed), 1);
-    expect(preferences.get(Settings.homeLists), {
-      ListStatus.current,
-      ListStatus.paused,
-    });
+  });
+
+  test('Home keeps its order when lists come and go', () {
+    final sections = [
+      HomeSection.unfinished,
+      HomeSection.status(ListStatus.current),
+      HomeSection.own(3, 'Weekend'),
+      HomeSection.saved,
+    ];
+    String ids(List<HomePart> parts) =>
+        [for (final part in parts) '${part.section.id}:${part.shown}']
+            .join(' ');
     expect(
-      preferences
-          .having(Settings.homeLists, <ListStatus>{})
-          .get(Settings.homeLists),
-      isEmpty,
+      ids(arrange(const [], sections)),
+      'continue:true current:true list-3:true saved:true',
     );
+    // Of a list that is gone, one that is hidden, and one that is new.
+    final saved = Settings.homeParts.decode('saved,list-9,-current,continue');
+    expect(
+      ids(arrange(saved, sections)),
+      'saved:true current:false list-3:true continue:true',
+    );
+    expect(Settings.homeParts.encode(saved), 'saved,list-9,-current,continue');
   });
 
   test('lists can be put in another order', () {

@@ -51,9 +51,28 @@ sign-in lasts a year and cannot be renewed; after that Hoshi asks again.
 3. Add it to `trackersProvider`. It then appears in Settings and receives
    progress. The first tracker in that list is the one whose lists Home shows.
 
-`clientIdProvider` and the sign-in sheet are written for AniList's way of
-signing in, by pasting a code. A tracker that signs in differently, as
-MyAnimeList does, needs its own version of those two.
+`clientIdProvider`, `sign_in_return.dart` and the sign-in sheet are written for
+AniList's way of signing in. A tracker that signs in differently, as MyAnimeList
+does, needs its own version of those.
+
+## Signing in
+
+1. The sheet notes the time and opens AniList in the browser.
+2. AniList sends the browser to `hoshi://anilist#access_token=…`. Android and
+   iOS open the app with that link, and `router.dart` hands it to
+   `SignInReturn` without keeping it.
+3. `SignInReturn` only accepts it if the person asked to sign in shortly before.
+   Any web page can open such a link, and would otherwise sign people in to an
+   account that is not theirs.
+
+## Home and lists
+
+`homePartsProvider` in `core/home_sections.dart` gives the parts of Home in the
+person's order: what they are in the middle of, the tracker's lists, what is
+saved, and lists of their own. `titlesOf` finds the titles of any of them. Lists
+of their own are the `Categories` table. A title in one also gets a row in
+`Titles`, so that it can be shown without its extension or a connection. Titles
+of the catalogue have `catalogueId` as their source.
 
 ## Opening a chapter, step by step
 
@@ -117,7 +136,7 @@ stored on this device, by the day each episode or chapter was last open.
 
 ## Backup and privacy
 
-A backup (`core/backup`) is a file with the library, categories, history and
+A backup (`core/backup`) is a file with the library, lists, history and
 settings. It leaves out accounts and downloads. While incognito is on, playing
 and reading leave nothing in the history or on the tracker; changes made by hand
 still count. Hiding the content and the lock are in

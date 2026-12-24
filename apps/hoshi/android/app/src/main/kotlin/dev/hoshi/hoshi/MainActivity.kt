@@ -9,30 +9,52 @@ import android.view.WindowManager
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.embedding.engine.renderer.FlutterUiDisplayListener
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
 class MainActivity : FlutterFragmentActivity() {
+    private var started = false
+
+    /**
+     * A link that came before the app could listen. Android may close the app
+     * while the browser is open, and then starts it again with the link.
+     */
+    private var early: Intent? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         intent = withSharedLink(intent)
         super.onCreate(savedInstanceState)
     }
 
     override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(withSharedLink(intent))
+        val link = withSharedLink(intent)
+        if (started) super.onNewIntent(link) else early = link
+    }
+
+    private val onStarted = object : FlutterUiDisplayListener {
+        override fun onFlutterUiDisplayed() {
+            if (started) return
+            started = true
+            early?.let(::onNewIntent)
+            early = null
+        }
+
+        override fun onFlutterUiNoLongerDisplayed() = Unit
     }
 
     /** Turns text with an AniList link in it into opening that link. */
     private fun withSharedLink(intent: Intent): Intent {
         if (intent.action != Intent.ACTION_SEND) return intent
         val text = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
-        val link = Regex("https://anilist\\.co/(anime|manga)/\\d+").find(text)
+        val link = Regex("https://anilist\\.co/(anime|manga|character|staff)/\\d+").find(text)
         return Intent(Intent.ACTION_VIEW, Uri.parse(link?.value ?: "https://anilist.co/"))
             .setPackage(packageName)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        flutterEngine.renderer.addIsDisplayingFlutterUiListener(onStarted)
         // The other side is `UpdateService`.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "hoshi/updates")
             .setMethodCallHandler { call, result ->

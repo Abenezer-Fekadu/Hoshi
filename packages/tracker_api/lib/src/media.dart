@@ -115,9 +115,24 @@ class CatalogDetails {
   const CatalogDetails({
     required this.media,
     this.description,
-    this.studio,
-    this.minutesPerEpisode,
     this.webUrl,
+    this.trailer,
+    this.studios = const [],
+    this.producers = const [],
+    this.source,
+    this.season,
+    this.startedOn,
+    this.endedOn,
+    this.hashtag,
+    this.popularity,
+    this.favourites,
+    this.tags = const [],
+    this.rankings = const [],
+    this.scores = const [],
+    this.audience = const {},
+    this.characters = const [],
+    this.staff = const [],
+    this.reviews = const [],
     this.links = const [],
     this.related = const [],
     this.recommended = const [],
@@ -125,14 +140,142 @@ class CatalogDetails {
 
   final CatalogMedia media;
   final String? description;
-  final String? studio;
-  final int? minutesPerEpisode;
   final Uri? webUrl;
+  final Trailer? trailer;
+
+  /// Who made it, and who else was behind it.
+  final List<String> studios;
+  final List<String> producers;
+
+  /// What it is based on, such as "Manga" or "Original".
+  final String? source;
+
+  /// Such as "Fall 2023".
+  final String? season;
+  final PartialDate? startedOn;
+  final PartialDate? endedOn;
+  final String? hashtag;
+
+  /// How many people have it on their list, and how many love it.
+  final int? popularity;
+  final int? favourites;
+  final List<MediaTag> tags;
+
+  /// Such as "#1 highest rated all time", the most telling ones first.
+  final List<String> rankings;
+
+  /// How many people gave each score, from 1 to 10. Empty when nobody did.
+  final List<int> scores;
+
+  /// How many people have it in each of their lists.
+  final Map<ListStatus, int> audience;
+  final List<Credit> characters;
+  final List<Credit> staff;
+  final List<Review> reviews;
 
   /// Official pages elsewhere, such as where it can be streamed.
-  final List<({String name, Uri url})> links;
+  final List<OfficialLink> links;
   final List<RelatedMedia> related;
   final List<CatalogMedia> recommended;
+}
+
+/// A video on another site.
+typedef Trailer = ({String site, Uri url, RemoteFile? picture});
+
+typedef OfficialLink = ({String name, Uri url, bool streams});
+
+/// A theme of a title. [match] says how well it fits, out of 100.
+typedef MediaTag = ({
+  String name,
+  int match,
+  String? description,
+  bool isSpoiler,
+});
+
+typedef Review = ({String author, String summary, int? score, Uri? url});
+
+/// A date of which only the year may be known.
+class PartialDate {
+  const PartialDate({this.year, this.month, this.day});
+
+  static const _months = [
+    ...['January', 'February', 'March', 'April', 'May', 'June', 'July'],
+    ...['August', 'September', 'October', 'November', 'December'],
+  ];
+
+  final int? year;
+  final int? month;
+  final int? day;
+
+  bool get isEmpty => year == null && month == null;
+
+  /// "29 September 2023", "September 2023", "29 September" or "2023".
+  @override
+  String toString() => [
+    if (month != null) ?day,
+    if (month != null) _months[(month! - 1).clamp(0, 11)],
+    ?year,
+  ].join(' ');
+}
+
+/// Characters and the people who make a title have the same kind of page.
+enum PersonKind { character, staff }
+
+class Person {
+  const Person(this.kind, this.id, this.name, {this.picture});
+
+  final PersonKind kind;
+  final int id;
+  final String name;
+  final RemoteFile? picture;
+}
+
+/// Somebody's part in a title.
+class Credit {
+  const Credit(this.person, this.role, {this.voice});
+
+  final Person person;
+
+  /// Such as "Main" or "Director".
+  final String role;
+
+  /// Who speaks a character in Japanese.
+  final Person? voice;
+}
+
+/// Everything about a character, or about somebody who makes titles.
+class PersonDetails {
+  const PersonDetails({
+    required this.person,
+    this.nativeName,
+    this.otherNames = const [],
+    this.description,
+    this.facts = const {},
+    this.favourites,
+    this.webUrl,
+    this.voices = const [],
+    this.roles = const [],
+    this.titles = const [],
+  });
+
+  final Person person;
+  final String? nativeName;
+  final List<String> otherNames;
+  final String? description;
+
+  /// Such as "Birthday" and "17 June 1961".
+  final Map<String, String> facts;
+  final int? favourites;
+  final Uri? webUrl;
+
+  /// Who speaks a character. The role is the language.
+  final List<Credit> voices;
+
+  /// The characters somebody speaks. The role is the title.
+  final List<Credit> roles;
+
+  /// Where they appear or what they worked on, and as what.
+  final List<RelatedMedia> titles;
 }
 
 class RelatedMedia {

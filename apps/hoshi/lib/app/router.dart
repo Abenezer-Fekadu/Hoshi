@@ -5,8 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart';
 import 'package:tracker_api/tracker_api.dart';
 
+import '../core/home_sections.dart';
 import '../core/preferences/preferences.dart';
 import '../core/sources/source_providers.dart';
+import '../core/tracking/sign_in_return.dart';
 import '../core/widgets/cover_flight.dart';
 import '../core/widgets/motion.dart';
 import '../features/browse/browse_page.dart';
@@ -20,6 +22,8 @@ import '../features/history/history_page.dart';
 import '../features/home/home_page.dart';
 import '../features/home/list_page.dart';
 import '../features/media/media_page.dart';
+import '../features/people/characters_page.dart';
+import '../features/people/person_page.dart';
 import '../features/player/player_page.dart';
 import '../features/reader/reader_page.dart';
 import '../features/settings/pages/about_page.dart';
@@ -67,8 +71,14 @@ abstract final class Routes {
   static String shelf(MediaType type, Shelf shelf) =>
       '/shelf/${type.name}/${shelf.name}';
 
-  static String list(MediaType type, ListStatus status) =>
-      '/list/${type.name}/${status.name}';
+  static String list(MediaType type, HomeSection section) =>
+      '/list/${type.name}/${section.id}';
+
+  static String characters(int mediaId) => '/characters/$mediaId';
+
+  static String person(Person person) => personOf(person.kind, person.id);
+
+  static String personOf(PersonKind kind, int id) => '/person/${kind.name}/$id';
 
   static String title(TitleKey key) => _build('/title', key);
 
@@ -97,7 +107,16 @@ abstract final class Routes {
 }
 
 final routerProvider = Provider<GoRouter>((ref) {
-  final router = GoRouter(
+  late final GoRouter router;
+  void openLink(Uri link) {
+    if (link.scheme == signInAddress.scheme) {
+      ref.read(signInReturnProvider.notifier).receive(link).ignore();
+    } else if (siteLink(link) case final location?) {
+      router.push(location).ignore();
+    }
+  }
+
+  router = GoRouter(
     initialLocation: switch (ref
         .read(preferencesProvider)
         .get(Settings.startPage)) {
@@ -105,7 +124,16 @@ final routerProvider = Provider<GoRouter>((ref) {
       StartPage.discover => Routes.discover,
       StartPage.history => Routes.history,
     },
-    redirect: (context, state) => siteLink(state.uri),
+    // Only links from outside have a host. They open on top of Home, so that
+    // there is somewhere to go back to.
+    redirect: (context, state) {
+      final link = state.uri;
+      if (!link.hasAuthority) return null;
+      WidgetsBinding.instance
+        ..addPostFrameCallback((_) => openLink(link))
+        ..scheduleFrame();
+      return Routes.home;
+    },
     routes: [
       StatefulShellRoute(
         builder: (context, state, shell) => AppShell(shell: shell),
@@ -159,6 +187,29 @@ final routerProvider = Provider<GoRouter>((ref) {
         },
       ),
       GoRoute(
+        path: '/characters/:id',
+        pageBuilder: (context, state) => _page(
+          state,
+          CharactersPage(id: int.parse(state.pathParameters['id']!)),
+        ),
+      ),
+      GoRoute(
+        path: '/person/:kind/:id',
+        pageBuilder: (context, state) {
+          final flight = state.extra;
+          return _page(
+            state,
+            PersonPage(
+              personKey: (
+                kind: PersonKind.values.byName(state.pathParameters['kind']!),
+                id: int.parse(state.pathParameters['id']!),
+              ),
+              flight: flight is CoverFlight ? flight : null,
+            ),
+          );
+        },
+      ),
+      GoRoute(
         path: '/shelf/:type/:shelf',
         pageBuilder: (context, state) => _page(
           state,
@@ -169,12 +220,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
-        path: '/list/:type/:status',
+        path: '/list/:type/:section',
         pageBuilder: (context, state) => _page(
           state,
           ListPage(
             type: _typeOf(state),
-            status: ListStatus.values.byName(state.pathParameters['status']!),
+            section: state.pathParameters['section']!,
           ),
         ),
       ),

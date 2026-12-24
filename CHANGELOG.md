@@ -3,6 +3,25 @@
 Each version's part of this file becomes its release notes, in the app and on
 GitHub. Write for the people who use the app.
 
+## 0.3.0
+
+- **Much more about every title.** Watch the trailer, meet the characters, and
+  see who made it, how people scored it, its rankings, themes and reviews. Themes
+  that give something away stay hidden until you ask.
+- **Pages for characters and people**, with their story, who speaks them and
+  everything they appear in.
+- **Lists of your own.** Put any title in them, also from extensions, with no
+  account needed. Use the folder button on a title's page, or hold a poster. What
+  you had in categories is now in these lists.
+- **Arrange Home.** Drag your lists into the order you like, hide the ones you do
+  not need, and choose between rows and tabs.
+- **Connecting AniList is simpler.** Say yes in your browser and you are back in
+  the app, without copying a code.
+- **The back button** goes to Home first, and closes the app only when you press
+  it twice.
+- **New sheets.** What used to be plain boxes now floats up in the colours of your
+  theme, or of the title it is about.
+
 ## 0.2.0
 
 - **Track by hand.** Tap the plus on a poster to count an episode or chapter, or

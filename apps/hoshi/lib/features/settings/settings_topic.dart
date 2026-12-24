@@ -8,8 +8,8 @@ enum SettingsTopic {
     Icons.palette_rounded,
   ),
   library(
-    'Library and categories',
-    'Home, lists, your own categories',
+    'Library and lists',
+    'What Home shows, your own lists',
     Icons.collections_bookmark_rounded,
   ),
   player(

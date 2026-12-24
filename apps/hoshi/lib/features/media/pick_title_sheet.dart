@@ -25,6 +25,7 @@ Future<T?> pickTitle<T>(
 }) => showFloatingSheet<T>(
   context,
   title: title,
+  icon: Icons.travel_explore_rounded,
   builder: (_) => _Picker<T>(query, search),
 );
 

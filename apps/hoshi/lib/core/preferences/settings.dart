@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart' show MediaType;
-import 'package:tracker_api/tracker_api.dart' show ListStatus, TitleLanguage;
+import 'package:tracker_api/tracker_api.dart' show TitleLanguage;
 
 import '../../app/theme.dart';
 import 'setting.dart';
@@ -36,9 +36,14 @@ abstract final class Settings {
     MediaType.anime,
     MediaType.values,
   );
-  static const homeLists = ChoiceSet('homeLists', {
-    ...ListStatus.values,
-  }, ListStatus.values);
+
+  /// The parts of Home; see `home_sections.dart`.
+  static const homeParts = Arrangement('homeParts');
+  static const homeLayout = Choice(
+    'homeLayout',
+    HomeLayout.rows,
+    HomeLayout.values,
+  );
   static const listOrder = Choice(
     'listOrder',
     ListOrder.changed,
@@ -61,6 +66,10 @@ abstract final class Settings {
 
   /// Only used when the app was built without one; see `accounts.dart`.
   static const anilistClientId = TextSetting('anilistClientId');
+
+  /// When the person was last sent to the tracker to sign in, in milliseconds.
+  /// Kept because the app can be closed while the browser is open.
+  static const signInAsked = TextSetting('signInAsked');
 
   // Player
   static const autoplayNext = Toggle('autoplayNext', true);
@@ -188,6 +197,7 @@ abstract final class Settings {
       appLock,
       lastVersion,
       announcedVersion,
+      signInAsked,
     ])
       setting.key,
   };
@@ -278,6 +288,15 @@ enum UnitLayout {
   grid('Numbers');
 
   const UnitLayout(this.label);
+
+  final String label;
+}
+
+enum HomeLayout {
+  rows('Rows'),
+  tabs('Tabs');
+
+  const HomeLayout(this.label);
 
   final String label;
 }

@@ -5,6 +5,7 @@ import 'package:source_api/source_api.dart';
 
 import '../../app/theme.dart';
 import '../../core/sources/extension_service.dart';
+import '../../core/widgets/floating_sheet.dart';
 import '../../core/widgets/message_view.dart';
 
 /// "Anime and manga"
@@ -105,9 +106,11 @@ class _InstallButtonState extends ConsumerState<InstallButton> {
   Future<void> _install() async {
     final manifest = widget.listing.manifest;
     if (widget.confirm) {
-      final accepted = await showDialog<bool>(
-        context: context,
-        builder: (_) => _InstallDialog(manifest),
+      final accepted = await showFloatingSheet<bool>(
+        context,
+        title: 'Install ${manifest.name}?',
+        icon: Icons.extension_rounded,
+        builder: (_) => _InstallQuestion(manifest),
       );
       if (accepted != true || !mounted) return;
     }
@@ -142,28 +145,15 @@ class _InstallButtonState extends ConsumerState<InstallButton> {
   );
 }
 
-class _InstallDialog extends StatelessWidget {
-  const _InstallDialog(this.manifest);
+class _InstallQuestion extends StatelessWidget {
+  const _InstallQuestion(this.manifest);
 
   final SourceManifest manifest;
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text('Install ${manifest.name}?'),
-    content: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 380),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 16,
-        children: [
-          if (manifest.description != null) Text(manifest.description!),
-          HostList(HostPolicy.forManifest(manifest, const {})),
-        ],
-      ),
-    ),
+  Widget build(BuildContext context) => SheetBody(
     actions: [
-      TextButton(
+      OutlinedButton(
         onPressed: () => Navigator.pop(context, false),
         child: const Text('Cancel'),
       ),
@@ -172,6 +162,14 @@ class _InstallDialog extends StatelessWidget {
         child: const Text('Install'),
       ),
     ],
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 16,
+      children: [
+        if (manifest.description != null) Text(manifest.description!),
+        HostList(HostPolicy.forManifest(manifest, const {})),
+      ],
+    ),
   );
 }
 

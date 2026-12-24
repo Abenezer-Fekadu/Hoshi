@@ -49,17 +49,23 @@ class Choice<T extends Enum> extends Setting<T> {
   String encode(T value) => value.name;
 }
 
-/// Any number of [options], stored by name.
-class ChoiceSet<T extends Enum> extends Setting<Set<T>> {
-  const ChoiceSet(super.key, super.fallback, this.options);
+typedef SavedPart = ({String id, bool shown});
 
-  final List<T> options;
-
-  @override
-  Set<T> decode(String text) => {
-    for (final name in text.split(',')) ?options.asNameMap()[name],
-  };
+/// Things in an order of the person's own, some of them hidden. Stored as
+/// their ids, with a minus before the hidden ones.
+class Arrangement extends Setting<List<SavedPart>> {
+  const Arrangement(String key) : super(key, const []);
 
   @override
-  String encode(Set<T> value) => value.map((v) => v.name).join(',');
+  List<SavedPart> decode(String text) => [
+    for (final id in text.split(','))
+      if (id.isNotEmpty)
+        id.startsWith('-')
+            ? (id: id.substring(1), shown: false)
+            : (id: id, shown: true),
+  ];
+
+  @override
+  String encode(List<SavedPart> value) =>
+      value.map((part) => '${part.shown ? '' : '-'}${part.id}').join(',');
 }
