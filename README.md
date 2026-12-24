@@ -10,6 +10,7 @@ and Saikou.
   with none, and offers three.
 - **Your list by hand**, too: status, progress, score, dates, notes and more.
 - **Downloads, statistics, categories, backups and incognito mode.**
+- **Eight themes**, each in light and dark.
 
 | Home | Discover | A title |
 | --- | --- | --- |

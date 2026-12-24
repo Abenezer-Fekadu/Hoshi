@@ -1,22 +1,161 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Accent colours. Each has a deep tone for light mode and a bright one for
-/// dark mode, so text in the accent colour stays readable on both.
+/// The surfaces of a [Look], from the back to the front, and its accent.
+typedef Palette = ({Color background, Color panel, Color raised, Color accent});
+
+/// A theme people can choose. Each works in light and dark.
+enum Look {
+  hoshi(
+    'Hoshi',
+    (
+      background: Color(0xFFF5F6F8),
+      panel: Colors.white,
+      raised: Color(0xFFE6E9EE),
+      accent: Color(0xFFC23C25),
+    ),
+    (
+      background: Color(0xFF0D0F14),
+      panel: Color(0xFF191C23),
+      raised: Color(0xFF252A33),
+      accent: Color(0xFFFF8468),
+    ),
+  ),
+  sakura(
+    'Sakura',
+    (
+      background: Color(0xFFFCF2F5),
+      panel: Colors.white,
+      raised: Color(0xFFF4E0E7),
+      accent: Color(0xFFB52D5C),
+    ),
+    (
+      background: Color(0xFF180F14),
+      panel: Color(0xFF251920),
+      raised: Color(0xFF37262F),
+      accent: Color(0xFFFF9DBB),
+    ),
+  ),
+  matcha(
+    'Matcha',
+    (
+      background: Color(0xFFF2F6EC),
+      panel: Colors.white,
+      raised: Color(0xFFE0E9D4),
+      accent: Color(0xFF42691E),
+    ),
+    (
+      background: Color(0xFF0D130D),
+      panel: Color(0xFF182118),
+      raised: Color(0xFF263326),
+      accent: Color(0xFFB0D67F),
+    ),
+  ),
+  lagoon(
+    'Lagoon',
+    (
+      background: Color(0xFFEDF6F6),
+      panel: Colors.white,
+      raised: Color(0xFFD7E8E8),
+      accent: Color(0xFF00656E),
+    ),
+    (
+      background: Color(0xFF071316),
+      panel: Color(0xFF112125),
+      raised: Color(0xFF1D3237),
+      accent: Color(0xFF63D3DB),
+    ),
+  ),
+  midnight(
+    'Midnight',
+    (
+      background: Color(0xFFF0F4FC),
+      panel: Colors.white,
+      raised: Color(0xFFDCE5F6),
+      accent: Color(0xFF2B56BF),
+    ),
+    (
+      background: Color(0xFF080E1E),
+      panel: Color(0xFF131C33),
+      raised: Color(0xFF202C4B),
+      accent: Color(0xFF8FB4FF),
+    ),
+  ),
+  wisteria(
+    'Wisteria',
+    (
+      background: Color(0xFFF6F2FC),
+      panel: Colors.white,
+      raised: Color(0xFFE7DFF5),
+      accent: Color(0xFF7040B3),
+    ),
+    (
+      background: Color(0xFF130E1D),
+      panel: Color(0xFF20192E),
+      raised: Color(0xFF312744),
+      accent: Color(0xFFC9A8FF),
+    ),
+  ),
+  paper(
+    'Paper',
+    (
+      background: Color(0xFFF6EEDF),
+      panel: Color(0xFFFFFAF0),
+      raised: Color(0xFFE9DDC6),
+      accent: Color(0xFF80490A),
+    ),
+    (
+      background: Color(0xFF17120B),
+      panel: Color(0xFF241D14),
+      raised: Color(0xFF362C1F),
+      accent: Color(0xFFEDB86A),
+    ),
+  ),
+  ink(
+    'Ink',
+    (
+      background: Color(0xFFF6F6F6),
+      panel: Colors.white,
+      raised: Color(0xFFE6E6E6),
+      accent: Color(0xFF232323),
+    ),
+    (
+      background: Color(0xFF0E0E0E),
+      panel: Color(0xFF1B1B1B),
+      raised: Color(0xFF2B2B2B),
+      accent: Color(0xFFEDEDED),
+    ),
+  );
+
+  const Look(this.label, this.light, this.dark);
+
+  final String label;
+  final Palette light;
+  final Palette dark;
+
+  Palette of(Brightness brightness) =>
+      brightness == Brightness.light ? light : dark;
+}
+
+/// Accent colours to use in place of the one that comes with the [Look]. Each
+/// has a deep tone for light mode and a bright one for dark mode, so text in
+/// the accent colour stays readable on both.
 enum Accent {
+  own("The theme's own", null, null),
   vermilion('Vermilion', Color(0xFFC23C25), Color(0xFFFF8468)),
   indigo('Indigo', Color(0xFF3F5BC9), Color(0xFF9AAEFF)),
   pine('Pine', Color(0xFF1C7457), Color(0xFF62CFA6)),
   plum('Plum', Color(0xFF8A46AE), Color(0xFFD7A0F0)),
   gold('Gold', Color(0xFF865C00), Color(0xFFF0BE55));
 
-  const Accent(this.label, this.onLight, this.onDark);
+  const Accent(this.label, this._onLight, this._onDark);
 
   final String label;
-  final Color onLight;
-  final Color onDark;
+  final Color? _onLight;
+  final Color? _onDark;
 
-  Color of(Brightness brightness) =>
-      brightness == Brightness.light ? onLight : onDark;
+  Color of(Look look, Brightness brightness) =>
+      (brightness == Brightness.light ? _onLight : _onDark) ??
+      look.of(brightness).accent;
 }
 
 /// Spacing between unrelated blocks, and the page margin.
@@ -32,22 +171,18 @@ bool isWide(BuildContext context) =>
 ThemeData buildTheme(
   Brightness brightness,
   Accent accent, {
+  Look look = Look.hoshi,
   bool pureBlack = false,
 }) {
   final dark = brightness == Brightness.dark;
-  final primary = accent.of(brightness);
+  final primary = accent.of(look, brightness);
+  final palette = look.of(brightness);
   final black = dark && pureBlack;
-  final background = black
-      ? Colors.black
-      : dark
-      ? const Color(0xFF0D0F14)
-      : const Color(0xFFF5F6F8);
+  final background = black ? Colors.black : palette.background;
   final panel = black
-      ? const Color(0xFF121419)
-      : dark
-      ? const Color(0xFF191C23)
-      : Colors.white;
-  final raised = dark ? const Color(0xFF252A33) : const Color(0xFFE6E9EE);
+      ? Color.lerp(Colors.black, palette.panel, .7)!
+      : palette.panel;
+  final raised = palette.raised;
   final text = dark ? const Color(0xFFF1F2F4) : const Color(0xFF16191D);
   final muted = dark ? const Color(0xFFA4ABB6) : const Color(0xFF596270);
 
@@ -68,10 +203,8 @@ ThemeData buildTheme(
         surfaceContainer: panel,
         surfaceContainerHigh: panel,
         surfaceContainerHighest: raised,
-        outline: dark ? const Color(0xFF4A515C) : const Color(0xFFB4BBC5),
-        outlineVariant: dark
-            ? const Color(0xFF2C313A)
-            : const Color(0xFFDDE0E5),
+        outline: Color.lerp(raised, text, .2),
+        outlineVariant: Color.lerp(raised, text, .04),
         surfaceTint: Colors.transparent,
       );
 

@@ -13,6 +13,8 @@ GitHub. Write for the people who use the app.
 - **Statistics.** The time you spent, your streak, favourite genres and scores.
 - **Two real extensions**: Internet Archive for early cartoons and comics, and the
   comic Pepper&Carrot. Find them under Extensions, Add repository.
+- **Eight themes**, each in light and dark: Hoshi, Sakura, Matcha, Lagoon,
+  Midnight, Wisteria, Paper and Ink. Find them under Settings, Appearance.
 - **Settings in sections**, with many new choices for the player, the reader,
   appearance, downloads and extensions.
 - **Categories** to sort your library.

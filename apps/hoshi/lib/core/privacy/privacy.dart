@@ -29,10 +29,9 @@ class LocalDeviceAuth implements DeviceAuth {
   @override
   Future<bool> ask(String reason) async {
     try {
-      return await _auth.authenticate(
-        localizedReason: reason,
-        persistAcrossBackgrounding: true,
-      );
+      // Not `persistAcrossBackgrounding`: older versions of Android ask for the
+      // PIN on a page of their own, and it would ask again after each answer.
+      return await _auth.authenticate(localizedReason: reason);
     } on LocalAuthException {
       return false;
     }

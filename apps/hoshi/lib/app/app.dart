@@ -12,10 +12,11 @@ class HoshiApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final (mode, accent, black, still) = ref.watch(
+    final (mode, look, accent, black, still) = ref.watch(
       preferencesProvider.select(
         (p) => (
           p.get(Settings.theme),
+          p.get(Settings.look),
           p.get(Settings.accent),
           p.get(Settings.pureBlack),
           p.get(Settings.reduceMotion),
@@ -25,8 +26,13 @@ class HoshiApp extends ConsumerWidget {
     return MaterialApp.router(
       title: 'Hoshi',
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(Brightness.light, accent),
-      darkTheme: buildTheme(Brightness.dark, accent, pureBlack: black),
+      theme: buildTheme(Brightness.light, accent, look: look),
+      darkTheme: buildTheme(
+        Brightness.dark,
+        accent,
+        look: look,
+        pureBlack: black,
+      ),
       themeMode: mode,
       routerConfig: ref.watch(routerProvider),
       builder: (context, child) => MediaQuery(

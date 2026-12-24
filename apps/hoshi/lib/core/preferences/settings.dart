@@ -10,7 +10,8 @@ import 'setting.dart';
 abstract final class Settings {
   // Appearance
   static const theme = Choice('themeMode', ThemeMode.system, ThemeMode.values);
-  static const accent = Choice('accent', Accent.vermilion, Accent.values);
+  static const look = Choice('look', Look.hoshi, Look.values);
+  static const accent = Choice('accent', Accent.own, Accent.values);
   static const pureBlack = Toggle('pureBlack', false);
   static const posterSize = Choice(
     'posterSize',

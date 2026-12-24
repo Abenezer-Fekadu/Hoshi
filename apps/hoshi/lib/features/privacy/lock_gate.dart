@@ -21,8 +21,12 @@ class _LockGateState extends ConsumerState<LockGate>
     with WidgetsBindingObserver {
   late var _locked = _isOn;
   var _asking = false;
+
+  /// Answered before the app was back in front.
+  var _answeredEarly = false;
   var _covered = false;
   DateTime? _leftAt;
+  var _state = AppLifecycleState.resumed;
 
   bool get _isOn => ref.read(preferencesProvider).get(Settings.appLock);
 
@@ -53,6 +57,10 @@ class _LockGateState extends ConsumerState<LockGate>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    // An app that comes back is hidden for a moment as well.
+    final leaves =
+        state == AppLifecycleState.hidden && _state != AppLifecycleState.paused;
+    _state = state;
     final cover =
         Platform.isIOS &&
         state != AppLifecycleState.resumed &&
@@ -69,13 +77,12 @@ class _LockGateState extends ConsumerState<LockGate>
         final away = DateTime.now().difference(leftAt);
         if (away.inSeconds >= minutes * 60) setState(() => _locked = true);
       }
-      if (_locked) _ask();
-    } else if (state == AppLifecycleState.hidden ||
-        state == AppLifecycleState.paused) {
+      if (_locked && !_answeredEarly) _ask();
+      _answeredEarly = false;
+    } else if (leaves && _isOn) {
       _leftAt ??= DateTime.now();
       // Right away, so that nothing shows for a moment on coming back.
-      if (_isOn &&
-          !_locked &&
+      if (!_locked &&
           ref.read(preferencesProvider).get(Settings.lockAfter) == 0) {
         setState(() => _locked = true);
       }
@@ -97,6 +104,7 @@ class _LockGateState extends ConsumerState<LockGate>
       if (open && mounted) setState(() => _locked = false);
     } finally {
       _asking = false;
+      _answeredEarly = _state != AppLifecycleState.resumed;
       _leftAt = null;
     }
   }

@@ -34,7 +34,11 @@ class PlayerPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final open = ref.watch(openUnitProvider((title: titleKey, unitId: unitId)));
     return Theme(
-      data: buildTheme(Brightness.dark, ref.setting(Settings.accent)),
+      data: buildTheme(
+        Brightness.dark,
+        ref.setting(Settings.accent),
+        look: ref.setting(Settings.look),
+      ),
       child: Scaffold(
         backgroundColor: Colors.black,
         appBar: open.hasValue ? null : AppBar(backgroundColor: Colors.black),
@@ -115,10 +119,13 @@ class _PlayerState extends ConsumerState<_Player> {
   /// Lumen in Hoshi's colours, leaving progress and history to the library.
   LumenConfig _config({String? problem}) {
     final preferences = ref.read(preferencesProvider);
-    final accent = preferences.get(Settings.accent);
     final swipe = preferences.get(Settings.swipeControls);
     final subtitles = preferences.get(Settings.subtitleStyle);
-    final colors = buildTheme(Brightness.dark, accent).colorScheme;
+    final colors = buildTheme(
+      Brightness.dark,
+      preferences.get(Settings.accent),
+      look: preferences.get(Settings.look),
+    ).colorScheme;
     return LumenConfig(
       autoplay: true,
       autoNext: preferences.get(Settings.autoplayNext),

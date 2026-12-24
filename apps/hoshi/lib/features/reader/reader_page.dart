@@ -54,6 +54,7 @@ class ReaderPage extends ConsumerWidget {
       data: buildTheme(
         paper.isLight ? Brightness.light : Brightness.dark,
         ref.setting(Settings.accent),
+        look: ref.setting(Settings.look),
       ),
       child:
           ready ??

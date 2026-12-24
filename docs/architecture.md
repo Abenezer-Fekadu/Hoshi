@@ -192,6 +192,7 @@ is the only store, and screens watch it, so a change appears everywhere.
 | To… | Change |
 | --- | --- |
 | Add a setting | `core/preferences/settings.dart`, then `features/settings` |
+| Add a theme | `Look` in `app/theme.dart`: four colours for light, four for dark. `theme_test.dart` checks that text stays readable |
 | Store something new | `core/database/database.dart`: add it, raise `schemaVersion`, write a migration |
 | Add a field to titles | `source_api/lib/src/media.dart` and `extensions/hoshi.d.ts` |
 | Give extensions a new function | `prelude.dart`, `JsMediaSource._start` and `hoshi.d.ts` |
