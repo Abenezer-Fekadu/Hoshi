@@ -1,9 +1,13 @@
 {
   "id": "archive",
   "name": "Internet Archive",
-  "version": 1,
+  "version": 2,
+  "changes": {
+    "2": "Choose the language of comics with the new language button."
+  },
   "apiVersion": 1,
   "language": "all",
+  "languages": ["en", "all"],
   "types": ["anime", "manga"],
   "description": "Early animation and comics from archive.org: the curated cartoon collection, and works published up to 1930.",
   "author": "Hoshi",
@@ -11,16 +15,6 @@
   "hosts": ["archive.org"],
   "minRequestIntervalMs": 300,
   "settings": [
-    {
-      "key": "language",
-      "type": "select",
-      "title": "Comics in",
-      "default": "eng",
-      "options": [
-        { "value": "eng", "label": "English" },
-        { "value": "any", "label": "Any language" }
-      ]
-    },
     {
       "key": "pageWidth",
       "type": "select",

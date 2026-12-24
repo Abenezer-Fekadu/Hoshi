@@ -2,6 +2,8 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hoshi/core/database/database.dart';
 import 'package:hoshi/core/library_repository.dart';
+import 'package:hoshi/core/preferences/preferences.dart';
+import 'package:hoshi/core/sources/video_choice.dart';
 import 'package:hoshi/features/player/episode_playlist.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -19,10 +21,22 @@ RemoteFile _file(String name, [Map<String, String> headers = const {}]) =>
 
 class _Source implements MediaSource {
   var isEmpty = false;
+  var offered = <(String, VideoAudio?)>[];
+  var down = <String>{};
 
   @override
-  Future<List<VideoStream>> streams(String unitId) async => [
-    if (!isEmpty)
+  Future<List<VideoServer>> servers(String unitId) async => [
+    for (final (name, audio) in offered)
+      VideoServer(id: '$unitId/$name', name: name, audio: audio),
+  ];
+
+  @override
+  Future<List<VideoStream>> streams(String unitId, {String? server}) async => [
+    if (server != null && down.contains(server.split('/').last))
+      throw const SourceException('Down')
+    else if (server != null)
+      VideoStream(file: _file(server), label: '720p')
+    else if (!isEmpty)
       for (final label in ['720p', '360p'])
         VideoStream(
           file: _file('$unitId-$label.mp4', {'Referer': 'https://x.com'}),
@@ -109,6 +123,47 @@ void main() {
       (await playlist.prepare(playlist.items.first)).startTime,
       Duration.zero,
     );
+  });
+
+  test('servers that do not answer are passed over', () async {
+    source
+      ..offered = [
+        ('A', VideoAudio.dub),
+        ('B', VideoAudio.sub),
+        ('C', VideoAudio.sub),
+      ]
+      ..down = {'B'};
+    final first = await playlist.prepare(playlist.items.first);
+    expect(first.src, endsWith('/e1/C'), reason: 'subtitled ones come first');
+    expect(playlist.failed.single.name, 'B');
+
+    playlist.chooseServer(playlist.servers.first);
+    expect((await playlist.prepare(playlist.items.first)).src, endsWith('A'));
+    // The choice also counts for the next episode.
+    expect((await playlist.prepare(playlist.items.last)).src, endsWith('e2/A'));
+
+    // A video that turns out not to play.
+    expect(playlist.giveUpOnServer(), isTrue);
+    expect((await playlist.prepare(playlist.items.last)).src, endsWith('e2/C'));
+    expect(playlist.giveUpOnServer(), isFalse);
+    // Trying again starts over.
+    expect((await playlist.prepare(playlist.items.last)).src, endsWith('e2/A'));
+  });
+
+  test('the quality to begin with', () {
+    String? begin(VideoQuality quality, List<int?> heights) => chooseStream([
+      for (final height in heights)
+        VideoStream(file: _file('$height'), label: '$height', height: height),
+    ], quality)?.label;
+    const all = [1080, 720, 480, 360];
+    expect(begin(VideoQuality.best, all), '1080');
+    expect(begin(VideoQuality.p720, all), '720');
+    expect(begin(VideoQuality.p480, [1080, 720]), '720');
+    expect(begin(VideoQuality.small, all), '360');
+    // The extension's own order counts while it is small enough.
+    expect(begin(VideoQuality.p1080, [480, 720]), '480');
+    expect(begin(VideoQuality.p720, [null, null]), 'null');
+    expect(begin(VideoQuality.p720, []), isNull);
   });
 
   test('an episode without video says so', () async {

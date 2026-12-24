@@ -47,7 +47,7 @@ class DownloadSettingsPage extends ConsumerWidget {
             }, width: 48),
             PillRow(Settings.downloadQuality, 'Episodes in', {
               for (final quality in VideoQuality.values) quality: quality.label,
-            }, width: 92),
+            }, width: 62),
           ],
           note:
               'Hoshi downloads while it is open. It goes on where it '

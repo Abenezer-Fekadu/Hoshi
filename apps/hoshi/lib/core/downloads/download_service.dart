@@ -12,6 +12,7 @@ import '../database/database.dart';
 import '../library_repository.dart';
 import '../preferences/preferences.dart';
 import '../sources/source_providers.dart';
+import '../sources/video_choice.dart';
 import 'downloaded_files.dart';
 
 /// A download together with the title it belongs to.
@@ -476,18 +477,45 @@ class DownloadService {
     }
   }
 
+  /// Goes past servers that do not answer, or only send videos in pieces.
+  Future<VideoStream> _chooseVideo(
+    Download row,
+    _Job job,
+    MediaSource source,
+  ) async {
+    final preferences = _preferences();
+    final quality = preferences.get(Settings.downloadQuality);
+    final servers = inOrderOfChoice(
+      await source.servers(row.unitId),
+      chosen: preferences.get(Settings.server(row.sourceId)),
+      audio: preferences.get(Settings.audio),
+    );
+    job.check();
+    if (servers.isEmpty) {
+      final streams = await source.streams(row.unitId);
+      job.check();
+      return chooseDownload(streams, quality);
+    }
+    late SourceException problem;
+    for (final server in servers) {
+      try {
+        final streams = await source.streams(row.unitId, server: server.id);
+        job.check();
+        return chooseDownload(streams, quality);
+      } on SourceException catch (error) {
+        problem = error;
+      }
+    }
+    throw problem;
+  }
+
   Future<DownloadedFiles> _saveVideo(
     Download row,
     _Job job,
     MediaSource source,
     Directory folder,
   ) async {
-    final streams = await source.streams(row.unitId);
-    job.check();
-    final stream = chooseDownload(
-      streams,
-      _preferences().get(Settings.downloadQuality),
-    );
+    final stream = await _chooseVideo(row, job, source);
     final path = stream.file.url.path;
     final ending = RegExp(r'\.(mp4|m4v|mkv|webm|ogv|mov|avi|ts)$')
         .firstMatch(path.toLowerCase())?[0];
@@ -656,10 +684,7 @@ VideoStream chooseDownload(List<VideoStream> streams, VideoQuality quality) {
       if (!RegExp(r'\.(m3u8|mpd)$').hasMatch(stream.file.url.path)) stream,
   ];
   if (whole.isEmpty) throw const SourceException(_inPieces);
-  if (quality == VideoQuality.best) return whole.first;
-  return whole.reduce(
-    (a, b) => (b.height ?? 100000) < (a.height ?? 100000) ? b : a,
-  );
+  return chooseStream(whole, quality)!;
 }
 
 int byNumber(Download a, Download b) {

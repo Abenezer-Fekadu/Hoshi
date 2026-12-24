@@ -43,7 +43,15 @@ class TitleTile extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             _tile(context),
-            PositionedDirectional(top: 6, end: 6, child: corner!),
+            PositionedDirectional(
+              top: 0,
+              start: 6,
+              end: 6,
+              child: Align(
+                alignment: AlignmentDirectional.topEnd,
+                child: corner,
+              ),
+            ),
           ],
         );
 

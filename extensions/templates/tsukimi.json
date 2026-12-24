@@ -1,0 +1,37 @@
+{
+  "$schema": "../schema/site.schema.json",
+  "headers": { "Referer": "{base}/" },
+  "browse": {
+    "url": "/{type}?sort={listing}&page={page}&lang={language}",
+    "items": ".grid .card",
+    "title": ".card-title",
+    "next": ".pagination a.next"
+  },
+  "search": { "url": "/search?q={query}&type={type}&page={page}&lang={language}" },
+  "details": {
+    "url": "{id}?lang={language}",
+    "root": ".detail",
+    "title": "h1",
+    "cover": ".cover@src",
+    "description": ".synopsis",
+    "author": ".facts .by",
+    "status": ".facts .status",
+    "genres": ".genre",
+    "units": { "items": ".unit", "date": "time@datetime" }
+  },
+  "pages": { "items": ".reader img" },
+  "servers": {
+    "items": ".servers button",
+    "id": "@data-player",
+    "name": "",
+    "audio": "@data-audio"
+  },
+  "streams": {
+    "url": "{server}",
+    "script": "playerConfig = (\\{.*?\\});",
+    "items": "sources",
+    "file": "file",
+    "label": "label",
+    "subtitles": { "items": "tracks", "file": "file", "label": "label", "language": "lang" }
+  }
+}

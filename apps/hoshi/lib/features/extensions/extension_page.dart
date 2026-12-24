@@ -12,7 +12,10 @@ import '../../core/sources/source_providers.dart';
 import '../../core/widgets/floating.dart';
 import '../../core/widgets/floating_sheet.dart';
 import '../../core/widgets/message_view.dart';
+import 'extension_providers.dart';
+import 'extension_updates.dart';
 import 'extension_widgets.dart';
+import 'language_sheet.dart';
 
 /// One installed extension: what it is, its settings, and how to remove it.
 class ExtensionPage extends ConsumerWidget {
@@ -83,6 +86,22 @@ class ExtensionPage extends ConsumerWidget {
                   ),
                 ],
               ),
+              if (ref.watch(availableUpdatesProvider)[id] case final update?)
+                Card(
+                  color: theme.colorScheme.primaryContainer,
+                  child: ListTile(
+                    textColor: theme.colorScheme.onPrimaryContainer,
+                    title: Text('Version ${update.manifest.version} is here'),
+                    subtitle: ref.watch(newUpdatesProvider).containsKey(id)
+                        ? null
+                        : Text('You kept version ${manifest.version}'),
+                    trailing: FilledButton(
+                      onPressed: () =>
+                          showExtensionUpdate(context, extension, update),
+                      child: const Text('See what changed'),
+                    ),
+                  ),
+                ),
               if (manifest.description != null)
                 Text(manifest.description!, style: theme.textTheme.bodyLarge),
               HostList(HostPolicy.forManifest(manifest, extension.settings)),
@@ -96,6 +115,16 @@ class ExtensionPage extends ConsumerWidget {
                   onChanged: (value) => service.setEnabled(id, value),
                 ),
               ),
+              if (manifest.languages.length > 1)
+                Card(
+                  child: ListTile(
+                    title: const Text('Language'),
+                    subtitle: Text(languageName(extension.language!)),
+                    trailing: const Icon(Icons.expand_more_rounded),
+                    onTap: () =>
+                        chooseExtensionLanguage(context, ref, extension),
+                  ),
+                ),
               if (manifest.settings.isNotEmpty)
                 _SettingsForm(
                   // Start again from the saved values once they change.
@@ -135,6 +164,23 @@ class ExtensionPage extends ConsumerWidget {
     if (context.mounted) context.go(Routes.extensions);
     await service.uninstall(id);
   }
+}
+
+/// Asks which language [extension] should use from now on.
+Future<void> chooseExtensionLanguage(
+  BuildContext context,
+  WidgetRef ref,
+  InstalledExtension extension,
+) async {
+  final service = ref.read(extensionServiceProvider);
+  final chosen = await pickLanguage(
+    context,
+    title: '${extension.manifest.name} in',
+    languages: extension.manifest.languages,
+    current: extension.language,
+  );
+  if (chosen == null || chosen == extension.language) return;
+  await service.setLanguage(extension, chosen);
 }
 
 /// Draws whatever settings the extension's manifest declares.

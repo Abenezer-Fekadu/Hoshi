@@ -18,8 +18,13 @@ abstract interface class MediaSource {
   /// The images of one manga chapter, in order.
   Future<List<RemoteFile>> pages(String unitId);
 
-  /// The playable versions of one anime episode, best first.
-  Future<List<VideoStream>> streams(String unitId);
+  /// Where one anime episode can be watched, best first. Empty when there is
+  /// only one place, and then [streams] is all there is to ask.
+  Future<List<VideoServer>> servers(String unitId);
+
+  /// The playable versions of one anime episode, best first. [server] is the
+  /// id of one of [servers]; without it, the extension decides.
+  Future<List<VideoStream>> streams(String unitId, {String? server});
 
   void dispose();
 }

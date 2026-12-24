@@ -68,13 +68,30 @@ void main() {
       (item) => TrackCard(item, title: 'Moth Hour'),
     );
     expect(find.text('4 of 12 chapters'), findsOneWidget);
-    await tester.tap(find.text('Ch. 5'));
+    await tester.tap(find.text('Mark chapter 5 as read'));
     await tester.pumpAndSettle();
     expect(tracker.progress[7], 5);
-    expect(find.text('Chapter 5 done'), findsOneWidget);
+    expect(find.text('Chapter 5 marked as read'), findsOneWidget);
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect(tracker.progress[7], 4);
+  });
+
+  testWidgets('a poster names the chapter it ticks off', (tester) async {
+    await open(
+      tester,
+      const ListEntry(id: 1, status: ListStatus.current, progress: 4),
+      (item) => Center(child: CountUpButton(item)),
+    );
+    expect(find.bySemanticsLabel('Mark chapter 5 as read'), findsWidgets);
+    await tester.tap(find.text('Ch. 5'));
+    await tester.pump(const Duration(milliseconds: 100));
+    // Ticked for a moment, before the next one is offered.
+    expect(find.text('Ch. 5'), findsOneWidget);
+    expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+    expect(find.text('Ch. 6'), findsOneWidget);
+    expect(tracker.progress[7], 5);
   });
 
   testWidgets('every field can be changed by hand', (tester) async {

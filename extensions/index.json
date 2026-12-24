@@ -5,9 +5,16 @@
       "manifest": {
         "id": "archive",
         "name": "Internet Archive",
-        "version": 1,
+        "version": 2,
+        "changes": {
+          "2": "Choose the language of comics with the new language button."
+        },
         "apiVersion": 1,
         "language": "all",
+        "languages": [
+          "en",
+          "all"
+        ],
         "types": [
           "anime",
           "manga"
@@ -20,22 +27,6 @@
         ],
         "minRequestIntervalMs": 300,
         "settings": [
-          {
-            "key": "language",
-            "type": "select",
-            "title": "Comics in",
-            "default": "eng",
-            "options": [
-              {
-                "value": "eng",
-                "label": "English"
-              },
-              {
-                "value": "any",
-                "label": "Any language"
-              }
-            ]
-          },
           {
             "key": "pageWidth",
             "type": "select",
@@ -59,16 +50,27 @@
           }
         ]
       },
-      "script": "archive/main.js",
-      "sha256": "a49b60c5cc08041d68a38d08a3e60faf0c0dca8516101146dbbaa898a3ff4ca4"
+      "script": "built/archive.js",
+      "sha256": "d529be8f414888bb204afbaa85a056d497d7610e9b759b1eebd7cd33fb24b92b"
     },
     {
       "manifest": {
         "id": "peppercarrot",
         "name": "Pepper&Carrot",
-        "version": 1,
+        "version": 2,
+        "changes": {
+          "2": "The language is now chosen with the new language button."
+        },
         "apiVersion": 1,
         "language": "all",
+        "languages": [
+          "en",
+          "ja",
+          "fr",
+          "de",
+          "es",
+          "pt"
+        ],
         "types": [
           "manga"
         ],
@@ -79,51 +81,26 @@
           "www.peppercarrot.com"
         ],
         "minRequestIntervalMs": 300,
-        "settings": [
-          {
-            "key": "language",
-            "type": "select",
-            "title": "Language",
-            "default": "en",
-            "options": [
-              {
-                "value": "en",
-                "label": "English"
-              },
-              {
-                "value": "ja",
-                "label": "日本語"
-              },
-              {
-                "value": "fr",
-                "label": "Français"
-              },
-              {
-                "value": "de",
-                "label": "Deutsch"
-              },
-              {
-                "value": "es",
-                "label": "Español"
-              },
-              {
-                "value": "pt",
-                "label": "Português"
-              }
-            ]
-          }
-        ]
+        "settings": []
       },
-      "script": "peppercarrot/main.js",
-      "sha256": "f152331f7f4c0f9d0bdb2c1b59d8c6f70fe933a5e6c9790bb0cc9983eba59773"
+      "script": "built/peppercarrot.js",
+      "sha256": "87b61d3fea2e1139e3e55b47c0c9ffd70cd352655117120262767528b61dfbdf"
     },
     {
       "manifest": {
         "id": "tsukimi",
         "name": "Tsukimi",
-        "version": 1,
+        "version": 2,
+        "changes": {
+          "2": "Now in English, French and Spanish, with a choice of servers. The quality is chosen in the player."
+        },
         "apiVersion": 1,
-        "language": "en",
+        "language": "all",
+        "languages": [
+          "en",
+          "fr",
+          "es"
+        ],
         "types": [
           "anime",
           "manga"
@@ -140,27 +117,11 @@
             "title": "Site address",
             "description": "Where the practice site is running.",
             "default": "http://localhost:8080"
-          },
-          {
-            "key": "quality",
-            "type": "select",
-            "title": "Preferred video quality",
-            "default": "720p",
-            "options": [
-              {
-                "value": "720p",
-                "label": "720p"
-              },
-              {
-                "value": "360p",
-                "label": "360p"
-              }
-            ]
           }
         ]
       },
-      "script": "tsukimi/main.js",
-      "sha256": "f618d946a6d49cfe4099ed9ef8cf645a0f3187437c7ea8adc3f9131fca614904"
+      "script": "built/tsukimi.js",
+      "sha256": "c91c1121ea9c992d764e2f4a12d989bc1ff825a87003f73f219798e2c723f7fe"
     }
   ]
 }

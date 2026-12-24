@@ -88,19 +88,48 @@ void main() {
     expect(image.headers['content-type'], 'image/jpeg');
   });
 
-  test('streams honour the quality setting and carry subtitles', () async {
-    final best = await source.streams('/anime/copperwing/1');
-    expect(best.map((s) => s.label), ['720p', '360p']);
-    expect(best.first.subtitles.map((s) => s.label), ['English', 'Français']);
+  test('each server has its own qualities, and one is down', () async {
+    const episode = '/anime/copperwing/1';
+    final servers = await source.servers(episode);
+    expect(servers.map((s) => s.label), [
+      'Moon, Subtitled',
+      'Star, Dubbed',
+      'Comet, Subtitled',
+    ]);
+    final [moon, star, comet] = servers;
+    final streams = await source.streams(episode, server: moon.id);
+    expect(streams.map((s) => (s.label, s.height)), [
+      ('720p', 720),
+      ('360p', 360),
+    ]);
+    expect(streams.first.subtitles.map((s) => s.label), [
+      'English',
+      'Français',
+    ]);
     final video = await http.get(
-      best.first.file.url,
-      headers: {...best.first.file.headers, 'range': 'bytes=0-9'},
+      streams.first.file.url,
+      headers: {...streams.first.file.headers, 'range': 'bytes=0-9'},
     );
     expect(video.statusCode, 206);
+    expect(await source.streams(episode, server: star.id), hasLength(1));
+    await expectLater(
+      source.streams(episode, server: comet.id),
+      throwsA(isA<SourceException>()),
+    );
+    // As versions of the app before 0.4.0 ask.
+    expect(await source.streams(episode), hasLength(2));
+  });
 
-    final small = load({'quality': '360p'});
-    addTearDown(small.dispose);
-    expect((await small.streams('/anime/copperwing/1')).first.label, '360p');
+  test('speaks the chosen language', () async {
+    final french = load({'language': 'fr'});
+    addTearDown(french.dispose);
+    final details = await french.details(
+      '/manga/nine-hundred-steps',
+      MediaType.manga,
+    );
+    expect(details.units.first.title, 'Chapitre 1');
+    expect(details.units.first.number, 1);
+    expect(details.status, PublishStatus.completed);
   });
 
   test('a missing title gives a readable error', () {

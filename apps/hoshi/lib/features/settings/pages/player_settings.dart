@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:source_api/source_api.dart' show VideoAudio;
 
 import '../../../core/preferences/preferences.dart';
 import '../settings_widgets.dart';
@@ -26,7 +27,11 @@ class PlayerSettingsPage extends StatelessWidget {
         }, width: 56),
         PillRow(Settings.videoQuality, 'Begin with quality', {
           for (final quality in VideoQuality.values) quality: quality.label,
-        }, width: 92),
+        }, width: 62),
+        const PillRow(Settings.audio, 'Look first for', {
+          VideoAudio.sub: 'Subtitled',
+          VideoAudio.dub: 'Dubbed',
+        }, width: 96),
         PillRow(Settings.watchedAt, 'Finished after', {
           for (final part in Settings.watchedAt.options)
             part: '${(part * 100).round()}%',

@@ -48,9 +48,10 @@ class LibraryPage extends ConsumerWidget {
             ),
             const ToggleRow(
               Settings.showCountUp,
-              'Plus button on posters',
+              'Next episode on posters',
               subtitle:
-                  'Counts an episode or chapter without opening the title',
+                  'A button that marks the next episode or chapter as '
+                  'watched or read',
             ),
           ],
           note:

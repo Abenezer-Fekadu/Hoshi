@@ -7,8 +7,10 @@ import 'package:source_api/source_api.dart';
 
 import '../../core/database/database.dart';
 import '../../core/library_repository.dart';
+import '../../core/preferences/preferences.dart';
 import '../../core/sources/open_unit.dart';
 import '../../core/sources/source_providers.dart';
+import '../../core/sources/video_choice.dart';
 
 /// Turns the episodes of a title into a playlist for Lumen.
 ///
@@ -24,7 +26,9 @@ class EpisodePlaylist {
     required this.client,
     required this.downloaded,
     this.showSubtitles = true,
-    this.preferSmall = false,
+    this.beginWith = VideoQuality.best,
+    this.audio = VideoAudio.sub,
+    this.serverLabel,
   });
 
   final TitleKey titleKey;
@@ -39,10 +43,25 @@ class EpisodePlaylist {
   /// Whether to begin with subtitles, before the person has chosen.
   final bool showSubtitles;
 
-  /// Begin with the smallest version instead of the first one.
-  final bool preferSmall;
+  /// The quality to begin with, before the person has chosen.
+  final VideoQuality beginWith;
 
-  /// The versions on offer for the episode that was prepared last.
+  /// What to look for among the servers.
+  final VideoAudio audio;
+
+  /// Where the episode that was prepared last can be watched, and where it is
+  /// watched now. Empty and null where there is no choice.
+  List<VideoServer> servers = const [];
+  VideoServer? server;
+
+  /// Servers that did not work for this episode.
+  final failed = <VideoServer>{};
+  String? _unitId;
+
+  /// The server the person has chosen, now or another time.
+  String? serverLabel;
+
+  /// The versions on offer at [server].
   List<VideoStream> streams = const [];
 
   /// Labels, so that a choice carries over to the next episode. Null until the
@@ -70,11 +89,7 @@ class EpisodePlaylist {
 
   Future<MediaItem> prepare(MediaItem item) async {
     final unit = unitOf(item);
-    streams =
-        await downloaded(unit.id) ?? await (await source()).streams(unit.id);
-    if (streams.isEmpty) {
-      throw const SourceException('This episode has no video.');
-    }
+    await _findStreams(unit.id);
     final stream = current!;
     final saved = (await library.watchProgress(titleKey).first)[unit.id];
     final shown = subtitles == null
@@ -96,15 +111,68 @@ class EpisodePlaylist {
     );
   }
 
-  /// The chosen quality, or else the smallest or the first one.
+  Future<void> _findStreams(String unitId) async {
+    // Once nothing worked, trying again means trying everything again.
+    if (_unitId != unitId || failed.length >= servers.length) failed.clear();
+    _unitId = unitId;
+    server = null;
+    streams = const [];
+    if (await downloaded(unitId) case final kept?) {
+      servers = const [];
+      streams = kept;
+      return;
+    }
+    final from = await source();
+    // Kept while trying one after the other: asking again costs time.
+    if (failed.isEmpty) servers = await from.servers(unitId);
+    if (servers.isEmpty) {
+      streams = await from.streams(unitId);
+      if (streams.isEmpty) throw _noVideo;
+      return;
+    }
+    var problem = _noVideo;
+    for (final candidate in inOrderOfChoice(
+      servers,
+      chosen: serverLabel,
+      audio: audio,
+    )) {
+      if (failed.contains(candidate)) continue;
+      try {
+        streams = await from.streams(unitId, server: candidate.id);
+        if (streams.isNotEmpty) {
+          server = candidate;
+          return;
+        }
+      } on SourceException catch (error) {
+        problem = error;
+      }
+      failed.add(candidate);
+    }
+    throw problem;
+  }
+
+  static const _noVideo = SourceException('This episode has no video.');
+
+  /// Watches from [chosen] from now on, also when it did not work before.
+  void chooseServer(VideoServer chosen) {
+    serverLabel = chosen.label;
+    failed.remove(chosen);
+  }
+
+  /// Notes that the video of [server] does not play. Whether there is another
+  /// server left to try.
+  bool giveUpOnServer() {
+    final current = server;
+    if (current == null) return false;
+    failed.add(current);
+    server = null;
+    return failed.length < servers.length;
+  }
+
+  /// The chosen quality, or else the one to begin with.
   VideoStream? get current =>
       streams.where((stream) => stream.label == quality).firstOrNull ??
-      (preferSmall ? _smallest : null) ??
-      streams.firstOrNull;
-
-  VideoStream? get _smallest => streams
-      .where((stream) => stream.height != null)
-      .fold(null, (a, b) => a == null || b.height! < a.height! ? b : a);
+      chooseStream(streams, beginWith);
 
   /// Lumen fetches subtitles itself, but without headers. Where a site wants
   /// those, the file is downloaded here.

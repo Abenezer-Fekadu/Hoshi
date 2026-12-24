@@ -35,7 +35,10 @@ class _Source implements MediaSource {
   ];
 
   @override
-  Future<List<VideoStream>> streams(String id) async => [
+  Future<List<VideoServer>> servers(String id) async => const [];
+
+  @override
+  Future<List<VideoStream>> streams(String id, {String? server}) async => [
     VideoStream(
       file: RemoteFile(site.resolve(video), headers: const {'referer': 'x'}),
       label: '720p',

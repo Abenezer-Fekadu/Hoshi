@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'cookie_jar.dart';
 import 'host_policy.dart';
 
 /// Performs HTTP requests on behalf of an extension.
@@ -27,6 +28,7 @@ class HttpBridge {
   final Duration timeout;
   final int maxBodyBytes;
 
+  final _cookies = CookieJar();
   DateTime _nextSlot = DateTime.fromMillisecondsSinceEpoch(0);
 
   Future<Map<String, Object?>> send({
@@ -57,6 +59,11 @@ class HttpBridge {
       final request = http.Request(currentMethod, uri)
         ..followRedirects = false
         ..headers.addAll(currentHeaders);
+      final cookies = [
+        ?currentHeaders['cookie'],
+        ?_cookies.headerFor(uri),
+      ].join('; ');
+      if (cookies.isNotEmpty) request.headers['cookie'] = cookies;
       if (currentBody != null) {
         // Bytes, so that `http` does not rewrite the content type.
         request.bodyBytes = utf8.encode(currentBody);
@@ -75,6 +82,7 @@ class HttpBridge {
         );
       }
 
+      _cookies.save(uri, response.headersSplitValues['set-cookie'] ?? const []);
       final location = response.headers['location'];
       if (_isRedirect(response.statusCode) && location != null) {
         final next = uri.resolve(location);

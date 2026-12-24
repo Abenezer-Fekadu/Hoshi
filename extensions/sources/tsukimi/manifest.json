@@ -1,9 +1,13 @@
 {
   "id": "tsukimi",
   "name": "Tsukimi",
-  "version": 1,
+  "version": 2,
+  "changes": {
+    "2": "Now in English, French and Spanish, with a choice of servers. The quality is chosen in the player."
+  },
   "apiVersion": 1,
-  "language": "en",
+  "language": "all",
+  "languages": ["en", "fr", "es"],
   "types": ["anime", "manga"],
   "description": "The practice site that ships with Hoshi. Original art, made to be scraped.",
   "author": "Hoshi",
@@ -17,16 +21,6 @@
       "title": "Site address",
       "description": "Where the practice site is running.",
       "default": "http://localhost:8080"
-    },
-    {
-      "key": "quality",
-      "type": "select",
-      "title": "Preferred video quality",
-      "default": "720p",
-      "options": [
-        { "value": "720p", "label": "720p" },
-        { "value": "360p", "label": "360p" }
-      ]
     }
   ]
 }

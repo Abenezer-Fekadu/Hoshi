@@ -1,0 +1,1591 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A site that Hoshi can read",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "baseUrl",
+    "browse",
+    "details"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "template": {
+      "type": "string",
+      "description": "A file in extensions/templates to start from. What is said here goes on top."
+    },
+    "baseUrl": {
+      "description": "The address of the site, or one for each language.",
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "language": {
+      "type": "string",
+      "description": "For versions of the app that do not ask for one."
+    },
+    "languageCodes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "What the site calls a language, such as \"pt-br\": \"pt_BR\"."
+    },
+    "headers": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "Sent with every request. {base} is the address of the site."
+    },
+    "fileHeaders": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "Sent for images and videos. Default: the same as headers."
+    },
+    "read": {
+      "enum": [
+        "html",
+        "json"
+      ],
+      "description": "What the site answers with. Default: html."
+    },
+    "browse": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "description": "The address, after baseUrl. {page}, {query}, {type}, {language}, {id}, {server}, {offset}, {index} and {settings.name} are filled in. For browse, an object with \"popular\" and \"latest\" works too.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "popular": {
+                  "type": "string"
+                },
+                "latest": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "popular",
+                "latest"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "method": {
+          "enum": [
+            "GET",
+            "POST"
+          ]
+        },
+        "form": {
+          "type": "object",
+          "description": "Sent as a form, with POST. Values are filled in like url."
+        },
+        "json": {
+          "type": "object",
+          "description": "Sent as JSON, with POST. Values are filled in like url."
+        },
+        "headers": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "read": {
+          "enum": [
+            "html",
+            "json"
+          ],
+          "description": "What the site answers with."
+        },
+        "follow": {
+          "description": "Leads to the page that is really meant, such as \"iframe@src\".",
+          "$ref": "#/$defs/field"
+        },
+        "script": {
+          "type": "string",
+          "description": "A regular expression whose first group is JSON inside the page."
+        },
+        "root": {
+          "type": "string",
+          "description": "A selector that everything else is searched in."
+        },
+        "items": {
+          "type": "string",
+          "description": "One for each title."
+        },
+        "id": {
+          "description": "Default: \"a@href\".",
+          "$ref": "#/$defs/field"
+        },
+        "title": {
+          "description": "Default: the first link.",
+          "$ref": "#/$defs/field"
+        },
+        "cover": {
+          "description": "Default: the first image, also when it loads late.",
+          "$ref": "#/$defs/field"
+        },
+        "next": {
+          "type": "string",
+          "description": "Something that is only there when another page follows."
+        },
+        "total": {
+          "description": "How many titles there are. Needs pageSize.",
+          "$ref": "#/$defs/field"
+        },
+        "pageSize": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "How many titles a full page has."
+        },
+        "anime": {
+          "description": "What is different for anime.",
+          "type": "object",
+          "properties": {
+            "url": {
+              "description": "The address, after baseUrl. {page}, {query}, {type}, {language}, {id}, {server}, {offset}, {index} and {settings.name} are filled in. For browse, an object with \"popular\" and \"latest\" works too.",
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "popular": {
+                      "type": "string"
+                    },
+                    "latest": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "popular",
+                    "latest"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "method": {
+              "enum": [
+                "GET",
+                "POST"
+              ]
+            },
+            "form": {
+              "type": "object",
+              "description": "Sent as a form, with POST. Values are filled in like url."
+            },
+            "json": {
+              "type": "object",
+              "description": "Sent as JSON, with POST. Values are filled in like url."
+            },
+            "headers": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "read": {
+              "enum": [
+                "html",
+                "json"
+              ],
+              "description": "What the site answers with."
+            },
+            "follow": {
+              "description": "Leads to the page that is really meant, such as \"iframe@src\".",
+              "$ref": "#/$defs/field"
+            },
+            "script": {
+              "type": "string",
+              "description": "A regular expression whose first group is JSON inside the page."
+            },
+            "root": {
+              "type": "string",
+              "description": "A selector that everything else is searched in."
+            },
+            "items": {
+              "type": "string",
+              "description": "One for each title."
+            },
+            "id": {
+              "description": "Default: \"a@href\".",
+              "$ref": "#/$defs/field"
+            },
+            "title": {
+              "description": "Default: the first link.",
+              "$ref": "#/$defs/field"
+            },
+            "cover": {
+              "description": "Default: the first image, also when it loads late.",
+              "$ref": "#/$defs/field"
+            },
+            "next": {
+              "type": "string",
+              "description": "Something that is only there when another page follows."
+            },
+            "total": {
+              "description": "How many titles there are. Needs pageSize.",
+              "$ref": "#/$defs/field"
+            },
+            "pageSize": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "How many titles a full page has."
+            }
+          },
+          "additionalProperties": false
+        },
+        "manga": {
+          "description": "What is different for manga.",
+          "type": "object",
+          "properties": {
+            "url": {
+              "description": "The address, after baseUrl. {page}, {query}, {type}, {language}, {id}, {server}, {offset}, {index} and {settings.name} are filled in. For browse, an object with \"popular\" and \"latest\" works too.",
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "popular": {
+                      "type": "string"
+                    },
+                    "latest": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "popular",
+                    "latest"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "method": {
+              "enum": [
+                "GET",
+                "POST"
+              ]
+            },
+            "form": {
+              "type": "object",
+              "description": "Sent as a form, with POST. Values are filled in like url."
+            },
+            "json": {
+              "type": "object",
+              "description": "Sent as JSON, with POST. Values are filled in like url."
+            },
+            "headers": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "read": {
+              "enum": [
+                "html",
+                "json"
+              ],
+              "description": "What the site answers with."
+            },
+            "follow": {
+              "description": "Leads to the page that is really meant, such as \"iframe@src\".",
+              "$ref": "#/$defs/field"
+            },
+            "script": {
+              "type": "string",
+              "description": "A regular expression whose first group is JSON inside the page."
+            },
+            "root": {
+              "type": "string",
+              "description": "A selector that everything else is searched in."
+            },
+            "items": {
+              "type": "string",
+              "description": "One for each title."
+            },
+            "id": {
+              "description": "Default: \"a@href\".",
+              "$ref": "#/$defs/field"
+            },
+            "title": {
+              "description": "Default: the first link.",
+              "$ref": "#/$defs/field"
+            },
+            "cover": {
+              "description": "Default: the first image, also when it loads late.",
+              "$ref": "#/$defs/field"
+            },
+            "next": {
+              "type": "string",
+              "description": "Something that is only there when another page follows."
+            },
+            "total": {
+              "description": "How many titles there are. Needs pageSize.",
+              "$ref": "#/$defs/field"
+            },
+            "pageSize": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "How many titles a full page has."
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "search": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "description": "The address, after baseUrl. {page}, {query}, {type}, {language}, {id}, {server}, {offset}, {index} and {settings.name} are filled in. For browse, an object with \"popular\" and \"latest\" works too.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "popular": {
+                  "type": "string"
+                },
+                "latest": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "popular",
+                "latest"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "method": {
+          "enum": [
+            "GET",
+            "POST"
+          ]
+        },
+        "form": {
+          "type": "object",
+          "description": "Sent as a form, with POST. Values are filled in like url."
+        },
+        "json": {
+          "type": "object",
+          "description": "Sent as JSON, with POST. Values are filled in like url."
+        },
+        "headers": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "read": {
+          "enum": [
+            "html",
+            "json"
+          ],
+          "description": "What the site answers with."
+        },
+        "follow": {
+          "description": "Leads to the page that is really meant, such as \"iframe@src\".",
+          "$ref": "#/$defs/field"
+        },
+        "script": {
+          "type": "string",
+          "description": "A regular expression whose first group is JSON inside the page."
+        },
+        "root": {
+          "type": "string",
+          "description": "A selector that everything else is searched in."
+        },
+        "items": {
+          "type": "string",
+          "description": "One for each title."
+        },
+        "id": {
+          "description": "Default: \"a@href\".",
+          "$ref": "#/$defs/field"
+        },
+        "title": {
+          "description": "Default: the first link.",
+          "$ref": "#/$defs/field"
+        },
+        "cover": {
+          "description": "Default: the first image, also when it loads late.",
+          "$ref": "#/$defs/field"
+        },
+        "next": {
+          "type": "string",
+          "description": "Something that is only there when another page follows."
+        },
+        "total": {
+          "description": "How many titles there are. Needs pageSize.",
+          "$ref": "#/$defs/field"
+        },
+        "pageSize": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "How many titles a full page has."
+        },
+        "anime": {
+          "description": "What is different for anime.",
+          "type": "object",
+          "properties": {
+            "url": {
+              "description": "The address, after baseUrl. {page}, {query}, {type}, {language}, {id}, {server}, {offset}, {index} and {settings.name} are filled in. For browse, an object with \"popular\" and \"latest\" works too.",
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "popular": {
+                      "type": "string"
+                    },
+                    "latest": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "popular",
+                    "latest"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "method": {
+              "enum": [
+                "GET",
+                "POST"
+              ]
+            },
+            "form": {
+              "type": "object",
+              "description": "Sent as a form, with POST. Values are filled in like url."
+            },
+            "json": {
+              "type": "object",
+              "description": "Sent as JSON, with POST. Values are filled in like url."
+            },
+            "headers": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "read": {
+              "enum": [
+                "html",
+                "json"
+              ],
+              "description": "What the site answers with."
+            },
+            "follow": {
+              "description": "Leads to the page that is really meant, such as \"iframe@src\".",
+              "$ref": "#/$defs/field"
+            },
+            "script": {
+              "type": "string",
+              "description": "A regular expression whose first group is JSON inside the page."
+            },
+            "root": {
+              "type": "string",
+              "description": "A selector that everything else is searched in."
+            },
+            "items": {
+              "type": "string",
+              "description": "One for each title."
+            },
+            "id": {
+              "description": "Default: \"a@href\".",
+              "$ref": "#/$defs/field"
+            },
+            "title": {
+              "description": "Default: the first link.",
+              "$ref": "#/$defs/field"
+            },
+            "cover": {
+              "description": "Default: the first image, also when it loads late.",
+              "$ref": "#/$defs/field"
+            },
+            "next": {
+              "type": "string",
+              "description": "Something that is only there when another page follows."
+            },
+            "total": {
+              "description": "How many titles there are. Needs pageSize.",
+              "$ref": "#/$defs/field"
+            },
+            "pageSize": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "How many titles a full page has."
+            }
+          },
+          "additionalProperties": false
+        },
+        "manga": {
+          "description": "What is different for manga.",
+          "type": "object",
+          "properties": {
+            "url": {
+              "description": "The address, after baseUrl. {page}, {query}, {type}, {language}, {id}, {server}, {offset}, {index} and {settings.name} are filled in. For browse, an object with \"popular\" and \"latest\" works too.",
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "popular": {
+                      "type": "string"
+                    },
+                    "latest": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "popular",
+                    "latest"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "method": {
+              "enum": [
+                "GET",
+                "POST"
+              ]
+            },
+            "form": {
+              "type": "object",
+              "description": "Sent as a form, with POST. Values are filled in like url."
+            },
+            "json": {
+              "type": "object",
+              "description": "Sent as JSON, with POST. Values are filled in like url."
+            },
+            "headers": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "read": {
+              "enum": [
+                "html",
+                "json"
+              ],
+              "description": "What the site answers with."
+            },
+            "follow": {
+              "description": "Leads to the page that is really meant, such as \"iframe@src\".",
+              "$ref": "#/$defs/field"
+            },
+            "script": {
+              "type": "string",
+              "description": "A regular expression whose first group is JSON inside the page."
+            },
+            "root": {
+              "type": "string",
+              "description": "A selector that everything else is searched in."
+            },
+            "items": {
+              "type": "string",
+              "description": "One for each title."
+            },
+            "id": {
+              "description": "Default: \"a@href\".",
+              "$ref": "#/$defs/field"
+            },
+            "title": {
+              "description": "Default: the first link.",
+              "$ref": "#/$defs/field"
+            },
+            "cover": {
+              "description": "Default: the first image, also when it loads late.",
+              "$ref": "#/$defs/field"
+            },
+            "next": {
+              "type": "string",
+              "description": "Something that is only there when another page follows."
+            },
+            "total": {
+              "description": "How many titles there are. Needs pageSize.",
+              "$ref": "#/$defs/field"
+            },
+            "pageSize": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "How many titles a full page has."
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "details": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "description": "The address, after baseUrl. {page}, {query}, {type}, {language}, {id}, {server}, {offset}, {index} and {settings.name} are filled in. For browse, an object with \"popular\" and \"latest\" works too.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "popular": {
+                  "type": "string"
+                },
+                "latest": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "popular",
+                "latest"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "method": {
+          "enum": [
+            "GET",
+            "POST"
+          ]
+        },
+        "form": {
+          "type": "object",
+          "description": "Sent as a form, with POST. Values are filled in like url."
+        },
+        "json": {
+          "type": "object",
+          "description": "Sent as JSON, with POST. Values are filled in like url."
+        },
+        "headers": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "read": {
+          "enum": [
+            "html",
+            "json"
+          ],
+          "description": "What the site answers with."
+        },
+        "follow": {
+          "description": "Leads to the page that is really meant, such as \"iframe@src\".",
+          "$ref": "#/$defs/field"
+        },
+        "script": {
+          "type": "string",
+          "description": "A regular expression whose first group is JSON inside the page."
+        },
+        "root": {
+          "type": "string",
+          "description": "A selector that everything else is searched in."
+        },
+        "title": {
+          "description": "Default: the title from the list.",
+          "$ref": "#/$defs/field"
+        },
+        "cover": {
+          "$ref": "#/$defs/field"
+        },
+        "description": {
+          "$ref": "#/$defs/field"
+        },
+        "author": {
+          "$ref": "#/$defs/field"
+        },
+        "genres": {
+          "description": "Every match counts.",
+          "$ref": "#/$defs/field"
+        },
+        "status": {
+          "description": "Common words are understood.",
+          "$ref": "#/$defs/field"
+        },
+        "webUrl": {
+          "description": "Default: the page itself.",
+          "$ref": "#/$defs/field"
+        },
+        "statusWords": {
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "ongoing",
+              "completed",
+              "hiatus",
+              "unknown"
+            ]
+          },
+          "description": "Words that are not understood by themselves."
+        },
+        "units": {
+          "type": "object",
+          "properties": {
+            "url": {
+              "description": "The address, after baseUrl. {page}, {query}, {type}, {language}, {id}, {server}, {offset}, {index} and {settings.name} are filled in. For browse, an object with \"popular\" and \"latest\" works too.",
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "popular": {
+                      "type": "string"
+                    },
+                    "latest": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "popular",
+                    "latest"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "method": {
+              "enum": [
+                "GET",
+                "POST"
+              ]
+            },
+            "form": {
+              "type": "object",
+              "description": "Sent as a form, with POST. Values are filled in like url."
+            },
+            "json": {
+              "type": "object",
+              "description": "Sent as JSON, with POST. Values are filled in like url."
+            },
+            "headers": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "read": {
+              "enum": [
+                "html",
+                "json"
+              ],
+              "description": "What the site answers with."
+            },
+            "follow": {
+              "description": "Leads to the page that is really meant, such as \"iframe@src\".",
+              "$ref": "#/$defs/field"
+            },
+            "script": {
+              "type": "string",
+              "description": "A regular expression whose first group is JSON inside the page."
+            },
+            "root": {
+              "type": "string",
+              "description": "A selector that everything else is searched in."
+            },
+            "items": {
+              "type": "string",
+              "description": "One for each episode or chapter."
+            },
+            "id": {
+              "description": "Default: \"a@href\".",
+              "$ref": "#/$defs/field"
+            },
+            "title": {
+              "description": "Default: \"a\".",
+              "$ref": "#/$defs/field"
+            },
+            "number": {
+              "description": "Default: the number in the title.",
+              "$ref": "#/$defs/field"
+            },
+            "date": {
+              "description": "When it came out. Most ways to write a date are understood.",
+              "$ref": "#/$defs/field"
+            },
+            "dateFormat": {
+              "type": "string",
+              "description": "For the others, such as \"dd/MM/yyyy\" or \"d MMMM yyyy\"."
+            },
+            "next": {
+              "type": "string",
+              "description": "Something that is only there when another page follows."
+            },
+            "order": {
+              "enum": [
+                "newest-first",
+                "oldest-first"
+              ],
+              "description": "Default: found out from the numbers."
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "items"
+          ]
+        },
+        "anime": {
+          "description": "What is different for anime.",
+          "type": "object",
+          "properties": {
+            "url": {
+              "description": "The address, after baseUrl. {page}, {query}, {type}, {language}, {id}, {server}, {offset}, {index} and {settings.name} are filled in. For browse, an object with \"popular\" and \"latest\" works too.",
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "popular": {
+                      "type": "string"
+                    },
+                    "latest": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "popular",
+                    "latest"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "method": {
+              "enum": [
+                "GET",
+                "POST"
+              ]
+            },
+            "form": {
+              "type": "object",
+              "description": "Sent as a form, with POST. Values are filled in like url."
+            },
+            "json": {
+              "type": "object",
+              "description": "Sent as JSON, with POST. Values are filled in like url."
+            },
+            "headers": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "read": {
+              "enum": [
+                "html",
+                "json"
+              ],
+              "description": "What the site answers with."
+            },
+            "follow": {
+              "description": "Leads to the page that is really meant, such as \"iframe@src\".",
+              "$ref": "#/$defs/field"
+            },
+            "script": {
+              "type": "string",
+              "description": "A regular expression whose first group is JSON inside the page."
+            },
+            "root": {
+              "type": "string",
+              "description": "A selector that everything else is searched in."
+            },
+            "title": {
+              "description": "Default: the title from the list.",
+              "$ref": "#/$defs/field"
+            },
+            "cover": {
+              "$ref": "#/$defs/field"
+            },
+            "description": {
+              "$ref": "#/$defs/field"
+            },
+            "author": {
+              "$ref": "#/$defs/field"
+            },
+            "genres": {
+              "description": "Every match counts.",
+              "$ref": "#/$defs/field"
+            },
+            "status": {
+              "description": "Common words are understood.",
+              "$ref": "#/$defs/field"
+            },
+            "webUrl": {
+              "description": "Default: the page itself.",
+              "$ref": "#/$defs/field"
+            },
+            "statusWords": {
+              "type": "object",
+              "additionalProperties": {
+                "enum": [
+                  "ongoing",
+                  "completed",
+                  "hiatus",
+                  "unknown"
+                ]
+              },
+              "description": "Words that are not understood by themselves."
+            },
+            "units": {
+              "type": "object",
+              "properties": {
+                "url": {
+                  "description": "The address, after baseUrl. {page}, {query}, {type}, {language}, {id}, {server}, {offset}, {index} and {settings.name} are filled in. For browse, an object with \"popular\" and \"latest\" works too.",
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "popular": {
+                          "type": "string"
+                        },
+                        "latest": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "popular",
+                        "latest"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "method": {
+                  "enum": [
+                    "GET",
+                    "POST"
+                  ]
+                },
+                "form": {
+                  "type": "object",
+                  "description": "Sent as a form, with POST. Values are filled in like url."
+                },
+                "json": {
+                  "type": "object",
+                  "description": "Sent as JSON, with POST. Values are filled in like url."
+                },
+                "headers": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "read": {
+                  "enum": [
+                    "html",
+                    "json"
+                  ],
+                  "description": "What the site answers with."
+                },
+                "follow": {
+                  "description": "Leads to the page that is really meant, such as \"iframe@src\".",
+                  "$ref": "#/$defs/field"
+                },
+                "script": {
+                  "type": "string",
+                  "description": "A regular expression whose first group is JSON inside the page."
+                },
+                "root": {
+                  "type": "string",
+                  "description": "A selector that everything else is searched in."
+                },
+                "items": {
+                  "type": "string",
+                  "description": "One for each episode or chapter."
+                },
+                "id": {
+                  "description": "Default: \"a@href\".",
+                  "$ref": "#/$defs/field"
+                },
+                "title": {
+                  "description": "Default: \"a\".",
+                  "$ref": "#/$defs/field"
+                },
+                "number": {
+                  "description": "Default: the number in the title.",
+                  "$ref": "#/$defs/field"
+                },
+                "date": {
+                  "description": "When it came out. Most ways to write a date are understood.",
+                  "$ref": "#/$defs/field"
+                },
+                "dateFormat": {
+                  "type": "string",
+                  "description": "For the others, such as \"dd/MM/yyyy\" or \"d MMMM yyyy\"."
+                },
+                "next": {
+                  "type": "string",
+                  "description": "Something that is only there when another page follows."
+                },
+                "order": {
+                  "enum": [
+                    "newest-first",
+                    "oldest-first"
+                  ],
+                  "description": "Default: found out from the numbers."
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "items"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "manga": {
+          "description": "What is different for manga.",
+          "type": "object",
+          "properties": {
+            "url": {
+              "description": "The address, after baseUrl. {page}, {query}, {type}, {language}, {id}, {server}, {offset}, {index} and {settings.name} are filled in. For browse, an object with \"popular\" and \"latest\" works too.",
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "popular": {
+                      "type": "string"
+                    },
+                    "latest": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "popular",
+                    "latest"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "method": {
+              "enum": [
+                "GET",
+                "POST"
+              ]
+            },
+            "form": {
+              "type": "object",
+              "description": "Sent as a form, with POST. Values are filled in like url."
+            },
+            "json": {
+              "type": "object",
+              "description": "Sent as JSON, with POST. Values are filled in like url."
+            },
+            "headers": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "read": {
+              "enum": [
+                "html",
+                "json"
+              ],
+              "description": "What the site answers with."
+            },
+            "follow": {
+              "description": "Leads to the page that is really meant, such as \"iframe@src\".",
+              "$ref": "#/$defs/field"
+            },
+            "script": {
+              "type": "string",
+              "description": "A regular expression whose first group is JSON inside the page."
+            },
+            "root": {
+              "type": "string",
+              "description": "A selector that everything else is searched in."
+            },
+            "title": {
+              "description": "Default: the title from the list.",
+              "$ref": "#/$defs/field"
+            },
+            "cover": {
+              "$ref": "#/$defs/field"
+            },
+            "description": {
+              "$ref": "#/$defs/field"
+            },
+            "author": {
+              "$ref": "#/$defs/field"
+            },
+            "genres": {
+              "description": "Every match counts.",
+              "$ref": "#/$defs/field"
+            },
+            "status": {
+              "description": "Common words are understood.",
+              "$ref": "#/$defs/field"
+            },
+            "webUrl": {
+              "description": "Default: the page itself.",
+              "$ref": "#/$defs/field"
+            },
+            "statusWords": {
+              "type": "object",
+              "additionalProperties": {
+                "enum": [
+                  "ongoing",
+                  "completed",
+                  "hiatus",
+                  "unknown"
+                ]
+              },
+              "description": "Words that are not understood by themselves."
+            },
+            "units": {
+              "type": "object",
+              "properties": {
+                "url": {
+                  "description": "The address, after baseUrl. {page}, {query}, {type}, {language}, {id}, {server}, {offset}, {index} and {settings.name} are filled in. For browse, an object with \"popular\" and \"latest\" works too.",
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "popular": {
+                          "type": "string"
+                        },
+                        "latest": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "popular",
+                        "latest"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "method": {
+                  "enum": [
+                    "GET",
+                    "POST"
+                  ]
+                },
+                "form": {
+                  "type": "object",
+                  "description": "Sent as a form, with POST. Values are filled in like url."
+                },
+                "json": {
+                  "type": "object",
+                  "description": "Sent as JSON, with POST. Values are filled in like url."
+                },
+                "headers": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "read": {
+                  "enum": [
+                    "html",
+                    "json"
+                  ],
+                  "description": "What the site answers with."
+                },
+                "follow": {
+                  "description": "Leads to the page that is really meant, such as \"iframe@src\".",
+                  "$ref": "#/$defs/field"
+                },
+                "script": {
+                  "type": "string",
+                  "description": "A regular expression whose first group is JSON inside the page."
+                },
+                "root": {
+                  "type": "string",
+                  "description": "A selector that everything else is searched in."
+                },
+                "items": {
+                  "type": "string",
+                  "description": "One for each episode or chapter."
+                },
+                "id": {
+                  "description": "Default: \"a@href\".",
+                  "$ref": "#/$defs/field"
+                },
+                "title": {
+                  "description": "Default: \"a\".",
+                  "$ref": "#/$defs/field"
+                },
+                "number": {
+                  "description": "Default: the number in the title.",
+                  "$ref": "#/$defs/field"
+                },
+                "date": {
+                  "description": "When it came out. Most ways to write a date are understood.",
+                  "$ref": "#/$defs/field"
+                },
+                "dateFormat": {
+                  "type": "string",
+                  "description": "For the others, such as \"dd/MM/yyyy\" or \"d MMMM yyyy\"."
+                },
+                "next": {
+                  "type": "string",
+                  "description": "Something that is only there when another page follows."
+                },
+                "order": {
+                  "enum": [
+                    "newest-first",
+                    "oldest-first"
+                  ],
+                  "description": "Default: found out from the numbers."
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "items"
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "pages": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "description": "The address, after baseUrl. {page}, {query}, {type}, {language}, {id}, {server}, {offset}, {index} and {settings.name} are filled in. For browse, an object with \"popular\" and \"latest\" works too.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "popular": {
+                  "type": "string"
+                },
+                "latest": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "popular",
+                "latest"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "method": {
+          "enum": [
+            "GET",
+            "POST"
+          ]
+        },
+        "form": {
+          "type": "object",
+          "description": "Sent as a form, with POST. Values are filled in like url."
+        },
+        "json": {
+          "type": "object",
+          "description": "Sent as JSON, with POST. Values are filled in like url."
+        },
+        "headers": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "read": {
+          "enum": [
+            "html",
+            "json"
+          ],
+          "description": "What the site answers with."
+        },
+        "follow": {
+          "description": "Leads to the page that is really meant, such as \"iframe@src\".",
+          "$ref": "#/$defs/field"
+        },
+        "script": {
+          "type": "string",
+          "description": "A regular expression whose first group is JSON inside the page."
+        },
+        "root": {
+          "type": "string",
+          "description": "A selector that everything else is searched in."
+        },
+        "items": {
+          "type": "string",
+          "description": "One for each page."
+        },
+        "image": {
+          "description": "Default: its image address, also when it loads late.",
+          "$ref": "#/$defs/field"
+        }
+      },
+      "additionalProperties": false
+    },
+    "servers": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "description": "The address, after baseUrl. {page}, {query}, {type}, {language}, {id}, {server}, {offset}, {index} and {settings.name} are filled in. For browse, an object with \"popular\" and \"latest\" works too.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "popular": {
+                  "type": "string"
+                },
+                "latest": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "popular",
+                "latest"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "method": {
+          "enum": [
+            "GET",
+            "POST"
+          ]
+        },
+        "form": {
+          "type": "object",
+          "description": "Sent as a form, with POST. Values are filled in like url."
+        },
+        "json": {
+          "type": "object",
+          "description": "Sent as JSON, with POST. Values are filled in like url."
+        },
+        "headers": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "read": {
+          "enum": [
+            "html",
+            "json"
+          ],
+          "description": "What the site answers with."
+        },
+        "follow": {
+          "description": "Leads to the page that is really meant, such as \"iframe@src\".",
+          "$ref": "#/$defs/field"
+        },
+        "script": {
+          "type": "string",
+          "description": "A regular expression whose first group is JSON inside the page."
+        },
+        "root": {
+          "type": "string",
+          "description": "A selector that everything else is searched in."
+        },
+        "items": {
+          "type": "string",
+          "description": "One for each server."
+        },
+        "id": {
+          "description": "Given to streams as {server}.",
+          "$ref": "#/$defs/field"
+        },
+        "name": {
+          "description": "Such as \"Server 1\".",
+          "$ref": "#/$defs/field"
+        },
+        "audio": {
+          "description": "Something with sub, dub or raw in it.",
+          "$ref": "#/$defs/field"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "items",
+        "id"
+      ]
+    },
+    "streams": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "description": "The address, after baseUrl. {page}, {query}, {type}, {language}, {id}, {server}, {offset}, {index} and {settings.name} are filled in. For browse, an object with \"popular\" and \"latest\" works too.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "popular": {
+                  "type": "string"
+                },
+                "latest": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "popular",
+                "latest"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "method": {
+          "enum": [
+            "GET",
+            "POST"
+          ]
+        },
+        "form": {
+          "type": "object",
+          "description": "Sent as a form, with POST. Values are filled in like url."
+        },
+        "json": {
+          "type": "object",
+          "description": "Sent as JSON, with POST. Values are filled in like url."
+        },
+        "headers": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "read": {
+          "enum": [
+            "html",
+            "json"
+          ],
+          "description": "What the site answers with."
+        },
+        "follow": {
+          "description": "Leads to the page that is really meant, such as \"iframe@src\".",
+          "$ref": "#/$defs/field"
+        },
+        "script": {
+          "type": "string",
+          "description": "A regular expression whose first group is JSON inside the page."
+        },
+        "root": {
+          "type": "string",
+          "description": "A selector that everything else is searched in."
+        },
+        "items": {
+          "type": "string",
+          "description": "One for each quality. Without items and file, every video address on the page is taken."
+        },
+        "file": {
+          "description": "The address of the video.",
+          "$ref": "#/$defs/field"
+        },
+        "label": {
+          "description": "Such as \"1080p\".",
+          "$ref": "#/$defs/field"
+        },
+        "height": {
+          "description": "Default: the number in the label.",
+          "$ref": "#/$defs/field"
+        },
+        "subtitles": {
+          "type": "object",
+          "properties": {
+            "items": {
+              "type": "string",
+              "description": "One for each language."
+            },
+            "file": {
+              "$ref": "#/$defs/field"
+            },
+            "label": {
+              "$ref": "#/$defs/field"
+            },
+            "language": {
+              "$ref": "#/$defs/field"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "items",
+            "file"
+          ]
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "$defs": {
+    "field": {
+      "description": "Where to find a value: \"selector@attribute | filter:argument\" on a page, \"path.to.value\" in JSON. A list is tried in order.",
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        }
+      ]
+    }
+  }
+}

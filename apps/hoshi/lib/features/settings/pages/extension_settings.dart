@@ -1,13 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:source_api/source_api.dart' show MediaType;
+import 'package:source_api/source_api.dart'
+    show MediaType, knownLanguages, languageName;
 
 import '../../../app/router.dart';
 import '../../../core/preferences/preferences.dart';
 import '../../../core/sources/source_providers.dart';
 import '../../../core/tracking/source_match.dart';
 import '../../extensions/extension_providers.dart';
+import '../../extensions/language_sheet.dart';
 import '../../extensions/repositories_sheet.dart';
 import '../settings_widgets.dart';
 
@@ -18,7 +20,8 @@ class ExtensionSettingsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final installed = ref.watch(installedExtensionsProvider).value ?? const [];
     final repositories = ref.watch(repositoriesProvider).value ?? const [];
-    final updates = ref.watch(availableUpdatesProvider).length;
+    final updates = ref.watch(newUpdatesProvider).length;
+    final language = ref.setting(Settings.contentLanguage);
     return SettingsScaffold(
       title: 'Extensions',
       children: [
@@ -28,6 +31,32 @@ class ExtensionSettingsPage extends ConsumerWidget {
           note:
               'For titles you have not opened before. On the page of a title '
               'you can choose another one.',
+        ),
+        SettingsSection(
+          'Language',
+          [
+            LinkRow(
+              'Begin with',
+              subtitle: language.isEmpty
+                  ? 'The language of this device'
+                  : languageName(language),
+              onTap: () async {
+                final chosen = await pickLanguage(
+                  context,
+                  title: 'Begin with',
+                  languages: ['', ...knownLanguages],
+                  names: {'': 'The language of this device'},
+                  current: language,
+                );
+                if (chosen != null) {
+                  await ref.change(Settings.contentLanguage, chosen);
+                }
+              },
+            ),
+          ],
+          note:
+              'For extensions you install from now on, where they offer it. '
+              'Each has its own choice on its page.',
         ),
         SettingsSection('Manage', [
           LinkRow(
@@ -48,8 +77,8 @@ class ExtensionSettingsPage extends ConsumerWidget {
             Settings.updateExtensions,
             'Update extensions automatically',
             subtitle:
-                'One that wants to contact more sites than before '
-                'waits for you',
+                'Off, Hoshi tells you and you decide. An update that wants to '
+                'contact more sites always waits for you',
           ),
         ]),
       ],

@@ -1,91 +1,225 @@
 # Write an extension
 
-An extension is a folder in `extensions/` with two files. `tsukimi` is a
-complete example that covers anime and manga in about 120 lines. `archive` uses
-a JSON API, and `peppercarrot` a site that publishes its comic for reuse.
+An extension tells Hoshi how to read one site. Most need no code: you describe
+the site in a file, and Hoshi's shared reader does the rest. It covers anime and
+manga, sites made of HTML pages and sites with a JSON API.
 
-## 1. manifest.json
+## Start
+
+```bash
+dart run extension_cli:create example https://example.com manga
+```
+
+This makes a folder with two files:
+
+| File | What it says |
+| --- | --- |
+| `extensions/sources/example/manifest.json` | What the extension is: name, version, languages, the sites it may contact |
+| `extensions/sources/example/site.json` | Where on the site everything is |
+
+Editors such as VS Code complete and check both, because each names its schema
+at the top. A third file, `main.js`, is only for what a description cannot say.
+
+See what the app would get, from the real site, as often as you like:
+
+```bash
+tools/try_extension.sh example "words to search for"
+```
+
+## site.json
 
 ```json
 {
-  "id": "example",
-  "name": "Example",
-  "version": 1,
-  "apiVersion": 1,
-  "language": "en",
-  "types": ["manga"],
-  "hosts": ["example.com", "*.example-cdn.com"],
-  "minRequestIntervalMs": 500
+  "$schema": "../../schema/site.schema.json",
+  "baseUrl": "https://example.com",
+  "headers": { "Referer": "{base}/" },
+  "browse": {
+    "url": { "popular": "/manga?sort=views&page={page}", "latest": "/manga?page={page}" },
+    "items": ".card",
+    "title": "h3",
+    "next": "a.next"
+  },
+  "search": { "url": "/search?q={query}&page={page}" },
+  "details": {
+    "title": "h1",
+    "cover": ".cover img@src",
+    "description": ".synopsis",
+    "status": ".status",
+    "genres": ".genres a",
+    "units": { "items": ".chapters li", "date": "time@datetime" }
+  },
+  "pages": { "items": ".reader img" }
 }
 ```
 
-- `id` must match the folder name and never change: libraries refer to it.
-- `hosts` lists the sites the script may contact. People see it before
-  installing.
-- `types` can hold `"anime"`, `"manga"` or both.
-- `settings` (optional) declares options that the app shows as a form. Types
-  are `text`, `url`, `toggle` and `select`; see `tsukimi/manifest.json`.
+| Part | For |
+| --- | --- |
+| `browse` | The popular and the latest titles |
+| `search` | Takes over from `browse` whatever it does not say itself |
+| `details` | The page of a title. `units` are its episodes or chapters |
+| `pages` | The images of a chapter |
+| `servers` | The places an episode can be watched, if there are several |
+| `streams` | The videos of an episode: qualities and subtitles |
 
-## 2. main.js
+`browse`, `search` and `details` can say what is different for one type:
+`"browse": { "items": ".card", "anime": { "url": "/shows" }, "manga": { "url": "/comics" } }`.
+
+### Finding a value
+
+On a page, a value is a CSS selector, an optional attribute, and what to do with
+it: `"a.title@href | regex:/manga/(\\d+)"`. In JSON it is a path:
+`"attributes.title.en"`.
+
+- Without an attribute you get the text. `@href` and `@src` become complete
+  addresses. `@raw` and `@html` give the text as written, and the HTML.
+- `""` or `"@href"` means the item itself.
+- A list is tried in order: `["title.en", "title.ja"]`.
+- `"=text"` is that text.
+
+After a `|`, with spaces around it:
+
+| Filter | Does |
+| --- | --- |
+| `regex:PATTERN` | Keeps the first group, or the match |
+| `replace:PATTERN=>TEXT` | Replaces every match |
+| `format:/read/{value}` | Puts the value into a text |
+| `default:TEXT` | Is used when nothing was found |
+| `date:dd/MM/yyyy`, `number` | Reads a date or a number |
+| `base64`, `decode`, `html` | Undoes base64 or `%20`, or removes HTML tags |
+| `lower`, `upper`, `trim`, `path`, `absolute` | What they say |
+
+You can leave out what is usual. The link is found by itself, and so are images
+that load late, the number in "Vol. 2 Ch. 10.5", dates such as "3 days ago" and
+"Apr 30, 2026", the words for ongoing and completed, and whether the newest
+chapter comes first.
+
+### Asking the site
+
+These work in every part:
+
+| Name | Does |
+| --- | --- |
+| `url` | The address. `{page}`, `{query}`, `{type}`, `{language}`, `{id}`, `{server}`, `{offset}` and `{settings.name}` are filled in. Default: `{id}` |
+| `form`, `json` | Sends a form or JSON, with POST |
+| `headers` | Headers for this request |
+| `read: "json"` | The answer is JSON. Can also stand at the top, for the whole site |
+| `script` | A regular expression. Its first group is JSON inside the page |
+| `follow` | Goes on to another page first, such as `"iframe@src"` |
+
+Cookies are kept between requests while the extension is in use.
+
+### Servers and qualities
+
+```json
+"servers": {
+  "items": ".servers button",
+  "id": "@data-player",
+  "name": "",
+  "audio": "@data-audio"
+},
+"streams": {
+  "url": "{server}",
+  "script": "sources = (\\[.*?\\]);",
+  "items": "",
+  "file": "file",
+  "label": "label"
+}
+```
+
+The app lists the servers and qualities in the player. It remembers the choice
+for the next episode, passes over servers that do not answer, and uses the same
+order for downloads. So keep `name` the same between episodes, and leave picking
+a quality to the app. With an empty `"streams": {}`, every `.m3u8` and `.mp4`
+address on the page is taken.
+
+### Languages
+
+List them in the manifest, and use `{language}` in `site.json`:
+
+```json
+"language": "all",
+"languages": ["en", "fr", "pt-br"]
+```
+
+The app asks which one when people install the extension, and lets them change it
+later. If the site has other names for them, add
+`"languageCodes": { "pt-br": "pt_BR" }`. If each has its own address, `baseUrl`
+can be `{ "en": "https://…", "fr": "https://…" }`.
+
+### Sites that are made alike
+
+Many sites run on the same software. Describe that once in
+`extensions/templates/name.json`; every site then only says what is different:
+
+```json
+{ "template": "name", "baseUrl": "https://another.example.com" }
+```
+
+`null` takes something out that the template has. A repair in the template
+repairs all of them. `sources/tsukimi` is made this way, for both types, with
+servers and three languages.
+
+## main.js, for the rest
+
+Beside a `site.json`, a script can replace one part and keep the others:
 
 ```js
-/// <reference path="../hoshi.d.ts" />
+/// <reference path="../../hoshi.d.ts" />
 
 registerSource({
-  async browse({ listing, type, page }) {
-    const response = await http.get('https://example.com/manga', { query: { page } });
-    const document = response.document();
-    return {
-      entries: document.select('.card').map((card) => ({
-        id: card.selectOne('a').attr('href'),
-        type,
-        title: card.selectOne('h3').text,
-        cover: card.selectOne('img').absUrl('src'),
-      })),
-      hasNextPage: document.selectOne('a.next') !== null,
-    };
+  ...site,
+  async pages({ id }) {
+    const response = await http.post('https://example.com/api', { json: { id } });
+    return response.json().images.map((url) => ({ url }));
   },
-  async search({ query, type, page }) { /* same shape as browse */ },
-  async details({ id, type }) { /* title, description, units… */ },
-  async pages({ id }) { /* [{ url, headers }] for a chapter */ },
-  async streams({ id }) { /* [{ url, label, headers, subtitles }] for an episode */ },
 });
 ```
 
-`extensions/hoshi.d.ts` describes everything you can use, and most editors read
-it for completion. There is no `fetch`, `document` or `window`.
+Without a `site.json`, it does everything. `archive` and `peppercarrot` are
+examples. `extensions/hoshi.d.ts` describes all you can use, and most editors
+read it. There is no `fetch`, `document` or `window`.
 
-## 3. Publish it
+## manifest.json
+
+- `id` is the name of the folder. Never change it: libraries refer to it.
+- `hosts` lists the only sites the extension may contact. People see it before
+  they install.
+- `types` can hold `"anime"`, `"manga"` or both.
+- `settings` declares options that the app shows as a form: `text`, `url`,
+  `toggle` and `select`. Languages and qualities do not belong there.
+
+## Publish it
 
 ```bash
 dart run extension_cli:build_index
 ```
 
-This checks every manifest and writes `extensions/index.json`. Run it after
-each change, because the index holds a checksum of the script. To release an
-update, raise `version` as well; the app offers it to everyone who has the
-extension.
+This checks everything and writes `extensions/index.json` and
+`extensions/built`, which the app downloads. When something changed that people
+already have, it asks for a higher version. Give it one, for every extension that
+needs it, with a line about what changed:
+
+```bash
+dart run extension_cli:build_index --bump "Search works again"
+```
+
+The app then tells people about the update and shows them that line. They choose
+between updating and keeping what they have.
 
 While `practice_site:serve` runs, the repository is at
 `http://localhost:8080/extensions/index.json`. On GitHub, use the raw address of
-`index.json` (the repository has to be public).
+`index.json`; the repository has to be public.
 
-## Obstacles, and how the example handles them
+## Obstacles
 
 | What you see | What to do |
 | --- | --- |
-| Images are blank placeholders | Loaded lazily: read `data-src`, not `src` |
 | Images or video fail with 403 | Send the header the site expects, usually `Referer`, in `headers` |
-| The video address is not in the HTML | Find it in a `<script>` using `rawText` and a regular expression |
-| Chapters come newest first | Reverse them; the app expects reading order |
-| The page is empty | It is filled in by JavaScript. Look in the browser's Network tab for the JSON request, and call that |
+| The video address is not in the HTML | It is in a script: use `script`, or an empty `streams` |
+| The player is a page of its own | `"follow": "iframe@src"` |
+| The page is empty | JavaScript fills it in. Find the JSON request in the browser's Network tab, and use that with `read: "json"` |
+| A selector is refused | Only standard CSS works, without extras such as `:contains` |
 
-Keep in mind:
-
-- Ids can be anything you can turn back into a request. Paths are a good choice,
-  as they survive a change of domain.
-- Elements are valid only during the call that produced them. Keep text, not
-  elements.
-- Selectors are standard CSS, without jQuery extras such as `:contains`.
-- `throw new Error('…')` with a clear sentence: people see exactly that text.
-- `log(…)` prints to the console of `flutter run`.
+In a script, elements are valid only during the call that produced them, and
+`throw new Error('…')` shows people exactly that text. `log(…)` prints while you
+try the extension.

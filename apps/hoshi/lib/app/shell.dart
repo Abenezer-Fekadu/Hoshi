@@ -13,6 +13,7 @@ import '../core/updates/updates.dart';
 import '../core/widgets/message_view.dart';
 import '../core/widgets/motion.dart';
 import '../features/extensions/extension_providers.dart';
+import '../features/extensions/extension_updates.dart';
 import '../features/updates/update_sheet.dart';
 import 'dock.dart';
 import 'theme.dart';
@@ -42,6 +43,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   void _resumed() {
     ref.read(progressSyncProvider).send().ignore();
     announceUpdates(context, ref).ignore();
+    announceExtensionUpdates(context, ref);
   }
 
   @override
@@ -119,6 +121,9 @@ class _AppShellState extends ConsumerState<AppShell> {
   Widget build(BuildContext context) {
     ref
       ..listen(signInProvider(ref.watch(mainTrackerProvider).id), _greet)
+      ..listen(newUpdatesProvider, (_, _) {
+        announceExtensionUpdates(context, ref);
+      })
       ..listen(signInReturnProvider, (_, now) {
         if (now case AsyncError(:final error)) {
           showMessage(context, errorMessage(error));
@@ -126,7 +131,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       })
       ..watch(downloadResumerProvider)
       ..watch(extensionUpdaterProvider);
-    final updates = ref.watch(availableUpdatesProvider).length;
+    final updates = ref.watch(newUpdatesProvider).length;
     final media = MediaQuery.of(context);
     final typing = media.viewInsets.bottom > 0;
     final hidden = typing || (_tucked && !media.accessibleNavigation);

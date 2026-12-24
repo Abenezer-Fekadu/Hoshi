@@ -197,11 +197,10 @@ class _DockState extends State<Dock> with SingleTickerProviderStateMixin {
               children: [
                 SizedBox(
                   width: _itemWidth,
-                  child: Badge.count(
-                    count: item.badge,
-                    isLabelVisible: item.badge > 0,
-                    offset: const Offset(-8, -4),
-                    child: Center(
+                  child: Center(
+                    child: Badge.count(
+                      count: item.badge,
+                      isLabelVisible: item.badge > 0,
                       child: Icon(
                         selected ? item.selectedIcon : item.icon,
                         color: color,

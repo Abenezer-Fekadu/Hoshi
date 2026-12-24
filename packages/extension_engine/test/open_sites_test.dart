@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:extension_cli/bundle.dart';
 import 'package:extension_engine/extension_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -14,14 +15,13 @@ void main() {
     Object? Function(Uri url) answer, {
     Map<String, String> settings = const {},
   }) {
-    final folder = '../../extensions/$id';
-    final manifest = SourceManifest.fromJson(
-      jsonDecode(File('$folder/manifest.json').readAsStringSync()),
-    );
+    final (:manifest, :script) = Bundler(
+      Directory('../../extensions'),
+    ).bundle(id);
     final source = JsMediaSource.load(
       manifest: manifest,
-      script: File('$folder/main.js').readAsStringSync(),
-      settings: {...manifest.defaultSettings, ...settings},
+      script: script,
+      settings: settings,
       client: MockClient(
         (request) async => http.Response.bytes(
           utf8.encode(jsonEncode(answer(request.url))),

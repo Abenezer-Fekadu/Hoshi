@@ -84,14 +84,27 @@ interface Stream extends RemoteFile {
   subtitles?: (RemoteFile & { label: string; language?: string })[];
 }
 
+interface Server {
+  /** Given back to streams(). Often the address of the player. */
+  id: string;
+  /** Such as "Server 1". Keep it the same between episodes. */
+  name: string;
+  audio?: 'sub' | 'dub' | 'raw';
+}
+
 interface Source {
   browse(args: { listing: 'popular' | 'latest'; type: MediaType; page: number }): Promise<EntryPage>;
   search(args: { query: string; type: MediaType; page: number }): Promise<EntryPage>;
   details(args: { id: string; type: MediaType }): Promise<Details>;
   /** Required when the manifest lists "manga". */
   pages?(args: { id: string }): Promise<RemoteFile[]>;
-  /** Required when the manifest lists "anime". Best stream first. */
-  streams?(args: { id: string }): Promise<Stream[]>;
+  /** For sites that offer an episode in several places. Best one first. */
+  servers?(args: { id: string }): Promise<Server[]>;
+  /**
+   * Required when the manifest lists "anime". Best stream first. "server" is
+   * the id of the chosen server, and missing when there are no servers().
+   */
+  streams?(args: { id: string; server?: string }): Promise<Stream[]>;
 }
 
 /** Call this once, at the top level of main.js. */
@@ -105,7 +118,19 @@ declare const http: {
 declare function parseHtml(text: string, baseUrl?: string): Element;
 declare function resolveUrl(base: string, path: string): string;
 
-/** Values of the settings declared in the manifest. Toggles are "true"/"false". */
+/**
+ * What your site.json describes, when there is one. A main.js beside it can
+ * replace a part: registerSource({ ...site, async pages({ id }) { … } })
+ */
+declare const site: Source;
+
+/** Turns the contents of a site.json into a source. */
+declare function defineSite(config: object): Source;
+
+/**
+ * Values of the settings declared in the manifest. Toggles are "true"/"false".
+ * "language" is the chosen one of the manifest's "languages".
+ */
 declare const settings: Readonly<Record<string, string>>;
 
 /** Shown in the console while developing. */

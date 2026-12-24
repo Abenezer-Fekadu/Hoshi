@@ -7,12 +7,22 @@ import '../../app/theme.dart';
 import '../../core/sources/extension_service.dart';
 import '../../core/widgets/floating_sheet.dart';
 import '../../core/widgets/message_view.dart';
+import 'extension_providers.dart';
 
 /// "Anime and manga"
 String typesLabel(SourceManifest manifest) {
   final text = manifest.types.map((type) => type.name).join(' and ');
   return text[0].toUpperCase() + text.substring(1);
 }
+
+/// "Français" or "6 languages"
+String languagesLabel(SourceManifest manifest) =>
+    switch (manifest.languages.length) {
+      0 when manifest.language == 'all' => 'many languages',
+      0 => languageName(manifest.language),
+      1 => languageName(manifest.languages.single),
+      final count => '$count languages',
+    };
 
 class ExtensionBadge extends StatelessWidget {
   const ExtensionBadge(this.manifest, {super.key, this.size = 44});
@@ -51,9 +61,13 @@ class ExtensionTile extends StatelessWidget {
     this.trailing,
     this.onTap,
     this.dimmed = false,
+    this.language,
   });
 
   final SourceManifest manifest;
+
+  /// The one that was chosen, if there is a choice.
+  final String? language;
   final Widget? trailing;
   final VoidCallback? onTap;
   final bool dimmed;
@@ -69,7 +83,8 @@ class ExtensionTile extends StatelessWidget {
         title: Text(manifest.name),
         titleTextStyle: Theme.of(context).textTheme.titleMedium,
         subtitle: Text(
-          '${typesLabel(manifest)}, ${manifest.language == 'all' ? 'many languages' : manifest.language.toUpperCase()}, '
+          '${typesLabel(manifest)}, '
+          '${language == null ? languagesLabel(manifest) : languageName(language!)}, '
           'version ${manifest.version}',
         ),
         trailing: trailing,
@@ -79,22 +94,16 @@ class ExtensionTile extends StatelessWidget {
   );
 }
 
-/// Installs or updates an extension and shows progress in place.
+/// Asks before installing an extension, and shows progress in place.
 class InstallButton extends ConsumerStatefulWidget {
   const InstallButton({
     super.key,
     required this.listing,
     required this.repositoryUrl,
-    required this.label,
-    this.confirm = false,
   });
 
   final ExtensionListing listing;
   final String repositoryUrl;
-  final String label;
-
-  /// Show what the extension may do before installing it.
-  final bool confirm;
 
   @override
   ConsumerState<InstallButton> createState() => _InstallButtonState();
@@ -105,15 +114,19 @@ class _InstallButtonState extends ConsumerState<InstallButton> {
 
   Future<void> _install() async {
     final manifest = widget.listing.manifest;
-    if (widget.confirm) {
-      final accepted = await showFloatingSheet<bool>(
-        context,
-        title: 'Install ${manifest.name}?',
-        icon: Icons.extension_rounded,
-        builder: (_) => _InstallQuestion(manifest),
-      );
-      if (accepted != true || !mounted) return;
-    }
+    final language = await showFloatingSheet<String>(
+      context,
+      title: 'Install ${manifest.name}?',
+      icon: Icons.extension_rounded,
+      builder: (_) => _InstallQuestion(
+        manifest,
+        manifest.settingsWith(
+          const {},
+          preferredLanguage: ref.read(contentLanguageProvider),
+        )[SourceManifest.languageKey],
+      ),
+    );
+    if (language == null || !mounted) return;
     setState(() => _busy = true);
     // The row holding this button goes away on success, so show the message
     // from the page around it.
@@ -122,10 +135,8 @@ class _InstallButtonState extends ConsumerState<InstallButton> {
     try {
       await ref
           .read(extensionServiceProvider)
-          .install(widget.listing, widget.repositoryUrl);
-      message = widget.confirm
-          ? '${manifest.name} is installed'
-          : '${manifest.name} is up to date';
+          .install(widget.listing, widget.repositoryUrl, language: language);
+      message = '${manifest.name} is installed';
     } on SourceException catch (error) {
       message = errorMessage(error);
     }
@@ -141,36 +152,61 @@ class _InstallButtonState extends ConsumerState<InstallButton> {
             dimension: 18,
             child: CircularProgressIndicator(strokeWidth: 2.5),
           )
-        : Text(widget.label),
+        : const Text('Install'),
   );
 }
 
-class _InstallQuestion extends StatelessWidget {
-  const _InstallQuestion(this.manifest);
+/// Answers with the chosen language, or an empty text if there is no choice.
+class _InstallQuestion extends StatefulWidget {
+  const _InstallQuestion(this.manifest, this.language);
 
   final SourceManifest manifest;
+  final String? language;
 
   @override
-  Widget build(BuildContext context) => SheetBody(
-    actions: [
-      OutlinedButton(
-        onPressed: () => Navigator.pop(context, false),
-        child: const Text('Cancel'),
-      ),
-      FilledButton(
-        onPressed: () => Navigator.pop(context, true),
-        child: const Text('Install'),
-      ),
-    ],
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 16,
-      children: [
-        if (manifest.description != null) Text(manifest.description!),
-        HostList(HostPolicy.forManifest(manifest, const {})),
+  State<_InstallQuestion> createState() => _InstallQuestionState();
+}
+
+class _InstallQuestionState extends State<_InstallQuestion> {
+  late var _language = widget.language;
+
+  @override
+  Widget build(BuildContext context) {
+    final manifest = widget.manifest;
+    return SheetBody(
+      actions: [
+        OutlinedButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _language ?? ''),
+          child: const Text('Install'),
+        ),
       ],
-    ),
-  );
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 16,
+        children: [
+          if (manifest.description != null) Text(manifest.description!),
+          if (manifest.languages.length > 1)
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final code in manifest.languages)
+                  ChoiceChip(
+                    label: Text(languageName(code)),
+                    selected: code == _language,
+                    onSelected: (_) => setState(() => _language = code),
+                  ),
+              ],
+            ),
+          HostList(HostPolicy.forManifest(manifest, const {})),
+        ],
+      ),
+    );
+  }
 }
 
 /// Says which sites an extension can contact.

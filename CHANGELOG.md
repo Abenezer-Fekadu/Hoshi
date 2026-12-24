@@ -3,6 +3,22 @@
 Each version's part of this file becomes its release notes, in the app and on
 GitHub. Write for the people who use the app.
 
+## 0.4.0
+
+- **Marking an episode is clear now.** The plus on a poster is gone. In its place
+  is an empty tick next to what comes next, such as "Ep. 5". Tap it to mark that
+  one as watched or read. The page of a title says it in full.
+- **Choose the server and the quality in the player**, also between subtitled and
+  dubbed. Your choice counts for the next episode, and when a server does not
+  work, Hoshi tries another. Begin with 1080p, 720p or 480p if you like.
+- **Choose the language of an extension** when you install it, on its page, or in
+  the menu on the page of a title.
+- **You decide about extension updates.** Hoshi tells you about a new version and
+  shows what changed. Update, or keep the one you have.
+- **Extensions are far easier to make.** Describe a site in one file, for anime
+  and manga, and share that between sites that are alike.
+- **The newest Lumen Player**, with the details of a video in its menu.
+
 ## 0.3.0
 
 - **Much more about every title.** Watch the trailer, meet the characters, and

@@ -156,6 +156,39 @@ class SubtitleTrack {
   final String? language;
 }
 
+/// What is spoken in a video, compared with the original.
+enum VideoAudio {
+  sub('Subtitled'),
+  dub('Dubbed'),
+  raw('Original');
+
+  const VideoAudio(this.label);
+
+  final String label;
+}
+
+/// A place that hosts an episode. Its [VideoStream]s are asked for only once
+/// it is chosen, because each place usually costs a request or two.
+class VideoServer {
+  const VideoServer({required this.id, required this.name, this.audio});
+
+  factory VideoServer.fromJson(Object? value) {
+    final json = asJson(value, 'server');
+    return VideoServer(
+      id: json.string('id'),
+      name: json.string('name'),
+      audio: VideoAudio.values.asNameMap()[json['audio']],
+    );
+  }
+
+  /// Belongs to one episode. [label] is what stays the same between them.
+  final String id;
+  final String name;
+  final VideoAudio? audio;
+
+  String get label => audio == null ? name : '$name, ${audio!.label}';
+}
+
 /// One playable version of an episode.
 class VideoStream {
   const VideoStream({
@@ -167,13 +200,19 @@ class VideoStream {
 
   factory VideoStream.fromJson(Object? value) {
     final json = asJson(value, 'stream');
+    final label = json.string('label');
     return VideoStream(
       file: RemoteFile.fromJson(value),
-      label: json.string('label'),
-      height: json.numberOrNull('height')?.toInt(),
+      label: label,
+      height:
+          json.numberOrNull('height')?.toInt() ??
+          int.tryParse(_height.firstMatch(label)?[1] ?? ''),
       subtitles: json.list('subtitles').map(SubtitleTrack.fromJson).toList(),
     );
   }
+
+  /// "1080p" says how tall a video is.
+  static final _height = RegExp(r'\b(\d{3,4})p', caseSensitive: false);
 
   final RemoteFile file;
   final String label;

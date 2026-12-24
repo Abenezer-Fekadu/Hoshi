@@ -31,7 +31,7 @@ class JsMediaSource implements MediaSource {
         '${manifest.name} needs a different version of Hoshi.',
       );
     }
-    final values = {...manifest.defaultSettings, ...settings};
+    final values = manifest.settingsWith(settings);
     final httpClient = client ?? http.Client();
     final source = JsMediaSource._(
       manifest,
@@ -69,6 +69,7 @@ class JsMediaSource implements MediaSource {
 
   final _disposed = Completer<Never>();
   var _callsInFlight = 0;
+  var _hasServers = false;
 
   void _start(
     String script,
@@ -113,14 +114,21 @@ class JsMediaSource implements MediaSource {
       if (manifest.types.contains(MediaType.manga)) 'pages',
       if (manifest.types.contains(MediaType.anime)) 'streams',
     ];
-    final missing = _runtime.eval('__missing(${jsonEncode(required)})');
-    if (missing is! String) {
+    final names = _missing(required);
+    if (names == null) {
       throw const FormatException('The script never called registerSource()');
     }
-    final names = jsonDecode(missing) as List<Object?>;
+    _hasServers = _missing(const ['servers'])!.isEmpty;
     if (names.isNotEmpty) {
       throw FormatException('Missing functions: ${names.join(', ')}');
     }
+  }
+
+  /// Those of [functions] that the script does not have. Null when it did not
+  /// register at all.
+  List<Object?>? _missing(List<String> functions) {
+    final missing = _runtime.eval('__missing(${jsonEncode(functions)})');
+    return missing is String ? jsonDecode(missing) as List<Object?> : null;
   }
 
   Future<Map<String, Object?>> _send(Map<Object?, Object?> request) =>
@@ -162,8 +170,16 @@ class JsMediaSource implements MediaSource {
       _call('pages', {'id': unitId}, _listOf(RemoteFile.fromJson));
 
   @override
-  Future<List<VideoStream>> streams(String unitId) =>
-      _call('streams', {'id': unitId}, _listOf(VideoStream.fromJson));
+  Future<List<VideoServer>> servers(String unitId) => _hasServers
+      ? _call('servers', {'id': unitId}, _listOf(VideoServer.fromJson))
+      : Future.value(const []);
+
+  @override
+  Future<List<VideoStream>> streams(String unitId, {String? server}) => _call(
+    'streams',
+    {'id': unitId, 'server': ?server},
+    _listOf(VideoStream.fromJson),
+  );
 
   static List<T> Function(Object?) _listOf<T>(T Function(Object?) parse) =>
       (value) => value is List

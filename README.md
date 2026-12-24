@@ -99,6 +99,11 @@ URL. AniList then shows a code to paste.
 | Pepper&Carrot | A free comic by David Revoy (CC BY) |
 | Tsukimi | The practice site, for development |
 
+Most sites need no code: an extension describes where things are in a
+`site.json`. It can offer several languages, servers and qualities. Hoshi tells
+people about updates, and they decide whether to install them. See
+[Write an extension](docs/writing-extensions.md).
+
 Extensions made for Mihon, such as those of Keiyoushi, cannot be installed. They
 are Android programs written against Mihon's own code; Hoshi runs scripts, so
 that the same extension works on every platform.
@@ -149,9 +154,9 @@ an update signed with the same key, so without it nobody can update.
 | `packages/tracker_api` | What a catalogue and a tracker are, and the AniList one. Pure Dart |
 | `packages/source_api` | The contract every source fulfils. Pure Dart |
 | `packages/extension_engine` | Runs extensions in a sandbox, and installs them |
-| `extensions` | The extensions, and the index that makes them a repository |
+| `extensions` | The extensions in `sources`, what they share in `lib` and `templates`, and what the app downloads: `index.json` and `built` |
 | `tools/practice_site` | The website the Tsukimi extension scrapes, and a stand-in for AniList |
-| `tools/extension_cli` | Checks extensions and builds `extensions/index.json` |
+| `tools/extension_cli` | Starts extensions, checks them and builds the index |
 
 - [How it fits together](docs/architecture.md)
 - [Write an extension](docs/writing-extensions.md)

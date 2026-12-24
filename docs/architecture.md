@@ -96,8 +96,8 @@ you got. All of that is in `features/player`:
 - `episode_playlist.dart` gives Lumen every episode of a title by name only.
   Lumen asks for the actual video just before it plays one, and the extension is
   called then, because such links often expire.
-- `player_page.dart` sets Lumen's colours and options, adds the quality button,
-  and saves progress to the library.
+- `player_page.dart` sets Lumen's colours and options, adds the button for
+  servers and qualities, goes on to another server when one fails, and saves progress to the library.
 - `desktop_engine.dart` lets Lumen run on Linux and Windows, on mpv. Elsewhere
   Lumen uses the system's own player.
 
@@ -180,6 +180,32 @@ Flutter apps are compiled ahead of time, so they cannot load new Dart code.
 Mihon can install Android packages, but only on Android. A script in an
 embedded engine works the same on every platform.
 
+## What an extension is made of
+
+What people download is one script and a manifest. The script is put together by
+`extension_cli:build_index`:
+
+```
+extensions/lib/site.js            reads any site from a description of it
+extensions/templates/<name>.json  what sites of one kind have in common
+extensions/sources/<id>/site.json the site itself, on top of its template
+extensions/sources/<id>/main.js   code, for what is left
+        └──► extensions/built/<id>.js and extensions/index.json
+```
+
+So the app needs to know nothing about descriptions, and an extension keeps
+working as it was tested until its next version. Since a change in the shared
+parts changes every extension, `build_index` insists on a higher version for
+each one that came out different.
+
+Languages, servers and qualities are part of the contract and not settings of
+one extension, so that the app can offer them the same way everywhere. An app
+from before 0.4.0 can run these extensions too: it takes the first server and
+English.
+
+An update is never forced. `newUpdatesProvider` leaves out versions the person
+has turned down, and `announceExtensionUpdates` mentions each only once.
+
 ## What an extension cannot do
 
 - Contact a host that is not in its manifest or its settings. Redirects are
@@ -214,6 +240,7 @@ is the only store, and screens watch it, so a change appears everywhere.
 | Add a theme | `Look` in `app/theme.dart`: four colours for light, four for dark. `theme_test.dart` checks that text stays readable |
 | Store something new | `core/database/database.dart`: add it, raise `schemaVersion`, write a migration |
 | Add a field to titles | `source_api/lib/src/media.dart` and `extensions/hoshi.d.ts` |
+| Teach every site description something new | `extensions/lib/site.js`, `extensions/schema/site.schema.json` and `site_reader_test.dart` |
 | Give extensions a new function | `prelude.dart`, `JsMediaSource._start` and `hoshi.d.ts` |
 | Break the contract | Raise `sourceApiVersion`. Old extensions are then refused with a clear message |
 

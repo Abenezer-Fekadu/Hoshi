@@ -12,6 +12,7 @@ import '../../core/tracking/links.dart';
 import '../../core/tracking/source_match.dart';
 import '../../core/widgets/floating_sheet.dart';
 import '../../core/widgets/message_view.dart';
+import '../extensions/extension_page.dart';
 import '../extensions/extension_widgets.dart';
 import 'pick_title_sheet.dart';
 
@@ -51,6 +52,7 @@ class SourceBar extends ConsumerWidget {
       );
     }
 
+    final languages = source.manifest.languages.length;
     final titleKey = match.value;
     final found = titleKey == null
         ? null
@@ -84,11 +86,25 @@ class SourceBar extends ConsumerWidget {
                       onPressed: () => _pick(context, ref, source),
                       child: const Text('Wrong title?'),
                     ),
-                  if (installed.length > 1)
-                    IconButton(
-                      tooltip: 'Use another extension',
-                      icon: const Icon(Icons.swap_horiz_rounded),
-                      onPressed: () => _chooseSource(context, ref, installed),
+                  if (installed.length > 1 || languages > 1)
+                    PopupMenuButton<VoidCallback>(
+                      tooltip: 'Extension and language',
+                      onSelected: (action) => action(),
+                      itemBuilder: (_) => [
+                        if (installed.length > 1)
+                          PopupMenuItem(
+                            value: () => _chooseSource(context, ref, installed),
+                            child: const Text('Use another extension'),
+                          ),
+                        if (languages > 1)
+                          PopupMenuItem(
+                            value: () =>
+                                chooseExtensionLanguage(context, ref, source),
+                            child: Text(
+                              'Language: ${languageName(source.language!)}',
+                            ),
+                          ),
+                      ],
                     ),
                 ],
               ),

@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:source_api/source_api.dart' show MediaType;
+import 'package:source_api/source_api.dart' show MediaType, VideoAudio;
 import 'package:tracker_api/tracker_api.dart' show TitleLanguage;
 
 import '../../app/theme.dart';
@@ -61,6 +61,20 @@ abstract final class Settings {
   static TextSetting source(MediaType type) =>
       TextSetting('source.${type.name}');
 
+  /// What new extensions begin with. Empty means the language of the device.
+  static const contentLanguage = TextSetting('contentLanguage');
+
+  /// The version of an extension the person did not want.
+  static TextSetting skippedUpdate(String extension) =>
+      TextSetting('skippedUpdate.$extension');
+
+  /// The updates that were announced last, so that each is only once.
+  static const announcedUpdates = TextSetting('announcedUpdates');
+
+  /// The server chosen last at an extension, by its label.
+  static TextSetting server(String extension) =>
+      TextSetting('server.$extension');
+
   // Tracking
   static const updateLists = Toggle('updateLists', true);
 
@@ -100,6 +114,10 @@ abstract final class Settings {
     VideoQuality.best,
     VideoQuality.values,
   );
+  static const audio = Choice('player.audio', VideoAudio.sub, [
+    VideoAudio.sub,
+    VideoAudio.dub,
+  ]);
   static const playInBackground = Toggle('player.background', false);
 
   // Reader
@@ -197,6 +215,7 @@ abstract final class Settings {
       appLock,
       lastVersion,
       announcedVersion,
+      announcedUpdates,
       signInAsked,
     ])
       setting.key,
@@ -335,9 +354,15 @@ enum SubtitleStyle {
 
 enum VideoQuality {
   best('Best'),
-  small('Save data');
+  p1080('1080p', 1080),
+  p720('720p', 720),
+  p480('480p', 480),
+  small('Lowest', 0);
 
-  const VideoQuality(this.label);
+  const VideoQuality(this.label, [this.height]);
 
   final String label;
+
+  /// The tallest video wanted. Null for no limit.
+  final int? height;
 }

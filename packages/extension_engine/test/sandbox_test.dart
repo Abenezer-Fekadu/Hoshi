@@ -121,6 +121,42 @@ void main() {
       expect(seen[2].url.queryParameters, {'x': '1', 'q': 'a&b'});
     });
 
+    test('cookies go back only to the site that set them', () async {
+      final seen = <String, String?>{};
+      final source = sourceRunning(
+        'await http.get(id); return [];',
+        onRequest: (request) async {
+          seen['${request.url.host}${request.url.path}'] =
+              request.headers['cookie'];
+          return http.Response(
+            '',
+            200,
+            headers: request.url.path == '/login'
+                ? {
+                    'set-cookie':
+                        'a=1; Path=/, b=2; Path=/shop; HttpOnly, '
+                        'c=3; Domain=evil.test, old=1; Max-Age=0',
+                  }
+                : {},
+          );
+        },
+      );
+      for (final url in [
+        'good.test/login',
+        'good.test/',
+        'good.test/shop/1',
+        'img.cdn.test/',
+      ]) {
+        await source.pages('https://$url');
+      }
+      expect(seen, {
+        'good.test/login': null,
+        'good.test/': 'a=1',
+        'good.test/shop/1': 'a=1; b=2',
+        'img.cdn.test/': null,
+      });
+    });
+
     test('there is no way around the bridge', () async {
       final logs = <String>[];
       final source = sourceRunning('''

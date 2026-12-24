@@ -3,6 +3,9 @@ import 'media.dart';
 
 /// Version of the extension contract this build understands. Bump it when an
 /// existing extension would stop working, not when something is added.
+///
+/// An extension that uses something newer still works in an older app, as long
+/// as it does not insist on it.
 const sourceApiVersion = 1;
 
 enum SettingType { text, url, toggle, select }
@@ -84,6 +87,8 @@ class SourceManifest {
     required this.version,
     required this.apiVersion,
     required this.language,
+    this.languages = const [],
+    this.changes = const {},
     required this.types,
     required this.hosts,
     this.description,
@@ -111,6 +116,10 @@ class SourceManifest {
     if (apiVersion is! int) {
       throw const FormatException('"apiVersion" must be a whole number');
     }
+    final languages = json.strings('languages');
+    if (languages.any((code) => code != code.toLowerCase())) {
+      throw const FormatException('"languages" must be codes such as "pt-br"');
+    }
     final types = json.list('types').map(MediaType.parse).toSet();
     if (types.isEmpty) {
       throw const FormatException('"types" must list anime, manga or both');
@@ -121,6 +130,15 @@ class SourceManifest {
       version: version,
       apiVersion: apiVersion,
       language: json.string('language'),
+      languages: languages,
+      changes: {
+        for (final MapEntry(:key, :value) in json.stringMap('changes').entries)
+          int.tryParse(key) ??
+                  (throw const FormatException(
+                    '"changes" must be listed by version number',
+                  )):
+              value,
+      },
       types: types,
       hosts: json.strings('hosts').map((h) => h.toLowerCase()).toList(),
       description: json.stringOrNull('description'),
@@ -139,7 +157,17 @@ class SourceManifest {
   /// Goes up by one per release. The app offers an update when it does.
   final int version;
   final int apiVersion;
+
+  /// The language of the site, or "all".
   final String language;
+
+  /// The languages to choose from, as codes such as "en" or "pt-br", when
+  /// there are several. "all" stands for not choosing. The app asks for one,
+  /// and the extension finds it in its settings under [languageKey].
+  final List<String> languages;
+
+  /// What each version brought, in a sentence or two.
+  final Map<int, String> changes;
   final Set<MediaType> types;
 
   /// Hosts the extension may contact: "example.com" or "*.example.com".
@@ -157,7 +185,34 @@ class SourceManifest {
 
   bool get isSupported => apiVersion == sourceApiVersion;
 
-  Map<String, String> get defaultSettings => {
+  static const languageKey = 'language';
+
+  /// Everything the extension can read from its settings: what the person
+  /// [saved], the default of the rest, and the language.
+  ///
+  /// The language is the saved one, else [preferredLanguage], else English,
+  /// else the first one, of those that are offered.
+  Map<String, String> settingsWith(
+    Map<String, String> saved, {
+    String? preferredLanguage,
+  }) => {
     for (final s in settings) s.key: s.defaultValue,
+    ...saved,
+    if (languages.isNotEmpty)
+      languageKey: _offered([saved[languageKey], preferredLanguage, 'en']),
   };
+
+  String _offered(List<String?> wanted) {
+    for (final code in wanted.nonNulls) {
+      final base = code.split('-').first;
+      // "pt" is better than nothing for somebody who reads "pt-br".
+      for (final match in [code, base]) {
+        if (languages.contains(match)) return match;
+      }
+      for (final offered in languages) {
+        if (offered.split('-').first == base) return offered;
+      }
+    }
+    return languages.first;
+  }
 }

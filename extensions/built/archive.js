@@ -1,4 +1,4 @@
-/// <reference path="../hoshi.d.ts" />
+/// <reference path="../../hoshi.d.ts" />
 
 // Internet Archive: an extension for a site with an official API.
 //
@@ -31,8 +31,8 @@ const first = (value) => list(value)[0];
 
 async function find({ type, page, words = '', sort }) {
   let query = filters[type];
-  if (type === 'manga' && settings.language !== 'any') {
-    query += ` AND language:(${settings.language} OR English)`;
+  if (type === 'manga' && settings.language !== 'all') {
+    query += ' AND language:(eng OR English)';
   }
   // Leave out everything that means something in a query.
   const plain = words.replace(/[^\p{L}\p{N}]+/gu, ' ').trim();

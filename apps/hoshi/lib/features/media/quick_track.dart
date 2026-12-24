@@ -20,7 +20,14 @@ ListChange? _next(ListItem item) => advance(
 );
 
 /// Counts one more episode or chapter, wherever it was watched or read.
-Future<void> countUp(BuildContext context, WidgetRef ref, ListItem item) async {
+/// Waits for [first], if given, so that a tick can be seen before the title
+/// moves to another place in the list.
+Future<void> countUp(
+  BuildContext context,
+  WidgetRef ref,
+  ListItem item, {
+  Future<void>? first,
+}) async {
   final change = _next(item);
   if (change == null) return;
   HapticFeedback.lightImpact().ignore();
@@ -28,6 +35,7 @@ Future<void> countUp(BuildContext context, WidgetRef ref, ListItem item) async {
   // The tile may be gone by the time "Undo" is pressed, so keep the list.
   final list = ref.read(myListProvider(item.media.type).notifier);
   final messenger = ScaffoldMessenger.of(context);
+  await first;
   try {
     await list.save(item.media, change);
     if (!messenger.mounted) return;
@@ -35,7 +43,8 @@ Future<void> countUp(BuildContext context, WidgetRef ref, ListItem item) async {
       messenger,
       change.status == ListStatus.completed
           ? 'Completed'
-          : '${unitName(item.media.type)} ${change.progress} done',
+          : '${unitName(item.media.type)} ${change.progress} marked as '
+                '${_doneWord(item.media.type)}',
       action: SnackBarAction(
         label: 'Undo',
         onPressed: () => list
@@ -64,7 +73,15 @@ Future<void> countUp(BuildContext context, WidgetRef ref, ListItem item) async {
 String unitName(MediaType type) =>
     type == MediaType.anime ? 'Episode' : 'Chapter';
 
-/// The small button on a poster.
+/// "Mark episode 5 as watched"
+String _markLabel(MediaType type, int number) =>
+    'Mark ${unitName(type).toLowerCase()} $number as ${_doneWord(type)}';
+
+String _doneWord(MediaType type) =>
+    type == MediaType.anime ? 'watched' : 'read';
+
+/// The button on a poster: an empty tick next to the episode or chapter that
+/// comes next. Tapping it ticks that one off.
 class CountUpButton extends ConsumerStatefulWidget {
   const CountUpButton(this.item, {super.key});
 
@@ -75,50 +92,74 @@ class CountUpButton extends ConsumerStatefulWidget {
 }
 
 class _CountUpButtonState extends ConsumerState<CountUpButton> {
-  var _busy = false;
+  /// The one being ticked off, shown until the next one takes its place.
+  int? _ticked;
 
   Future<void> _tap() async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    await countUp(context, ref, widget.item);
-    if (mounted) setState(() => _busy = false);
+    if (_ticked != null) return;
+    setState(() => _ticked = widget.item.entry.progress + 1);
+    await countUp(
+      context,
+      ref,
+      widget.item,
+      first: Future<void>.delayed(const Duration(milliseconds: 500)),
+    );
+    if (mounted) setState(() => _ticked = null);
   }
 
   @override
   Widget build(BuildContext context) {
-    final entry = widget.item.entry;
-    final label =
-        '${unitName(widget.item.media.type)} ${entry.progress + 1} done';
+    final ListItem(:media, :entry) = widget.item;
+    final number = _ticked ?? entry.progress + 1;
+    final label = _markLabel(media.type, number);
+    final colors = Theme.of(context).colorScheme;
+    final done = _ticked != null;
+    final ink = done ? colors.onPrimary : Colors.white;
     return Tooltip(
       message: label,
       child: Pressable(
         label: label,
         onTap: _tap,
         radius: 22,
-        // Larger than it looks, to be easy to hit.
-        child: SizedBox.square(
-          dimension: 44,
+        // Taller than it looks, to be easy to hit.
+        child: SizedBox(
+          height: 44,
           child: Center(
-            child: Container(
-              width: 34,
-              height: 34,
-              decoration: const BoxDecoration(
-                color: Color(0xD90B0D12),
-                shape: BoxShape.circle,
+            widthFactor: 1,
+            child: AnimatedContainer(
+              duration: Motion.of(context, Motion.quick),
+              height: 32,
+              padding: const EdgeInsetsDirectional.only(start: 7, end: 11),
+              decoration: BoxDecoration(
+                color: done ? colors.primary : const Color(0xE60B0D12),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: done ? colors.primary : const Color(0x66FFFFFF),
+                ),
               ),
-              child: _busy
-                  ? const Padding(
-                      padding: EdgeInsets.all(9),
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Icon(
-                      Icons.add_rounded,
-                      size: 20,
-                      color: Colors.white,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 5,
+                children: [
+                  Icon(
+                    done
+                        ? Icons.check_circle_rounded
+                        : Icons.radio_button_unchecked_rounded,
+                    size: 18,
+                    color: ink,
+                  ),
+                  Flexible(
+                    child: Text(
+                      '${media.type == MediaType.anime ? 'Ep.' : 'Ch.'} '
+                      '$number',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelMedium
+                          ?.copyWith(color: ink, fontWeight: FontWeight.w800),
                     ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -186,20 +227,19 @@ class _TrackCardState extends ConsumerState<TrackCard> {
                       ],
                     ),
                   ),
-                  if (next != null)
-                    FilledButton.tonalIcon(
-                      onPressed: _busy ? null : _tap,
-                      icon: const Icon(Icons.add_rounded, size: 20),
-                      label: Text(
-                        '${media.type == MediaType.anime ? 'Ep.' : 'Ch.'} '
-                        '${next.progress}',
-                      ),
-                    )
-                  else
-                    const Icon(Icons.edit_rounded, size: 20),
+                  const Icon(Icons.edit_rounded, size: 20),
                 ],
               ),
             ),
+            if (next != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                child: FilledButton.tonalIcon(
+                  onPressed: _busy ? null : _tap,
+                  icon: const Icon(Icons.check_rounded, size: 20),
+                  label: Text(_markLabel(media.type, entry.progress + 1)),
+                ),
+              ),
             if (total != null && total > 0)
               TweenAnimationBuilder(
                 tween: Tween(end: (entry.progress / total).clamp(0.0, 1.0)),

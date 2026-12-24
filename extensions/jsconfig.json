@@ -1,4 +1,4 @@
 {
   "compilerOptions": { "checkJs": true, "strict": false, "target": "ES2022", "lib": ["ES2022"], "types": [] },
-  "include": ["hoshi.d.ts", "*/main.js"]
+  "include": ["hoshi.d.ts", "lib/*.js", "sources/*/main.js"]
 }

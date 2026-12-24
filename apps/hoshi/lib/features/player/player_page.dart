@@ -81,10 +81,12 @@ class _PlayerState extends ConsumerState<_Player> {
       unitId: unitId,
     )),
     showSubtitles: ref.read(preferencesProvider).get(Settings.subtitles),
-    preferSmall:
-        ref.read(preferencesProvider).get(Settings.videoQuality) ==
-        VideoQuality.small,
+    beginWith: ref.read(preferencesProvider).get(Settings.videoQuality),
+    audio: ref.read(preferencesProvider).get(Settings.audio),
+    serverLabel: ref.read(preferencesProvider).get(_serverSetting),
   );
+
+  late final _serverSetting = Settings.server(widget.open.key.sourceId);
 
   late final LumenController _lumen;
   var _fullscreen = false;
@@ -100,7 +102,7 @@ class _PlayerState extends ConsumerState<_Player> {
       onEnded: (item) =>
           _save(item, _lumen.duration, _lumen.duration, finished: true),
       subtitleProvider: PublicSubtitles(),
-    )..addListener(_noteSubtitles);
+    )..addListener(_noteStatus);
     final speed = ref.read(preferencesProvider).get(Settings.speed);
     if (speed != 1) unawaited(_lumen.setRate(speed));
     unawaited(_lumen.openAll(_playlist.items, index: widget.open.index));
@@ -110,7 +112,7 @@ class _PlayerState extends ConsumerState<_Player> {
   void dispose() {
     if (_fullscreen) unawaited(defaultExitNativeFullscreen());
     _lumen
-      ..removeListener(_noteSubtitles)
+      ..removeListener(_noteStatus)
       ..dispose();
     unawaited(_downloads.tidy());
     super.dispose();
@@ -168,8 +170,20 @@ class _PlayerState extends ConsumerState<_Player> {
   }
 
   Future<MediaItem> _prepare(MediaItem item) async {
+    if (item.ref != _lastUnit) _lastPosition = null;
+    _lastUnit = item.ref;
     try {
+      final wanted = _playlist.serverLabel;
       final prepared = await _playlist.prepare(item);
+      if (_playlist.server case final server? when mounted) {
+        final missed = _playlist.failed.where((s) => s.label == wanted);
+        if (missed.isNotEmpty) {
+          showMessage(
+            context,
+            '${missed.first.name} did not answer. Playing from ${server.name}',
+          );
+        }
+      }
       if (mounted) _lumen.config = _config();
       unawaited(
         _downloads.addAhead(
@@ -190,33 +204,63 @@ class _PlayerState extends ConsumerState<_Player> {
     Duration position,
     Duration duration, {
     bool finished = false,
-  }) => unawaited(
-    _library.saveProgress(
-      key: widget.open.key,
-      entry: widget.open.details.entry,
-      unit: _playlist.unitOf(item),
-      position: position.inSeconds,
-      total: duration.inSeconds,
-      completed: finished || position >= duration * _watchedAt,
-    ),
-  );
+  }) {
+    if (item.ref == _lastUnit) _lastPosition = position;
+    unawaited(
+      _library.saveProgress(
+        key: widget.open.key,
+        entry: widget.open.details.entry,
+        unit: _playlist.unitOf(item),
+        position: position.inSeconds,
+        total: duration.inSeconds,
+        completed: finished || position >= duration * _watchedAt,
+      ),
+    );
+  }
 
-  /// Remembers subtitles being changed or turned off for the next episode.
-  void _noteSubtitles() {
+  void _noteStatus() {
     if (_lumen.status == LumenStatus.ready && _lumen.started) {
+      // Subtitles being changed or turned off count for the next episode.
       _playlist.subtitles = (label: _lumen.textTrack?.label);
+    } else if (_lumen.status == LumenStatus.error) {
+      final broken = _playlist.server?.name;
+      if (!_playlist.giveUpOnServer()) return;
+      // Not while the player is still telling everybody about the error.
+      scheduleMicrotask(() {
+        if (!mounted) return;
+        showMessage(context, '$broken does not work. Trying another server');
+        _reopen();
+      });
     }
   }
 
+  /// Where the video was before it was changed or stopped working. Null for an
+  /// episode that has not begun.
+  Duration? _lastPosition;
+  Object? _lastUnit;
+
+  /// Carries on from the same place with what was chosen.
+  void _reopen() => unawaited(
+    _lumen.openAll(
+      _playlist.items,
+      index: _lumen.index,
+      startTime: _lastPosition,
+    ),
+  );
+
   void _setQuality(VideoStream stream) {
+    _lastPosition = _lumen.video?.value.position ?? _lastPosition;
     _playlist.quality = stream.label;
+    _reopen();
+  }
+
+  void _setServer(VideoServer server) {
+    _lastPosition = _lumen.video?.value.position ?? _lastPosition;
+    _playlist.chooseServer(server);
     unawaited(
-      _lumen.openAll(
-        _playlist.items,
-        index: _lumen.index,
-        startTime: _lumen.video?.value.position,
-      ),
+      ref.read(preferencesProvider.notifier).set(_serverSetting, server.label),
     );
+    _reopen();
   }
 
   Future<void> _toggleFullscreen() async {
@@ -252,10 +296,11 @@ class _PlayerState extends ConsumerState<_Player> {
           fullPage: true,
           onClose: _leave,
           bottomActions: [
-            _QualityButton(
+            _VersionButton(
               controller: _lumen,
               playlist: _playlist,
-              onSelected: _setQuality,
+              onServer: _setServer,
+              onQuality: _setQuality,
             ),
             if (DesktopEngine.isNeeded)
               LumenButton(
@@ -274,42 +319,96 @@ class _PlayerState extends ConsumerState<_Player> {
 }
 
 /// Lumen lists the qualities inside one stream. Sites often offer separate
-/// links instead, and this switches between those.
-class _QualityButton extends StatelessWidget {
-  const _QualityButton({
+/// links and several servers instead, and this switches between those.
+class _VersionButton extends StatelessWidget {
+  const _VersionButton({
     required this.controller,
     required this.playlist,
-    required this.onSelected,
+    required this.onServer,
+    required this.onQuality,
   });
 
   final LumenController controller;
   final EpisodePlaylist playlist;
-  final ValueChanged<VideoStream> onSelected;
+  final ValueChanged<VideoServer> onServer;
+  final ValueChanged<VideoStream> onQuality;
 
   @override
   Widget build(BuildContext context) {
-    if (playlist.streams.length < 2) return const SizedBox.shrink();
-    final current = playlist.current;
+    final EpisodePlaylist(:servers, :server, :streams, :current) = playlist;
+    if (servers.length < 2 && streams.length < 2) {
+      return const SizedBox.shrink();
+    }
     return MenuAnchor(
-      onOpen: () => controller.hold('quality', true),
-      onClose: () => controller.hold('quality', false),
+      onOpen: () => controller.hold('version', true),
+      onClose: () => controller.hold('version', false),
       menuChildren: [
-        for (final stream in playlist.streams)
-          MenuItemButton(
-            leadingIcon: Icon(
-              Icons.check_rounded,
-              color: stream == current ? null : Colors.transparent,
+        if (servers.length > 1) ...[
+          const _MenuTitle('Server'),
+          for (final option in servers)
+            _option(
+              context,
+              option.label,
+              note: playlist.failed.contains(option) ? 'Did not work' : null,
+              chosen: option == server,
+              onPressed: () => onServer(option),
             ),
-            onPressed: stream == current ? null : () => onSelected(stream),
-            child: Text(stream.label),
-          ),
+        ],
+        if (servers.length > 1 && streams.length > 1) const Divider(height: 9),
+        if (streams.length > 1) ...[
+          const _MenuTitle('Quality'),
+          for (final option in streams)
+            _option(
+              context,
+              option.label,
+              chosen: option == current,
+              onPressed: () => onQuality(option),
+            ),
+        ],
       ],
       builder: (context, menu, _) => LumenButton(
         controller,
         icon: Icons.high_quality_rounded,
-        label: 'Version: ${current?.label}',
+        label: servers.length > 1
+            ? 'Server and quality'
+            : 'Quality: ${current?.label}',
         onPressed: () => menu.isOpen ? menu.close() : menu.open(),
       ),
     );
   }
+
+  Widget _option(
+    BuildContext context,
+    String label, {
+    required bool chosen,
+    required VoidCallback onPressed,
+    String? note,
+  }) {
+    final accent = Theme.of(context).colorScheme.primary;
+    return MenuItemButton(
+      leadingIcon: Icon(
+        Icons.check_rounded,
+        color: chosen ? accent : Colors.transparent,
+      ),
+      trailingIcon: note == null ? null : Text(note),
+      onPressed: chosen ? () {} : onPressed,
+      child: Text(label, style: chosen ? TextStyle(color: accent) : null),
+    );
+  }
+}
+
+class _MenuTitle extends StatelessWidget {
+  const _MenuTitle(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+    child: Text(
+      text,
+      style: Theme.of(context).textTheme.labelMedium
+          ?.copyWith(color: Theme.of(context).colorScheme.primary),
+    ),
+  );
 }

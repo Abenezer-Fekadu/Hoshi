@@ -62,8 +62,8 @@ class TrackingPage extends ConsumerWidget {
               ),
           ],
           note:
-              'You can always change your list by hand: with the plus button '
-              'on a poster, by holding a poster, or on the page of a title. '
+              'You can always change your list by hand: with the button '
+              'on a poster that names the next episode, by holding a poster, or on the page of a title. '
               'That needs no extension.',
         ),
         if (canOpenLinks)

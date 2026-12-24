@@ -83,8 +83,28 @@ ${all.length > page * _perPage ? '<a class="next" rel="next" href="${_e('$next')
   );
 }
 
-String detailView(String type, Title t) {
-  final word = type == 'anime' ? 'Episode' : 'Chapter';
+/// The site's own words in the languages it speaks. Titles stay as they are.
+const _words = {
+  'en': {'anime': 'Episode', 'manga': 'Chapter'},
+  'fr': {
+    'anime': 'Épisode',
+    'manga': 'Chapitre',
+    'ongoing': 'En cours',
+    'completed': 'Terminé',
+  },
+  'es': {
+    'anime': 'Episodio',
+    'manga': 'Capítulo',
+    'ongoing': 'En curso',
+    'completed': 'Finalizado',
+  },
+};
+
+String detailView(String type, Title t, {String? language}) {
+  final words = _words[language] ?? _words['en']!;
+  final word = words[type]!;
+  final status =
+      words[t.status] ?? '${t.status[0].toUpperCase()}${t.status.substring(1)}';
   // Newest first, as most sites do. A scraper has to put them back in order.
   final units = [
     for (var n = unitCount; n >= 1; n--)
@@ -96,8 +116,8 @@ String detailView(String type, Title t) {
   <img class="cover" src="/media/covers/${t.slug}.jpg" width="240" alt="">
   <h1>${_e(t.title)}</h1>
   <dl class="facts">
-    <dt>${type == 'anime' ? 'Studio' : 'Author'}</dt><dd>${_e(t.author)}</dd>
-    <dt>Status</dt><dd>${t.status[0].toUpperCase()}${t.status.substring(1)}</dd>
+    <dt>${type == 'anime' ? 'Studio' : 'Author'}</dt><dd class="by">${_e(t.author)}</dd>
+    <dt>Status</dt><dd class="status">$status</dd>
     <dt>Genres</dt><dd>${t.genres.map((g) => '<a class="genre">${_e(g)}</a>').join(', ')}</dd>
   </dl>
   <p class="synopsis">${_e(t.synopsis)}</p>
@@ -117,12 +137,36 @@ ${[for (var n = 1; n <= _pagesPerChapter; n++) '<img src="data:," data-src="/med
 <script>for (const i of document.querySelectorAll('[data-src]')) i.src = i.dataset.src;</script>''',
 );
 
-/// The video address is not in the HTML, only in a script the player reads.
+/// Where an episode can be watched. The last one is always down, which happens
+/// on real sites too.
+const servers = [
+  (id: 'moon', name: 'Moon', audio: 'sub', heights: [720, 360]),
+  (id: 'star', name: 'Star', audio: 'dub', heights: [360]),
+  (id: 'comet', name: 'Comet', audio: 'sub', heights: <int>[]),
+];
+
+/// The page of an episode has only buttons. Each opens a player of its own.
 String watchView(Title t, int episode) {
+  String player(String server) => '/player/${t.slug}/$episode/$server';
+  return _layout('${t.title} $episode', '''
+<h1>${_e(t.title)}, episode $episode</h1>
+<iframe id="player" src="${player(servers.first.id)}" width="100%" height="480" allowfullscreen></iframe>
+<div class="servers">
+${[for (final server in servers) '<button data-player="${player(server.id)}" data-audio="${server.audio}">${server.name}</button>'].join('\n')}
+</div>
+<script>
+  for (const button of document.querySelectorAll('.servers button')) {
+    button.onclick = () => document.getElementById('player').src = button.dataset.player;
+  }
+</script>''');
+}
+
+/// The video address is not in the HTML, only in a script the player reads.
+String playerView(Title t, int episode, List<int> heights) {
   final config = jsonEncode({
     'title': t.title,
     'sources': [
-      for (final height in [720, 360])
+      for (final height in heights)
         {
           'file': '/media/videos/$episode-${height}p.mp4',
           'label': '${height}p',

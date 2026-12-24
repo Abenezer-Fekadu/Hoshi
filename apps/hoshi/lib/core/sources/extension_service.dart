@@ -19,10 +19,12 @@ class InstalledExtension {
   bool get enabled => row.enabled;
 
   /// What the person chose, on top of the extension's defaults.
-  Map<String, String> get settings => {
-    ...manifest.defaultSettings,
-    ...(jsonDecode(row.settings) as Map).cast<String, String>(),
-  };
+  Map<String, String> get settings =>
+      manifest.settingsWith(_savedSettings(row));
+
+  /// The one it was told to use, of those it offers.
+  String? get language =>
+      manifest.languages.isEmpty ? null : settings[SourceManifest.languageKey];
 
   @override
   bool operator ==(Object other) =>
@@ -31,6 +33,9 @@ class InstalledExtension {
   @override
   int get hashCode => row.hashCode;
 }
+
+Map<String, String> _savedSettings(Extension row) =>
+    (jsonDecode(row.settings) as Map).cast<String, String>();
 
 final extensionServiceProvider = Provider<ExtensionService>(
   (ref) => ExtensionService(
@@ -83,9 +88,25 @@ class ExtensionService {
       );
 
   /// Installs [listing], or updates it if it is already there. Settings and
-  /// the enabled switch survive an update.
-  Future<void> install(ExtensionListing listing, String repositoryUrl) async {
+  /// the enabled switch survive an update. It begins with [language], if it
+  /// has that and none was chosen before.
+  Future<void> install(
+    ExtensionListing listing,
+    String repositoryUrl, {
+    String? language,
+  }) async {
     final script = await _client.download(listing);
+    final manifest = listing.manifest;
+    final before = await (_db.select(
+      _db.extensions,
+    )..where((t) => t.id.equals(manifest.id))).getSingleOrNull();
+    final settings = before == null
+        ? const <String, String>{}
+        : _savedSettings(before);
+    const key = SourceManifest.languageKey;
+    final chosen = manifest.languages.isEmpty
+        ? null
+        : manifest.settingsWith(settings, preferredLanguage: language)[key];
     // Refuse a script that cannot start instead of replacing one that can.
     JsMediaSource.load(manifest: listing.manifest, script: script).dispose();
     await _db
@@ -96,6 +117,7 @@ class ExtensionService {
             manifest: jsonEncode(listing.manifest.raw),
             script: script,
             repositoryUrl: repositoryUrl,
+            settings: Value(jsonEncode({...settings, key: ?chosen})),
           ),
         );
   }
@@ -108,6 +130,12 @@ class ExtensionService {
 
   Future<void> saveSettings(String id, Map<String, String> settings) =>
       _write(id, ExtensionsCompanion(settings: Value(jsonEncode(settings))));
+
+  Future<void> setLanguage(InstalledExtension extension, String language) =>
+      saveSettings(extension.id, {
+        ..._savedSettings(extension.row),
+        SourceManifest.languageKey: language,
+      });
 
   Future<void> _write(String id, ExtensionsCompanion values) =>
       (_db.update(_db.extensions)..where((t) => t.id.equals(id))).write(values);

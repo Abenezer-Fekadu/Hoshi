@@ -2,6 +2,7 @@ import 'package:extension_engine/extension_engine.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:source_api/source_api.dart';
 
 import '../../app/router.dart';
 import '../../app/theme.dart';
@@ -12,14 +13,23 @@ import '../../core/widgets/floating.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/page_header.dart';
 import 'extension_providers.dart';
+import 'extension_updates.dart';
 import 'extension_widgets.dart';
 import 'repositories_sheet.dart';
 
-class ExtensionsPage extends ConsumerWidget {
+class ExtensionsPage extends ConsumerStatefulWidget {
   const ExtensionsPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ExtensionsPage> createState() => _ExtensionsPageState();
+}
+
+class _ExtensionsPageState extends ConsumerState<ExtensionsPage> {
+  /// Shows only extensions with this language. Null shows them all.
+  String? _language;
+
+  @override
+  Widget build(BuildContext context) {
     final installed = ref.watch(installedExtensionsProvider);
     final repositories = ref.watch(repositoriesProvider);
     void manage() => showRepositories(context);
@@ -53,7 +63,7 @@ class ExtensionsPage extends ConsumerWidget {
                           child: const Text('Add repository'),
                         ),
                       )
-                    : _content(context, ref, installed, repositories),
+                    : _content(installed, repositories),
               ),
             ),
           ),
@@ -62,32 +72,134 @@ class ExtensionsPage extends ConsumerWidget {
     );
   }
 
-  Widget _content(
-    BuildContext context,
-    WidgetRef ref,
+  /// The languages to choose from, of what is not installed yet.
+  List<String> _languages(
     List<InstalledExtension> installed,
     List<Repository> repositories,
-  ) => RefreshIndicator(
-    onRefresh: () async => ref.invalidate(repositoryIndexProvider),
-    child: ListView(
-      padding: EdgeInsets.only(bottom: BottomClearance.of(context)),
-      children: [
-        if (installed.isNotEmpty)
-          SectionTitle(
-            'Installed',
-            trailing: TextButton.icon(
-              onPressed: () => context.push(Routes.sources),
-              icon: const Icon(Icons.travel_explore_rounded, size: 20),
-              label: const Text('Browse them'),
+  ) {
+    final here = {for (final extension in installed) extension.id};
+    return {
+      for (final repository in repositories)
+        for (final listing
+            in ref
+                    .watch(repositoryIndexProvider(repository.url))
+                    .value
+                    ?.extensions ??
+                const <ExtensionListing>[])
+          if (!here.contains(listing.manifest.id))
+            ..._languagesOf(listing.manifest),
+    }.toList()..sort((a, b) => languageName(a).compareTo(languageName(b)));
+  }
+
+  Widget _content(
+    List<InstalledExtension> installed,
+    List<Repository> repositories,
+  ) {
+    final updates = ref.watch(newUpdatesProvider);
+    final languages = _languages(installed, repositories);
+    final language = languages.contains(_language) ? _language : null;
+    return RefreshIndicator(
+      onRefresh: () async => ref.invalidate(repositoryIndexProvider),
+      child: ListView(
+        padding: EdgeInsets.only(bottom: BottomClearance.of(context)),
+        children: [
+          if (installed.isNotEmpty)
+            SectionTitle(
+              'Installed',
+              trailing: TextButton.icon(
+                onPressed: () => context.push(Routes.sources),
+                icon: const Icon(Icons.travel_explore_rounded, size: 20),
+                label: const Text('Browse them'),
+              ),
             ),
-          ),
-        for (final extension in installed) _InstalledRow(extension),
-        for (final repository in repositories)
-          _RepositorySection(
-            repository,
-            installedIds: {for (final extension in installed) extension.id},
-          ),
-      ],
+          if (updates.length > 1) _UpdateAll(installed, updates),
+          for (final extension in installed) _InstalledRow(extension),
+          if (languages.length > 1)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(gutter, 14, gutter, 0),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final code in [null, ...languages])
+                    ChoiceChip(
+                      label: Text(code == null ? 'All' : languageName(code)),
+                      selected: code == language,
+                      onSelected: (_) => setState(() => _language = code),
+                    ),
+                ],
+              ),
+            ),
+          for (final repository in repositories)
+            _RepositorySection(
+              repository,
+              installedIds: {for (final extension in installed) extension.id},
+              language: language,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Codes to filter by. A source in all languages fits every one of them.
+Iterable<String> _languagesOf(SourceManifest manifest) =>
+    (manifest.languages.isEmpty ? [manifest.language] : manifest.languages)
+        .where((code) => code != 'all');
+
+bool _speaks(SourceManifest manifest, String? language) =>
+    language == null ||
+    _languagesOf(manifest).isEmpty ||
+    _languagesOf(manifest).contains(language);
+
+class _UpdateAll extends ConsumerStatefulWidget {
+  const _UpdateAll(this.installed, this.updates);
+
+  final List<InstalledExtension> installed;
+  final Map<String, ExtensionListing> updates;
+
+  @override
+  ConsumerState<_UpdateAll> createState() => _UpdateAllState();
+}
+
+class _UpdateAllState extends ConsumerState<_UpdateAll> {
+  var _busy = false;
+
+  Future<void> _run() async {
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    var left = 0;
+    for (final extension in widget.installed) {
+      final update = widget.updates[extension.id];
+      if (update == null) continue;
+      // One that wants more than before is for the person to look at.
+      if (!isQuietUpdate(extension.manifest, update.manifest)) {
+        left++;
+        continue;
+      }
+      try {
+        await installUpdate(ref, extension, update);
+      } on SourceException {
+        left++;
+      }
+      if (!mounted) return;
+    }
+    setState(() => _busy = false);
+    showMessageOn(
+      messenger,
+      left == 0
+          ? 'Your extensions are up to date'
+          : '$left of them ${left == 1 ? 'needs' : 'need'} a closer look',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(gutter, 0, gutter, 12),
+    child: FilledButton.icon(
+      onPressed: _busy ? null : _run,
+      icon: const Icon(Icons.system_update_alt_rounded, size: 20),
+      label: Text(_busy ? 'Updating…' : 'Update all ${widget.updates.length}'),
     ),
   );
 }
@@ -99,27 +211,32 @@ class _InstalledRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final update = ref.watch(availableUpdatesProvider)[extension.id];
+    final update = ref.watch(newUpdatesProvider)[extension.id];
     return ExtensionTile(
       manifest: extension.manifest,
+      language: extension.language,
       dimmed: !extension.enabled,
       onTap: () => context.go(Routes.extension(extension.id)),
       trailing: update == null
           ? const Icon(Icons.chevron_right)
-          : InstallButton(
-              listing: update,
-              repositoryUrl: extension.row.repositoryUrl,
-              label: 'Update',
+          : FilledButton.tonal(
+              onPressed: () => showExtensionUpdate(context, extension, update),
+              child: const Text('Update'),
             ),
     );
   }
 }
 
 class _RepositorySection extends ConsumerWidget {
-  const _RepositorySection(this.repository, {required this.installedIds});
+  const _RepositorySection(
+    this.repository, {
+    required this.installedIds,
+    required this.language,
+  });
 
   final Repository repository;
   final Set<String> installedIds;
+  final String? language;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -172,20 +289,22 @@ class _RepositorySection extends ConsumerWidget {
     ];
     if (extensions.isEmpty) return note('This repository is empty.');
     if (available.isEmpty) return note('Everything here is installed.');
+    if (!available.any((l) => _speaks(l.manifest, language))) {
+      return note('Nothing here in ${languageName(language!)}.');
+    }
     return Column(
       children: [
         for (final listing in available)
-          ExtensionTile(
-            manifest: listing.manifest,
-            trailing: listing.manifest.isSupported
-                ? InstallButton(
-                    listing: listing,
-                    repositoryUrl: repository.url,
-                    label: 'Install',
-                    confirm: true,
-                  )
-                : const Text('Needs another version of Hoshi'),
-          ),
+          if (_speaks(listing.manifest, language))
+            ExtensionTile(
+              manifest: listing.manifest,
+              trailing: listing.manifest.isSupported
+                  ? InstallButton(
+                      listing: listing,
+                      repositoryUrl: repository.url,
+                    )
+                  : const Text('Needs another version of Hoshi'),
+            ),
       ],
     );
   }

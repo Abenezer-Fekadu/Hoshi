@@ -1,0 +1,147 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "What a Hoshi extension says about itself",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name",
+    "version",
+    "apiVersion",
+    "language",
+    "types",
+    "hosts"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "The name of the folder. Never change it."
+    },
+    "name": {
+      "type": "string"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "build_index --bump raises it."
+    },
+    "changes": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[0-9]+$"
+      },
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "What each version brought. People see this before they update."
+    },
+    "apiVersion": {
+      "const": 1
+    },
+    "language": {
+      "type": "string",
+      "description": "The language of the site, or \"all\"."
+    },
+    "languages": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z]{2,3}(-[a-z0-9]+)?$"
+      },
+      "description": "Several to choose from. The app asks which, and gives it as {language} or settings.language."
+    },
+    "types": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "anime",
+          "manga"
+        ]
+      }
+    },
+    "description": {
+      "type": "string"
+    },
+    "author": {
+      "type": "string"
+    },
+    "icon": {
+      "type": "string",
+      "description": "One character."
+    },
+    "hosts": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The only hosts it may contact, such as example.com or *.example.com."
+    },
+    "minRequestIntervalMs": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "settings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "text",
+              "url",
+              "toggle",
+              "select"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "default": {
+            "type": [
+              "string",
+              "boolean"
+            ]
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "value",
+                "label"
+              ]
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "type",
+          "title"
+        ]
+      }
+    }
+  }
+}

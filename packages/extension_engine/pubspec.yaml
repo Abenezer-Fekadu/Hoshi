@@ -15,6 +15,7 @@ dependencies:
   jsf: ^1.2.1
   source_api: any
 dev_dependencies:
+  extension_cli: any
   flutter_test:
     sdk: flutter
   practice_site: any

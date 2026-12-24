@@ -1,0 +1,5 @@
+{
+  "$schema": "../../schema/site.schema.json",
+  "template": "tsukimi",
+  "baseUrl": "{settings.baseUrl}"
+}

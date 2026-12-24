@@ -1,4 +1,4 @@
-/// <reference path="../hoshi.d.ts" />
+/// <reference path="../../hoshi.d.ts" />
 
 // Pepper&Carrot: the smallest useful extension, for a site that publishes a
 // file listing its episodes. https://www.peppercarrot.com

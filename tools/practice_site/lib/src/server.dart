@@ -74,7 +74,11 @@ Handler practiceSite({required String contentDir, String? extensionsDir}) {
 
       case [final type && ('anime' || 'manga'), final slug]:
         final title = find(type, slug);
-        return page(title == null ? null : detailView(type, title));
+        return page(
+          title == null
+              ? null
+              : detailView(type, title, language: query['lang']),
+        );
 
       case ['manga', final slug, final number]:
         final title = find('manga', slug);
@@ -91,6 +95,15 @@ Handler practiceSite({required String contentDir, String? extensionsDir}) {
           return page(null);
         }
         return page(watchView(title, episode));
+
+      case ['player', final slug, final number, final id]:
+        final title = find('anime', slug);
+        final server = servers.where((s) => s.id == id).firstOrNull;
+        final episode = int.tryParse(number) ?? 0;
+        if (title == null || server == null || episode < 1) return page(null);
+        return server.heights.isEmpty
+            ? Response.internalServerError(body: 'This server is down.')
+            : page(playerView(title, episode, server.heights));
     }
     return page(null);
   };
