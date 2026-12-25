@@ -3,6 +3,8 @@
 An AniList client that also plays anime and opens manga, in the spirit of Mihon
 and Saikou.
 
+**[Website, download and guide](https://lumen-hoshi-web.vercel.app/hoshi/)**
+
 - **AniList** supplies the titles and keeps your list. Finish an episode or a
   chapter and your list is updated, or later if you are offline.
 - **Extensions** supply the episodes and chapters. Each one is a small
