@@ -61,13 +61,25 @@ class LibraryPage extends ConsumerWidget {
               'no account. Fill them with the folder button on the page of a '
               'title, or by holding a poster.',
         ),
-        SettingsSection('My files', [
-          LinkRow(
-            'Manga on this device',
-            subtitle: 'Read CBZ, ZIP, CBR and other files from a folder',
-            onTap: () => context.push(Routes.files),
-          ),
-        ]),
+        SettingsSection(
+          'My files',
+          [
+            LinkRow(
+              'Manga on this device',
+              subtitle: 'Read CBZ, ZIP, CBR and other files from a folder',
+              onTap: () => context.push(Routes.files),
+            ),
+            const ToggleRow(
+              Settings.catalogueCovers,
+              'Original covers',
+              subtitle: 'From AniList, instead of the first page of a chapter',
+            ),
+          ],
+          note:
+              'Hoshi looks for the name of the folder. Where that finds '
+              'nothing or the wrong one, link the manga to AniList on its page, '
+              'or put a cover.jpg into its folder.',
+        ),
         SettingsSection('Episodes and chapters', [
           for (final media in MediaType.values)
             PillRow(
@@ -77,7 +89,25 @@ class LibraryPage extends ConsumerWidget {
                   : 'Show chapters as',
               {for (final layout in UnitLayout.values) layout: layout.label},
             ),
-        ]),
+          for (final (swipe, title) in [
+            (Settings.swipeRight, 'Slide to the right'),
+            (Settings.swipeLeft, 'Slide to the left'),
+          ])
+            ControlRow(
+              title: title,
+              child: DropdownButton<UnitSwipe>(
+                value: ref.setting(swipe),
+                underline: const SizedBox.shrink(),
+                borderRadius: BorderRadius.circular(18),
+                items: [
+                  for (final value in UnitSwipe.values)
+                    DropdownMenuItem(value: value, child: Text(value.label)),
+                ],
+                onChanged: (value) =>
+                    value == null ? null : ref.change(swipe, value),
+              ),
+            ),
+        ], note: 'Hold an episode or chapter for everything else you can do.'),
       ],
     );
   }

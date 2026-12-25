@@ -127,7 +127,7 @@ class _PagedViewState extends State<PagedView> {
     physics: _zoomed ? const NeverScrollableScrollPhysics() : null,
     onPageChanged: (page) {
       _zoom.value = Matrix4.identity();
-      widget.controller.report(page);
+      widget.controller.report(page, atEnd: page == widget.pages.length);
       _preload(page);
     },
     itemCount: widget.pages.length + 1,

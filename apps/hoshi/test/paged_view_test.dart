@@ -33,6 +33,7 @@ void main() {
     expect(find.text('The end'), findsNothing);
     await step(1);
     expect(find.text('The end'), findsOneWidget);
+    expect(controller.atEnd.value, isTrue);
     await step(-1);
     expect(controller.page, 2);
     expect(find.text('The end'), findsNothing);

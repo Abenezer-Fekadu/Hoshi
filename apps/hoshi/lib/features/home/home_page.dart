@@ -21,6 +21,7 @@ import '../accounts/account_avatar.dart';
 import '../accounts/sign_in_sheet.dart';
 import '../lists/section_tabs.dart';
 import '../lists/section_titles.dart';
+import '../news/new_units_page.dart';
 import 'arrange_sheet.dart';
 import 'continue_carousel.dart';
 
@@ -56,6 +57,7 @@ class _HomeState extends ConsumerState<_Home> {
   @override
   Widget build(BuildContext context) {
     final type = widget.type;
+    final wide = isWide(context);
     final tracker = ref.watch(mainTrackerProvider);
     final signIn = ref.watch(signInProvider(tracker.id));
     final list = ref.watch(myListProvider(type));
@@ -122,9 +124,31 @@ class _HomeState extends ConsumerState<_Home> {
                             onTap: () => context.go(Routes.settings),
                             child: AccountAvatar(signIn.value!.account),
                           ),
-                    trailing: const MediaTypeSwitch(),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 10,
+                      children: [
+                        if (wide) const MediaTypeSwitch(),
+                        const NewUnitsButton(),
+                        FloatingIconButton(
+                          icon: Icons.dashboard_customize_rounded,
+                          label: 'Arrange Home',
+                          onTap: () => showArrangeHome(context),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
+                if (!wide)
+                  const SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(gutter, 0, gutter, 4),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: MediaTypeSwitch(),
+                      ),
+                    ),
+                  ),
                 if (carouselAt == 0) carousel,
                 if (signIn.hasValue && signIn.value == null)
                   SliverToBoxAdapter(child: _ConnectCard(tracker))
@@ -147,21 +171,6 @@ class _HomeState extends ConsumerState<_Home> {
                     ..._shelf(section, titles),
                     if (index + 1 == carouselAt) carousel,
                   ],
-                SliverToBoxAdapter(
-                  child: Center(
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 28),
-                      child: TextButton.icon(
-                        onPressed: () => showArrangeHome(context),
-                        icon: const Icon(
-                          Icons.dashboard_customize_rounded,
-                          size: 18,
-                        ),
-                        label: const Text('Arrange Home'),
-                      ),
-                    ),
-                  ),
-                ),
                 const SliverToBoxAdapter(child: BottomClearance()),
               ],
             ),
@@ -205,7 +214,6 @@ class _HomeState extends ConsumerState<_Home> {
           type: widget.type,
           open: open,
           onChanged: (section) => setState(() => _tab = section),
-          onArrange: () => showArrangeHome(context),
         ),
       ),
       TitleGrid(

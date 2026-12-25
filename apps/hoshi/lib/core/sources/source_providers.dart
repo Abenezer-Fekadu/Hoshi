@@ -1,11 +1,13 @@
 import 'package:extension_engine/extension_engine.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
 import 'package:source_api/source_api.dart';
 
 import '../downloads/downloads.dart';
 import '../local/local_library.dart';
 import '../local/local_source.dart';
+import '../log/app_log.dart';
 import 'extension_service.dart';
 
 final installedExtensionsProvider = StreamProvider<List<InstalledExtension>>(
@@ -47,13 +49,17 @@ final sourceProvider = FutureProvider.family<MediaSource, String>((
       'The extension for this title is not installed.',
     );
   }
+  final client = LoggingClient(http.Client(), name: id);
   final source = JsMediaSource.load(
     manifest: extension.manifest,
     script: extension.row.script,
     settings: extension.settings,
+    client: client,
     onLog: (message) => debugPrint('[$id] $message'),
   );
-  ref.onDispose(source.dispose);
+  ref
+    ..onDispose(source.dispose)
+    ..onDispose(client.close);
   return source;
 });
 

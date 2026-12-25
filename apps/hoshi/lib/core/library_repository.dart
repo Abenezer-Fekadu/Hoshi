@@ -60,6 +60,12 @@ final progressProvider = StreamProvider.autoDispose
       (ref, key) => ref.watch(libraryRepositoryProvider).watchProgress(key),
     );
 
+/// The bookmarked units of a title, by id.
+final bookmarksProvider = StreamProvider.autoDispose
+    .family<Set<String>, TitleKey>(
+      (ref, key) => ref.watch(libraryRepositoryProvider).watchBookmarks(key),
+    );
+
 /// The person's library, history and reading position.
 class LibraryRepository {
   LibraryRepository(this._db, {this.onFinished, this.isPrivate});
@@ -179,6 +185,76 @@ class LibraryRepository {
     if (first) onFinished?.call(key, unit);
   }
 
+  /// Marks many at once. The last one is what the person's list is told.
+  Future<void> finishAll(
+    TitleKey key,
+    MediaEntry entry,
+    List<MediaUnit> units,
+  ) async {
+    if (units.isEmpty) return;
+    final now = DateTime.now();
+    await _db.transaction(() async {
+      await remember(key, entry);
+      await _db.batch((batch) {
+        for (final (index, unit) in units.indexed) {
+          batch.insert(
+            _db.progress,
+            ProgressCompanion.insert(
+              sourceId: key.sourceId,
+              entryId: key.entryId,
+              unitId: unit.id,
+              unitTitle: unit.title,
+              position: 0,
+              total: 0,
+              completed: true,
+              // In order, so that the history shows the last one.
+              updatedAt: now.subtract(Duration(seconds: units.length - index)),
+            ),
+            onConflict: DoUpdate<$ProgressTable, UnitProgress>(
+              (_) => const ProgressCompanion(completed: Value(true)),
+            ),
+          );
+        }
+      });
+    });
+    final last = units.reduce(
+      (a, b) => (b.number ?? 0) >= (a.number ?? 0) ? b : a,
+    );
+    onFinished?.call(key, last);
+  }
+
+  Stream<Set<String>> watchBookmarks(TitleKey key) =>
+      (_db.select(_db.bookmarks)..where((t) => _isBookmarkOf(t, key)))
+          .watch()
+          .map((rows) => {for (final row in rows) row.unitId});
+
+  Future<void> setBookmark(
+    TitleKey key,
+    MediaEntry entry,
+    String unitId,
+    bool on,
+  ) async {
+    if (!on) {
+      await (_db.delete(
+        _db.bookmarks,
+      )..where((t) => _isBookmarkOf(t, key) & t.unitId.equals(unitId))).go();
+      return;
+    }
+    await _db.transaction(() async {
+      await remember(key, entry);
+      await _db
+          .into(_db.bookmarks)
+          .insertOnConflictUpdate(
+            BookmarksCompanion.insert(
+              sourceId: key.sourceId,
+              entryId: key.entryId,
+              unitId: unitId,
+              addedAt: DateTime.now(),
+            ),
+          );
+    });
+  }
+
   Future<void> clearUnitProgress(TitleKey key, String unitId) => (_db.delete(
     _db.progress,
   )..where((t) => _isProgressOf(t, key) & t.unitId.equals(unitId))).go();
@@ -189,6 +265,9 @@ class LibraryRepository {
   Future<void> clearHistory() => _db.delete(_db.progress).go();
 
   Expression<bool> _isTitle($TitlesTable t, TitleKey key) =>
+      t.sourceId.equals(key.sourceId) & t.entryId.equals(key.entryId);
+
+  Expression<bool> _isBookmarkOf($BookmarksTable t, TitleKey key) =>
       t.sourceId.equals(key.sourceId) & t.entryId.equals(key.entryId);
 
   Expression<bool> _isProgressOf($ProgressTable t, TitleKey key) =>

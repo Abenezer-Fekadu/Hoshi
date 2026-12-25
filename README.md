@@ -11,8 +11,11 @@ and Saikou.
   JavaScript file for one website, installed from inside the app. Hoshi comes
   with none, and offers three.
 - **Your own files**: CBZ, ZIP, CBR, RAR, CB7, 7Z, CBT, TAR and folders of pictures.
+- **Notifications** for new episodes and chapters, also while the app is closed on
+  Android.
+- **Bookmarks, filters and auto scroll** for long series.
 - **MyAnimeList** as well, or instead. Copy a list from one to the other, or
-  export and import it as a file.
+  export and import it as a file, and choose what goes along.
 - **Your list by hand**, too: status, progress, score, dates, notes and more.
 - **Lists of your own** on your device, for any title, with a Home you arrange.
 - **Characters, voices, staff, trailers and scores** on the page of a title.

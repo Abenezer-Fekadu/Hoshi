@@ -309,6 +309,7 @@ ThemeData buildTheme(
       side: BorderSide.none,
       backgroundColor: raised,
       selectedColor: text,
+      checkmarkColor: background,
       labelStyle: TextStyle(
         fontFamily: 'Manrope',
         fontWeight: FontWeight.w700,

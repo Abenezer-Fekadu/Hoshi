@@ -36,6 +36,29 @@ String formatUntil(DateTime date) {
   return 'any moment now';
 }
 
+/// "Today at 18:30", "Tomorrow at 18:30" or "Sat, 2 Jan at 18:30".
+String formatMoment(BuildContext context, DateTime date) {
+  final local = date.toLocal();
+  final now = DateTime.now();
+  final days = DateTime.utc(
+    local.year,
+    local.month,
+    local.day,
+  ).difference(DateTime.utc(now.year, now.month, now.day)).inDays;
+  final words = MaterialLocalizations.of(context);
+  final day = switch (days) {
+    -1 => 'Yesterday',
+    0 => 'Today',
+    1 => 'Tomorrow',
+    _ => words.formatMediumDate(local),
+  };
+  final time = words.formatTimeOfDay(
+    TimeOfDay.fromDateTime(local),
+    alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+  );
+  return '$day at $time';
+}
+
 /// "964", "12.8K", "511K" or "1.2M".
 String formatCount(int count) {
   if (count < 1000) return '$count';

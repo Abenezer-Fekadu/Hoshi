@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:source_api/source_api.dart' show MediaType;
+import 'package:sqlite3/common.dart' show CommonDatabase;
 
 part 'database.g.dart';
 
@@ -10,8 +11,14 @@ QueryExecutor _open() => driftDatabase(
   name: 'hoshi',
   native: const DriftNativeOptions(
     databaseDirectory: getApplicationSupportDirectory,
+    setup: _patient,
   ),
 );
+
+/// The check for new episodes has a connection of its own while the app is
+/// closed, or even open. Whoever comes second waits for a moment.
+void _patient(CommonDatabase database) =>
+    database.execute('PRAGMA busy_timeout = 8000');
 
 /// Repositories the person has added.
 class Repositories extends Table {
@@ -160,6 +167,66 @@ class Downloads extends Table {
   Set<Column> get primaryKey => {sourceId, entryId, unitId};
 }
 
+/// Episodes and chapters the person wants to find again.
+@DataClassName('Bookmark')
+class Bookmarks extends Table {
+  TextColumn get sourceId => text()();
+  TextColumn get entryId => text()();
+  TextColumn get unitId => text()();
+  DateTimeColumn get addedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {sourceId, entryId, unitId};
+}
+
+/// What the person follows on their list, copied from there so that looking for
+/// new episodes needs no account.
+@DataClassName('Follow')
+class Follows extends Table {
+  TextColumn get type => textEnum<MediaType>()();
+  IntColumn get anilistId => integer()();
+  TextColumn get name => text()();
+
+  /// Only planned, not begun.
+  BoolColumn get planned => boolean()();
+
+  @override
+  Set<Column> get primaryKey => {type, anilistId};
+}
+
+/// How far a title was out when it was looked at last. [sourceId] is
+/// [catalogueId] for what the catalogue says about broadcasts.
+@DataClassName('ReleaseMark')
+class ReleaseMarks extends Table {
+  TextColumn get sourceId => text()();
+  TextColumn get entryId => text()();
+
+  /// The highest number, and how many there are.
+  RealColumn get highest => real()();
+  IntColumn get count => integer()();
+  DateTimeColumn get checkedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {sourceId, entryId};
+}
+
+/// New episodes and chapters that were found, newest last.
+@DataClassName('NewUnit')
+class Releases extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get type => textEnum<MediaType>()();
+  TextColumn get sourceId => text()();
+  TextColumn get entryId => text()();
+  TextColumn get name => text()();
+  TextColumn get coverUrl => text().nullable()();
+  TextColumn get coverHeaders => text().withDefault(const Constant('{}'))();
+
+  /// Such as "Episode 5" or "Chapters 11 to 13".
+  TextColumn get label => text()();
+  DateTimeColumn get foundAt => dateTime()();
+  BoolColumn get seen => boolean().withDefault(const Constant(false))();
+}
+
 class Preferences extends Table {
   TextColumn get key => text()();
   TextColumn get value => text()();
@@ -179,6 +246,10 @@ class Preferences extends Table {
     Categories,
     CategoryEntries,
     Downloads,
+    Bookmarks,
+    Follows,
+    ReleaseMarks,
+    Releases,
     Preferences,
   ],
 )
@@ -187,7 +258,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// When a table changes, raise this and add a step to [migration].
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -215,6 +286,12 @@ class AppDatabase extends _$AppDatabase {
             },
           ),
         );
+      }
+      if (from < 5) {
+        await m.createTable(bookmarks);
+        await m.createTable(follows);
+        await m.createTable(releaseMarks);
+        await m.createTable(releases);
       }
     },
     beforeOpen: (_) async {

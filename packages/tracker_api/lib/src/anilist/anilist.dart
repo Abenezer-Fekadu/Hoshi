@@ -105,7 +105,18 @@ class AniList implements Catalogue, Tracker {
       }, (data) => parsePage(data['Page']));
 
   @override
-  Future<List<CatalogMedia>> byMalIds(MediaType type, List<int> ids) async {
+  Future<List<CatalogMedia>> byMalIds(MediaType type, List<int> ids) =>
+      _byNumber('idMal_in', type, ids);
+
+  @override
+  Future<List<CatalogMedia>> byIds(MediaType type, List<int> ids) =>
+      _byNumber('id_in', type, ids);
+
+  Future<List<CatalogMedia>> _byNumber(
+    String filter,
+    MediaType type,
+    List<int> ids,
+  ) async {
     // AniList returns up to 50 titles in one page, and allows few requests.
     final pages = [
       for (var i = 0; i < ids.length; i += 50)
@@ -114,7 +125,7 @@ class AniList implements Catalogue, Tracker {
     return [
       for (var i = 0; i < pages.length; i += 5)
         ...await _client.run(
-          byMalIdsQuery(pages.skip(i).take(5).toList()),
+          byNumberQuery(filter, pages.skip(i).take(5).toList()),
           {'type': type.name.toUpperCase()},
           (data) => [for (final page in data.values) ...parsePage(page).media],
         ),

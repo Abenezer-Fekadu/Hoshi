@@ -111,7 +111,11 @@ class _CatalogTitlePageState extends ConsumerState<CatalogTitlePage> {
             ),
           ),
           if (titleKey != null)
-            _SourceUnits(titleKey, tracked: entry?.progress ?? 0)
+            _SourceUnits(
+              titleKey,
+              tracked: entry?.progress ?? 0,
+              next: details.media.next,
+            )
           else if (match.isLoading)
             const UnitListSkeleton(),
         ],
@@ -144,7 +148,7 @@ class _CatalogTitlePageState extends ConsumerState<CatalogTitlePage> {
       ],
       genres: media?.genres.take(4).toList() ?? const [],
       children: [
-        if (next != null) ...[
+        if (next != null && tab == _Tab.about) ...[
           const SizedBox(height: 14),
           Text(
             'Episode ${next.number} ${formatUntil(next.airsAt)}',
@@ -213,24 +217,29 @@ class _CatalogTitlePageState extends ConsumerState<CatalogTitlePage> {
 }
 
 class _SourceUnits extends ConsumerWidget {
-  const _SourceUnits(this.titleKey, {required this.tracked});
+  const _SourceUnits(this.titleKey, {required this.tracked, this.next});
 
   final TitleKey titleKey;
   final int tracked;
+  final NextEpisode? next;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => switch (ref.watch(
-    detailsProvider(titleKey),
-  )) {
-    AsyncValue(:final value?) => UnitList(titleKey, value, tracked: tracked),
-    AsyncValue(:final error?, isLoading: false) => SliverToBoxAdapter(
-      child: MessageView.error(
-        error,
-        onRetry: () => ref
-          ..invalidate(sourceProvider(titleKey.sourceId))
-          ..invalidate(detailsProvider(titleKey)),
-      ),
-    ),
-    _ => const UnitListSkeleton(),
-  };
+  Widget build(BuildContext context, WidgetRef ref) =>
+      switch (ref.watch(detailsProvider(titleKey))) {
+        AsyncValue(:final value?) => UnitList(
+          titleKey,
+          value,
+          tracked: tracked,
+          next: next,
+        ),
+        AsyncValue(:final error?, isLoading: false) => SliverToBoxAdapter(
+          child: MessageView.error(
+            error,
+            onRetry: () => ref
+              ..invalidate(sourceProvider(titleKey.sourceId))
+              ..invalidate(detailsProvider(titleKey)),
+          ),
+        ),
+        _ => const UnitListSkeleton(),
+      };
 }

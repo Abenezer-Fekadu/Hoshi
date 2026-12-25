@@ -79,6 +79,25 @@ class ReaderSettings extends ConsumerWidget {
               const ToggleRow(Settings.swapTaps, 'Swap the two sides'),
             const ToggleRow(Settings.animateTurns, 'Slide pages when tapping'),
           ]),
+        SettingsSection('Auto scroll', [
+          if (strip)
+            PillRow(
+              Settings.scrollSpeed,
+              'Speed',
+              const {
+                25: 'Slow',
+                60: 'Normal',
+                115: 'Fast',
+                200: 'Faster',
+              }.map((k, v) => MapEntry(k.toDouble(), v)),
+              width: 68,
+            )
+          else
+            PillRow(Settings.turnEvery, 'Seconds for a page', {
+              for (final seconds in const [5.0, 10.0, 20.0, 30.0])
+                seconds: plainNumber(seconds),
+            }, width: 52),
+        ], note: 'Start it with the button at the top of the reader.'),
         SettingsSection('Pages', [
           if (!strip) ...[
             PillRow(Settings.pageFit, 'Size', {

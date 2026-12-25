@@ -3,14 +3,20 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:drift/drift.dart' show BooleanExpressionOperators, Value;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:source_api/source_api.dart';
 
+import '../database/database.dart';
 import '../preferences/preferences.dart';
+import '../providers.dart';
+import '../tracking/catalogue_providers.dart';
 import 'file_index.dart';
 import 'folders.dart';
+import 'local_source.dart' show localSourceId;
+import 'original_covers.dart';
 import 'unpacker.dart';
 
 /// Where the index and the covers are kept, and where chapters are unpacked.
@@ -40,6 +46,7 @@ class LocalLibrary {
     this.folders = const [],
     this.titles = const [],
     this.covers = const {},
+    this.originals = const {},
     this.revision = 0,
     this.scanning = false,
     this.problem,
@@ -50,6 +57,14 @@ class LocalLibrary {
 
   /// Pictures, by the name of the manga.
   final Map<String, RemoteFile> covers;
+
+  /// The covers they were published with, from the catalogue.
+  final Map<String, RemoteFile> originals;
+
+  /// A picture that the person put into the folder goes before anything else.
+  RemoteFile? coverOf(LocalManga manga) =>
+      (manga.cover == null ? originals[manga.name] : null) ??
+      covers[manga.name];
 
   /// Goes up when pages about these titles should be built again.
   final int revision;
@@ -65,6 +80,7 @@ class LocalLibrary {
     List<String>? folders,
     List<LocalManga>? titles,
     Map<String, RemoteFile>? covers,
+    Map<String, RemoteFile>? originals,
     int? revision,
     bool? scanning,
     String? problem,
@@ -72,11 +88,23 @@ class LocalLibrary {
     folders: folders ?? this.folders,
     titles: titles ?? this.titles,
     covers: covers ?? this.covers,
+    originals: originals ?? this.originals,
     revision: revision ?? this.revision,
     scanning: scanning ?? this.scanning,
     problem: problem,
   );
 }
+
+final originalCoversProvider = Provider<OriginalCovers>(
+  (ref) => OriginalCovers(
+    () async => Directory(
+      '${(await ref.read(localFoldersProvider).kept()).path}/originals',
+    ),
+    ref.watch(catalogueProvider),
+    ref.watch(httpClientProvider),
+    Future<void>.delayed,
+  ),
+);
 
 final localLibraryProvider =
     AsyncNotifierProvider<LocalLibraryNotifier, LocalLibrary>(
@@ -110,7 +138,12 @@ class LocalLibraryNotifier extends AsyncNotifier<LocalLibrary> {
       folders: folders,
       titles: titles,
       covers: await _coversOf(titles),
+      originals: await _originalsOf(titles),
       scanning: true,
+    );
+    ref.listen(
+      preferencesProvider.select((p) => p.get(Settings.catalogueCovers)),
+      (_, _) => _findOriginals().ignore(),
     );
     Timer.run(() {
       if (ref.mounted) scan().ignore();
@@ -193,6 +226,7 @@ class LocalLibraryNotifier extends AsyncNotifier<LocalLibrary> {
         now._with(
           titles: all,
           covers: await _coversOf(all),
+          originals: await _originalsOf(all),
           revision: now.revision + (changed ? 1 : 0),
           scanning: false,
           problem: problem,
@@ -201,6 +235,8 @@ class LocalLibraryNotifier extends AsyncNotifier<LocalLibrary> {
       if (changed) await _write(json);
       if (!_again) await _findCovers();
     }
+    // Takes long for many titles, and nobody has to wait for it.
+    if (ref.mounted) _findOriginals().ignore();
   }
 
   static LocalManga _joined(LocalManga a, LocalManga b) {
@@ -299,6 +335,87 @@ class LocalLibraryNotifier extends AsyncNotifier<LocalLibrary> {
       show(done: true);
     }
     await _forgetOldCovers();
+  }
+
+  bool get _wantsOriginals =>
+      ref.read(preferencesProvider).get(Settings.catalogueCovers);
+
+  /// Which title of the catalogue each manga is, where the person said so.
+  Future<Map<String, int>> _links() async {
+    final database = ref.read(databaseProvider);
+    final rows = await (database.select(
+      database.links,
+    )..where((t) => t.sourceId.equals(localSourceId))).get();
+    return {for (final row in rows) row.entryId: row.anilistId};
+  }
+
+  Future<Map<String, RemoteFile>> _originalsOf(List<LocalManga> titles) async =>
+      _wantsOriginals && titles.isNotEmpty
+      ? ref
+            .read(originalCoversProvider)
+            .kept(titles.map((manga) => manga.name), await _links())
+      : const {};
+
+  Future<void>? _looking;
+  var _lookAgain = false;
+
+  /// Also call this after a manga was linked to the catalogue.
+  Future<void> lookForCovers() => _findOriginals();
+
+  Future<void> _findOriginals() {
+    _lookAgain = true;
+    return _looking ??= _lookUp().whenComplete(() => _looking = null);
+  }
+
+  Future<void> _lookUp() async {
+    while (_lookAgain && ref.mounted) {
+      _lookAgain = false;
+      final titles = (await future).titles;
+      final links = await _links();
+      final kept = await _originalsOf(titles);
+      if (!ref.mounted) return;
+      await _showOriginals(kept);
+      if (!_wantsOriginals) continue;
+      final found = {...kept};
+      final search = ref.read(originalCoversProvider).find([
+        for (final manga in titles)
+          if (manga.cover == null) manga.name,
+      ], links);
+      await for (final (name, cover) in search) {
+        if (!ref.mounted || !_wantsOriginals) return;
+        found[name] = cover;
+        await _showOriginals({...found});
+        if (_lookAgain) break;
+      }
+    }
+  }
+
+  Future<void> _showOriginals(Map<String, RemoteFile> originals) async {
+    final now = state.requireValue;
+    if (mapEquals(
+      now.originals.map((name, cover) => MapEntry(name, cover.url)),
+      originals.map((name, cover) => MapEntry(name, cover.url)),
+    )) {
+      return;
+    }
+    final next = now._with(
+      originals: originals,
+      revision: now.revision + 1,
+      problem: now.problem,
+    );
+    state = AsyncData(next);
+    // Home and the history show what they stored.
+    final database = ref.read(databaseProvider);
+    await database.batch((batch) {
+      for (final manga in next.titles) {
+        batch.update(
+          database.titles,
+          TitlesCompanion(coverUrl: Value(next.coverOf(manga)?.url.toString())),
+          where: (t) =>
+              t.sourceId.equals(localSourceId) & t.entryId.equals(manga.name),
+        );
+      }
+    });
   }
 
   Future<void> _forgetOldCovers() async {

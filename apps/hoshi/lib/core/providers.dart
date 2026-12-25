@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
 import 'database/database.dart';
+import 'log/app_log.dart';
 
 final databaseProvider = Provider<AppDatabase>((ref) {
   final database = AppDatabase();
@@ -11,7 +12,7 @@ final databaseProvider = Provider<AppDatabase>((ref) {
 
 /// For the app's own requests. Every extension has a separate client.
 final httpClientProvider = Provider<http.Client>((ref) {
-  final client = http.Client();
+  final client = LoggingClient(http.Client());
   ref.onDispose(client.close);
   return client;
 });

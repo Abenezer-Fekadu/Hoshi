@@ -3,6 +3,30 @@
 Each version's part of this file becomes its release notes, in the app and on
 GitHub. Write for the people who use the app.
 
+## 0.7.0
+
+- **Know when something new is out.** Under Settings → Notifications, choose new
+  episodes, new chapters or both, also for titles you only saved or plan, and how
+  often to look. On Android this works while Hoshi is closed. The bell on Home
+  shows everything that was found.
+- **Slide a chapter or episode** to the right to bookmark it and to the left to
+  mark it as finished, or choose other actions under Settings → Library. Hold one
+  for more, such as marking all before it as finished.
+- **A better chapter list.** Show only what is unfinished, bookmarked or
+  downloaded, turn the order around, and download all of it at once. The list
+  also says which numbers a site is missing and when the next episode comes. For
+  manga that come regularly, it estimates the next chapter.
+- **Auto scroll in the reader**, with the button at the top. Long strips move by
+  themselves, and pages turn after a time you choose. Tap the middle to pause.
+- **You choose what moves between lists.** When you copy, import or export, pick
+  anime or manga, statuses, single titles, and scores, dates or notes, and what
+  happens to titles that are on both lists.
+- **Your own files get their original covers** from AniList instead of their first
+  page. A cover.jpg in the folder still goes first.
+- **Advanced settings**: a log for finding problems, which stays on your device
+  until you save it, frame times, and ways to get something going again.
+- **Arrange Home** is at the top of Home.
+
 ## 0.6.0
 
 - **Read manga you already have.** Choose the folder you keep it in, under

@@ -183,4 +183,37 @@ void main() {
       expect(change?.notes, isNull);
     });
   });
+
+  group('overwrite and onlyFields', () {
+    const more = ListEntry(
+      id: 1,
+      status: ListStatus.completed,
+      progress: 12,
+      score: 90,
+      notes: 'Good',
+    );
+    final less = ListEntry(
+      id: 2,
+      status: ListStatus.current,
+      progress: 3,
+      startedOn: DateTime(2026),
+    );
+
+    test('goes back and clears, but only where something differs', () {
+      final change = overwrite(less, more)!;
+      expect((change.status, change.progress), (ListStatus.current, 3));
+      expect((change.score, change.notes), (0, ''));
+      expect(change.startedOn?.date, DateTime(2026));
+      expect(change.finishedOn, isNull);
+      expect(overwrite(more, more), isNull);
+      expect(overwrite(more, null)!.progress, 12);
+    });
+
+    test('takes only the fields that were chosen', () {
+      final change = overwrite(more, less)!;
+      final scores = onlyFields(change, {ListField.score});
+      expect((scores.score, scores.progress, scores.notes), (90, null, null));
+      expect(onlyFields(change, {}).isEmpty, isTrue);
+    });
+  });
 }

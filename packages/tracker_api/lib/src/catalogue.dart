@@ -49,6 +49,9 @@ abstract interface class Catalogue {
   /// Titles by their numbers at MyAnimeList. Unknown ones are left out.
   Future<List<CatalogMedia>> byMalIds(MediaType type, List<int> ids);
 
+  /// Titles by their own numbers here. Unknown ones are left out.
+  Future<List<CatalogMedia>> byIds(MediaType type, List<int> ids);
+
   Future<CatalogDetails> details(int id);
 
   /// The characters of a title, the main ones first.

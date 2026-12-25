@@ -30,6 +30,19 @@ import 'reader_controller.dart';
 import 'strip_view.dart';
 import 'tap_areas.dart';
 
+/// Whether pages go by on their own. It stays on from one chapter to the next,
+/// and ends with the reader.
+final autoReadingProvider = NotifierProvider.autoDispose<AutoReading, bool>(
+  AutoReading.new,
+);
+
+class AutoReading extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void toggle() => state = !state;
+}
+
 class ReaderPage extends ConsumerWidget {
   const ReaderPage({super.key, required this.titleKey, required this.unitId});
 
@@ -91,6 +104,11 @@ class _ReaderState extends ConsumerState<_Reader> {
   Stopwatch? _lastTap;
   late final _hint = ref.read(preferencesProvider).get(Settings.tapHint);
 
+  /// Turns pages while [autoReadingProvider] is on. A long strip moves in
+  /// another way, see [ReaderController.speed].
+  Timer? _turning;
+  var _touching = false;
+
   int get _count => widget.pages.length;
 
   @override
@@ -107,7 +125,8 @@ class _ReaderState extends ConsumerState<_Reader> {
         widget.open.unit,
       ),
     );
-    _showBars = !preferences.get(Settings.hideBars);
+    _showBars =
+        !preferences.get(Settings.hideBars) && !ref.read(autoReadingProvider);
     if (!_showBars) _hideSystemBars(true);
     if (preferences.get(Settings.keepAwake)) {
       WakelockPlus.enable().ignore();
@@ -118,10 +137,13 @@ class _ReaderState extends ConsumerState<_Reader> {
       page: resumeAt == 0 ? 0 : (resumeAt - 1).clamp(0, _count - 1),
     )..addListener(_save);
     _save();
+    _controller.addListener(_onPage);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _keepMoving());
   }
 
   @override
   void dispose() {
+    _turning?.cancel();
     _controller.dispose();
     _hideSystemBars(false);
     _turnScreen(ScreenRotation.free);
@@ -148,6 +170,55 @@ class _ReaderState extends ConsumerState<_Reader> {
   void _toggleBars() {
     setState(() => _showBars = !_showBars);
     _hideSystemBars(!_showBars);
+    _keepMoving();
+  }
+
+  /// Starts or stops moving by itself. The controls and a finger hold it.
+  void _keepMoving() {
+    if (!mounted) return;
+    final preferences = ref.read(preferencesProvider);
+    final moves =
+        ref.read(autoReadingProvider) &&
+        !_showBars &&
+        !_touching &&
+        (ModalRoute.of(context)?.isCurrent ?? true);
+    final strip = preferences.get(Settings.readingMode) == ReadingMode.vertical;
+    _controller.speed.value = moves && strip
+        ? preferences.get(Settings.scrollSpeed)
+        : 0;
+    _turning?.cancel();
+    if (!moves || strip) return;
+    _turning = Timer.periodic(
+      Duration(seconds: preferences.get(Settings.turnEvery).round()),
+      (_) {
+        // Nobody reads while the screen is off.
+        final state = WidgetsBinding.instance.lifecycleState;
+        if (state == null || state == AppLifecycleState.resumed) _step(1);
+      },
+    );
+  }
+
+  /// Every page gets its full time, also after one was turned by hand.
+  void _onPage() {
+    if (_turning?.isActive ?? false) _keepMoving();
+  }
+
+  void _touch(bool touching) {
+    _touching = touching;
+    if (ref.read(autoReadingProvider)) _keepMoving();
+  }
+
+  void _toggleAuto() {
+    ref.read(autoReadingProvider.notifier).toggle();
+    final on = ref.read(autoReadingProvider);
+    if (on && _showBars) {
+      _toggleBars();
+      showMessage(context, 'Tap the middle to pause or change the speed');
+    }
+    WakelockPlus.toggle(
+      enable: on || ref.read(preferencesProvider).get(Settings.keepAwake),
+    ).ignore();
+    _keepMoving();
   }
 
   /// Unless the person wants to see the clock.
@@ -236,6 +307,13 @@ class _ReaderState extends ConsumerState<_Reader> {
       preferencesProvider.select((p) => p.get(Settings.rotation)),
       (_, rotation) => _turnScreen(rotation),
     );
+    for (final setting in [Settings.scrollSpeed, Settings.turnEvery]) {
+      ref.listen(
+        preferencesProvider.select((p) => p.get(setting)),
+        (_, _) => _keepMoving(),
+      );
+    }
+    ref.watch(autoReadingProvider);
     final crop = ref.setting(Settings.cropBorders);
     final loadAhead = ref.setting(Settings.loadAhead).round();
     final fitWidth = ref.setting(Settings.pageFit) == PageFit.width;
@@ -260,6 +338,7 @@ class _ReaderState extends ConsumerState<_Reader> {
           const SingleActivator(LogicalKeyboardKey.audioVolumeUp): () =>
               _step(-volumeForward),
         },
+        const SingleActivator(LogicalKeyboardKey.keyA): _toggleAuto,
         const SingleActivator(LogicalKeyboardKey.escape): () => context.pop(),
       },
       child: Scaffold(
@@ -267,34 +346,39 @@ class _ReaderState extends ConsumerState<_Reader> {
         body: Stack(
           fit: StackFit.expand,
           children: [
-            GestureDetector(
-              onTapUp: _onTap,
-              child: mode == ReadingMode.vertical
-                  ? StripView(
-                      // Another size needs other positions.
-                      key: ValueKey((width, gap, crop)),
-                      maxWidth: width,
-                      gap: gap,
-                      crop: crop,
-                      loadAhead: loadAhead,
-                      onHold: _savePage,
-                      controller: _controller,
-                      pages: widget.pages,
-                      end: end,
-                    )
-                  : PagedView(
-                      // A new direction needs a new page controller.
-                      key: ValueKey((mode, crop, fitWidth)),
-                      controller: _controller,
-                      pages: widget.pages,
-                      rightToLeft: mode == ReadingMode.rightToLeft,
-                      crop: crop,
-                      fitWidth: fitWidth,
-                      loadAhead: loadAhead,
-                      onHold: _savePage,
-                      animate: ref.setting(Settings.animateTurns),
-                      end: end,
-                    ),
+            Listener(
+              onPointerDown: (_) => _touch(true),
+              onPointerUp: (_) => _touch(false),
+              onPointerCancel: (_) => _touch(false),
+              child: GestureDetector(
+                onTapUp: _onTap,
+                child: mode == ReadingMode.vertical
+                    ? StripView(
+                        // Another size needs other positions.
+                        key: ValueKey((width, gap, crop)),
+                        maxWidth: width,
+                        gap: gap,
+                        crop: crop,
+                        loadAhead: loadAhead,
+                        onHold: _savePage,
+                        controller: _controller,
+                        pages: widget.pages,
+                        end: end,
+                      )
+                    : PagedView(
+                        // A new direction needs a new page controller.
+                        key: ValueKey((mode, crop, fitWidth)),
+                        controller: _controller,
+                        pages: widget.pages,
+                        rightToLeft: mode == ReadingMode.rightToLeft,
+                        crop: crop,
+                        fitWidth: fitWidth,
+                        loadAhead: loadAhead,
+                        onHold: _savePage,
+                        animate: ref.setting(Settings.animateTurns),
+                        end: end,
+                      ),
+              ),
             ),
             if (ref.setting(Settings.pageNumber))
               _PageNumber(_controller, visible: !_showBars),
@@ -305,6 +389,7 @@ class _ReaderState extends ConsumerState<_Reader> {
               controller: _controller,
               mode: mode,
               onOpen: _openUnit,
+              onAuto: _toggleAuto,
             ),
           ],
         ),
@@ -394,8 +479,10 @@ class _Bars extends ConsumerWidget {
     required this.controller,
     required this.mode,
     required this.onOpen,
+    required this.onAuto,
   });
 
+  final VoidCallback onAuto;
   final bool visible;
   final OpenUnit open;
   final ReaderController controller;
@@ -406,6 +493,10 @@ class _Bars extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final rightToLeft = mode == ReadingMode.rightToLeft;
+    final auto = ref.watch(autoReadingProvider);
+    final bookmarked =
+        ref.watch(bookmarksProvider(open.key)).value?.contains(open.unit.id) ??
+        false;
 
     Widget bar({required bool top, required Widget child}) => Align(
       alignment: top ? Alignment.topCenter : Alignment.bottomCenter,
@@ -471,6 +562,31 @@ class _Bars extends ConsumerWidget {
                 ),
               ),
               IconButton(
+                tooltip: bookmarked ? 'Remove bookmark' : 'Bookmark chapter',
+                isSelected: bookmarked,
+                icon: const Icon(Icons.bookmark_add_outlined),
+                selectedIcon: const Icon(Icons.bookmark_rounded),
+                onPressed: () => ref
+                    .read(libraryRepositoryProvider)
+                    .setBookmark(
+                      open.key,
+                      open.details.entry,
+                      open.unit.id,
+                      !bookmarked,
+                    )
+                    .ignore(),
+              ),
+              IconButton(
+                tooltip: auto ? 'Stop auto scroll' : 'Auto scroll',
+                isSelected: auto,
+                icon: Icon(
+                  auto
+                      ? Icons.stop_circle_rounded
+                      : Icons.play_circle_outline_rounded,
+                ),
+                onPressed: onAuto,
+              ),
+              IconButton(
                 tooltip: 'Reader settings',
                 icon: const Icon(Icons.tune_rounded),
                 onPressed: () => showFloatingSheet<void>(
@@ -486,6 +602,15 @@ class _Bars extends ConsumerWidget {
             ],
           ),
         ),
+        if (auto)
+          // It would cover the way to the next chapter.
+          ValueListenableBuilder(
+            valueListenable: controller.atEnd,
+            builder: (_, atEnd, _) => _AutoSpeed(
+              visible: visible && !atEnd,
+              strip: mode == ReadingMode.vertical,
+            ),
+          ),
         bar(
           top: false,
           // Right to left turns the whole bar around, so that every control
@@ -533,6 +658,77 @@ class _Bars extends ConsumerWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// How fast it goes, above the lower bar.
+class _AutoSpeed extends ConsumerWidget {
+  const _AutoSpeed({required this.visible, required this.strip});
+
+  final bool visible;
+  final bool strip;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final setting = strip ? Settings.scrollSpeed : Settings.turnEvery;
+    final value = ref.setting(setting);
+    final options = setting.options;
+    final at = options.indexOf(value);
+    // More seconds for each page is slower.
+    void change(int by) => ref.change(
+      setting,
+      options[(at + (strip ? by : -by)).clamp(0, options.length - 1)],
+    );
+    final slowest = strip ? at <= 0 : at >= options.length - 1;
+    final fastest = strip ? at >= options.length - 1 : at <= 0;
+    return IgnorePointer(
+      ignoring: !visible,
+      child: AnimatedOpacity(
+        opacity: visible ? 1 : 0,
+        duration: Motion.of(context, Motion.standard),
+        child: SafeArea(
+          minimum: const EdgeInsets.all(12),
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 74),
+              child: ExcludeFocus(
+                child: FloatingPanel(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: 'Slower',
+                          icon: const Icon(Icons.remove_rounded),
+                          onPressed: slowest ? null : () => change(-1),
+                        ),
+                        SizedBox(
+                          width: 130,
+                          child: Text(
+                            strip
+                                ? 'Speed ${at + 1} of ${options.length}'
+                                : 'Every ${value.round()} seconds',
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.labelLarge,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Faster',
+                          icon: const Icon(Icons.add_rounded),
+                          onPressed: fastest ? null : () => change(1),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

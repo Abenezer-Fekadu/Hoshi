@@ -23,7 +23,7 @@ MediaEntry localEntry(LocalLibrary library, LocalManga manga) => MediaEntry(
   id: manga.name,
   type: MediaType.manga,
   title: manga.name,
-  cover: library.covers[manga.name],
+  cover: library.coverOf(manga),
 );
 
 /// The person's own files, for every screen that shows an extension.

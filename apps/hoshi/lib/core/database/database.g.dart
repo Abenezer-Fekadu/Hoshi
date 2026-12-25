@@ -3635,6 +3635,1607 @@ class DownloadsCompanion extends UpdateCompanion<Download> {
   }
 }
 
+class $BookmarksTable extends Bookmarks
+    with TableInfo<$BookmarksTable, Bookmark> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BookmarksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _sourceIdMeta = const VerificationMeta(
+    'sourceId',
+  );
+  @override
+  late final GeneratedColumn<String> sourceId = GeneratedColumn<String>(
+    'source_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _entryIdMeta = const VerificationMeta(
+    'entryId',
+  );
+  @override
+  late final GeneratedColumn<String> entryId = GeneratedColumn<String>(
+    'entry_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _unitIdMeta = const VerificationMeta('unitId');
+  @override
+  late final GeneratedColumn<String> unitId = GeneratedColumn<String>(
+    'unit_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _addedAtMeta = const VerificationMeta(
+    'addedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> addedAt = GeneratedColumn<DateTime>(
+    'added_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [sourceId, entryId, unitId, addedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'bookmarks';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Bookmark> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('source_id')) {
+      context.handle(
+        _sourceIdMeta,
+        sourceId.isAcceptableOrUnknown(data['source_id']!, _sourceIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sourceIdMeta);
+    }
+    if (data.containsKey('entry_id')) {
+      context.handle(
+        _entryIdMeta,
+        entryId.isAcceptableOrUnknown(data['entry_id']!, _entryIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_entryIdMeta);
+    }
+    if (data.containsKey('unit_id')) {
+      context.handle(
+        _unitIdMeta,
+        unitId.isAcceptableOrUnknown(data['unit_id']!, _unitIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_unitIdMeta);
+    }
+    if (data.containsKey('added_at')) {
+      context.handle(
+        _addedAtMeta,
+        addedAt.isAcceptableOrUnknown(data['added_at']!, _addedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_addedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {sourceId, entryId, unitId};
+  @override
+  Bookmark map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Bookmark(
+      sourceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_id'],
+      )!,
+      entryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}entry_id'],
+      )!,
+      unitId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit_id'],
+      )!,
+      addedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}added_at'],
+      )!,
+    );
+  }
+
+  @override
+  $BookmarksTable createAlias(String alias) {
+    return $BookmarksTable(attachedDatabase, alias);
+  }
+}
+
+class Bookmark extends DataClass implements Insertable<Bookmark> {
+  final String sourceId;
+  final String entryId;
+  final String unitId;
+  final DateTime addedAt;
+  const Bookmark({
+    required this.sourceId,
+    required this.entryId,
+    required this.unitId,
+    required this.addedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['source_id'] = Variable<String>(sourceId);
+    map['entry_id'] = Variable<String>(entryId);
+    map['unit_id'] = Variable<String>(unitId);
+    map['added_at'] = Variable<DateTime>(addedAt);
+    return map;
+  }
+
+  BookmarksCompanion toCompanion(bool nullToAbsent) {
+    return BookmarksCompanion(
+      sourceId: Value(sourceId),
+      entryId: Value(entryId),
+      unitId: Value(unitId),
+      addedAt: Value(addedAt),
+    );
+  }
+
+  factory Bookmark.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Bookmark(
+      sourceId: serializer.fromJson<String>(json['sourceId']),
+      entryId: serializer.fromJson<String>(json['entryId']),
+      unitId: serializer.fromJson<String>(json['unitId']),
+      addedAt: serializer.fromJson<DateTime>(json['addedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'sourceId': serializer.toJson<String>(sourceId),
+      'entryId': serializer.toJson<String>(entryId),
+      'unitId': serializer.toJson<String>(unitId),
+      'addedAt': serializer.toJson<DateTime>(addedAt),
+    };
+  }
+
+  Bookmark copyWith({
+    String? sourceId,
+    String? entryId,
+    String? unitId,
+    DateTime? addedAt,
+  }) => Bookmark(
+    sourceId: sourceId ?? this.sourceId,
+    entryId: entryId ?? this.entryId,
+    unitId: unitId ?? this.unitId,
+    addedAt: addedAt ?? this.addedAt,
+  );
+  Bookmark copyWithCompanion(BookmarksCompanion data) {
+    return Bookmark(
+      sourceId: data.sourceId.present ? data.sourceId.value : this.sourceId,
+      entryId: data.entryId.present ? data.entryId.value : this.entryId,
+      unitId: data.unitId.present ? data.unitId.value : this.unitId,
+      addedAt: data.addedAt.present ? data.addedAt.value : this.addedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Bookmark(')
+          ..write('sourceId: $sourceId, ')
+          ..write('entryId: $entryId, ')
+          ..write('unitId: $unitId, ')
+          ..write('addedAt: $addedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(sourceId, entryId, unitId, addedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Bookmark &&
+          other.sourceId == this.sourceId &&
+          other.entryId == this.entryId &&
+          other.unitId == this.unitId &&
+          other.addedAt == this.addedAt);
+}
+
+class BookmarksCompanion extends UpdateCompanion<Bookmark> {
+  final Value<String> sourceId;
+  final Value<String> entryId;
+  final Value<String> unitId;
+  final Value<DateTime> addedAt;
+  final Value<int> rowid;
+  const BookmarksCompanion({
+    this.sourceId = const Value.absent(),
+    this.entryId = const Value.absent(),
+    this.unitId = const Value.absent(),
+    this.addedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  BookmarksCompanion.insert({
+    required String sourceId,
+    required String entryId,
+    required String unitId,
+    required DateTime addedAt,
+    this.rowid = const Value.absent(),
+  }) : sourceId = Value(sourceId),
+       entryId = Value(entryId),
+       unitId = Value(unitId),
+       addedAt = Value(addedAt);
+  static Insertable<Bookmark> custom({
+    Expression<String>? sourceId,
+    Expression<String>? entryId,
+    Expression<String>? unitId,
+    Expression<DateTime>? addedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (sourceId != null) 'source_id': sourceId,
+      if (entryId != null) 'entry_id': entryId,
+      if (unitId != null) 'unit_id': unitId,
+      if (addedAt != null) 'added_at': addedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  BookmarksCompanion copyWith({
+    Value<String>? sourceId,
+    Value<String>? entryId,
+    Value<String>? unitId,
+    Value<DateTime>? addedAt,
+    Value<int>? rowid,
+  }) {
+    return BookmarksCompanion(
+      sourceId: sourceId ?? this.sourceId,
+      entryId: entryId ?? this.entryId,
+      unitId: unitId ?? this.unitId,
+      addedAt: addedAt ?? this.addedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (sourceId.present) {
+      map['source_id'] = Variable<String>(sourceId.value);
+    }
+    if (entryId.present) {
+      map['entry_id'] = Variable<String>(entryId.value);
+    }
+    if (unitId.present) {
+      map['unit_id'] = Variable<String>(unitId.value);
+    }
+    if (addedAt.present) {
+      map['added_at'] = Variable<DateTime>(addedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BookmarksCompanion(')
+          ..write('sourceId: $sourceId, ')
+          ..write('entryId: $entryId, ')
+          ..write('unitId: $unitId, ')
+          ..write('addedAt: $addedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $FollowsTable extends Follows with TableInfo<$FollowsTable, Follow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $FollowsTable(this.attachedDatabase, [this._alias]);
+  @override
+  late final GeneratedColumnWithTypeConverter<MediaType, String> type =
+      GeneratedColumn<String>(
+        'type',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<MediaType>($FollowsTable.$convertertype);
+  static const VerificationMeta _anilistIdMeta = const VerificationMeta(
+    'anilistId',
+  );
+  @override
+  late final GeneratedColumn<int> anilistId = GeneratedColumn<int>(
+    'anilist_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _plannedMeta = const VerificationMeta(
+    'planned',
+  );
+  @override
+  late final GeneratedColumn<bool> planned = GeneratedColumn<bool>(
+    'planned',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("planned" IN (0, 1))',
+    ),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [type, anilistId, name, planned];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'follows';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Follow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('anilist_id')) {
+      context.handle(
+        _anilistIdMeta,
+        anilistId.isAcceptableOrUnknown(data['anilist_id']!, _anilistIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_anilistIdMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('planned')) {
+      context.handle(
+        _plannedMeta,
+        planned.isAcceptableOrUnknown(data['planned']!, _plannedMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_plannedMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {type, anilistId};
+  @override
+  Follow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Follow(
+      type: $FollowsTable.$convertertype.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}type'],
+        )!,
+      ),
+      anilistId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}anilist_id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      planned: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}planned'],
+      )!,
+    );
+  }
+
+  @override
+  $FollowsTable createAlias(String alias) {
+    return $FollowsTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<MediaType, String, String> $convertertype =
+      const EnumNameConverter<MediaType>(MediaType.values);
+}
+
+class Follow extends DataClass implements Insertable<Follow> {
+  final MediaType type;
+  final int anilistId;
+  final String name;
+
+  /// Only planned, not begun.
+  final bool planned;
+  const Follow({
+    required this.type,
+    required this.anilistId,
+    required this.name,
+    required this.planned,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    {
+      map['type'] = Variable<String>($FollowsTable.$convertertype.toSql(type));
+    }
+    map['anilist_id'] = Variable<int>(anilistId);
+    map['name'] = Variable<String>(name);
+    map['planned'] = Variable<bool>(planned);
+    return map;
+  }
+
+  FollowsCompanion toCompanion(bool nullToAbsent) {
+    return FollowsCompanion(
+      type: Value(type),
+      anilistId: Value(anilistId),
+      name: Value(name),
+      planned: Value(planned),
+    );
+  }
+
+  factory Follow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Follow(
+      type: $FollowsTable.$convertertype.fromJson(
+        serializer.fromJson<String>(json['type']),
+      ),
+      anilistId: serializer.fromJson<int>(json['anilistId']),
+      name: serializer.fromJson<String>(json['name']),
+      planned: serializer.fromJson<bool>(json['planned']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'type': serializer.toJson<String>(
+        $FollowsTable.$convertertype.toJson(type),
+      ),
+      'anilistId': serializer.toJson<int>(anilistId),
+      'name': serializer.toJson<String>(name),
+      'planned': serializer.toJson<bool>(planned),
+    };
+  }
+
+  Follow copyWith({
+    MediaType? type,
+    int? anilistId,
+    String? name,
+    bool? planned,
+  }) => Follow(
+    type: type ?? this.type,
+    anilistId: anilistId ?? this.anilistId,
+    name: name ?? this.name,
+    planned: planned ?? this.planned,
+  );
+  Follow copyWithCompanion(FollowsCompanion data) {
+    return Follow(
+      type: data.type.present ? data.type.value : this.type,
+      anilistId: data.anilistId.present ? data.anilistId.value : this.anilistId,
+      name: data.name.present ? data.name.value : this.name,
+      planned: data.planned.present ? data.planned.value : this.planned,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Follow(')
+          ..write('type: $type, ')
+          ..write('anilistId: $anilistId, ')
+          ..write('name: $name, ')
+          ..write('planned: $planned')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(type, anilistId, name, planned);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Follow &&
+          other.type == this.type &&
+          other.anilistId == this.anilistId &&
+          other.name == this.name &&
+          other.planned == this.planned);
+}
+
+class FollowsCompanion extends UpdateCompanion<Follow> {
+  final Value<MediaType> type;
+  final Value<int> anilistId;
+  final Value<String> name;
+  final Value<bool> planned;
+  final Value<int> rowid;
+  const FollowsCompanion({
+    this.type = const Value.absent(),
+    this.anilistId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.planned = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  FollowsCompanion.insert({
+    required MediaType type,
+    required int anilistId,
+    required String name,
+    required bool planned,
+    this.rowid = const Value.absent(),
+  }) : type = Value(type),
+       anilistId = Value(anilistId),
+       name = Value(name),
+       planned = Value(planned);
+  static Insertable<Follow> custom({
+    Expression<String>? type,
+    Expression<int>? anilistId,
+    Expression<String>? name,
+    Expression<bool>? planned,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (type != null) 'type': type,
+      if (anilistId != null) 'anilist_id': anilistId,
+      if (name != null) 'name': name,
+      if (planned != null) 'planned': planned,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  FollowsCompanion copyWith({
+    Value<MediaType>? type,
+    Value<int>? anilistId,
+    Value<String>? name,
+    Value<bool>? planned,
+    Value<int>? rowid,
+  }) {
+    return FollowsCompanion(
+      type: type ?? this.type,
+      anilistId: anilistId ?? this.anilistId,
+      name: name ?? this.name,
+      planned: planned ?? this.planned,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (type.present) {
+      map['type'] = Variable<String>(
+        $FollowsTable.$convertertype.toSql(type.value),
+      );
+    }
+    if (anilistId.present) {
+      map['anilist_id'] = Variable<int>(anilistId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (planned.present) {
+      map['planned'] = Variable<bool>(planned.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FollowsCompanion(')
+          ..write('type: $type, ')
+          ..write('anilistId: $anilistId, ')
+          ..write('name: $name, ')
+          ..write('planned: $planned, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ReleaseMarksTable extends ReleaseMarks
+    with TableInfo<$ReleaseMarksTable, ReleaseMark> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ReleaseMarksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _sourceIdMeta = const VerificationMeta(
+    'sourceId',
+  );
+  @override
+  late final GeneratedColumn<String> sourceId = GeneratedColumn<String>(
+    'source_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _entryIdMeta = const VerificationMeta(
+    'entryId',
+  );
+  @override
+  late final GeneratedColumn<String> entryId = GeneratedColumn<String>(
+    'entry_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _highestMeta = const VerificationMeta(
+    'highest',
+  );
+  @override
+  late final GeneratedColumn<double> highest = GeneratedColumn<double>(
+    'highest',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _countMeta = const VerificationMeta('count');
+  @override
+  late final GeneratedColumn<int> count = GeneratedColumn<int>(
+    'count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _checkedAtMeta = const VerificationMeta(
+    'checkedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> checkedAt = GeneratedColumn<DateTime>(
+    'checked_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    sourceId,
+    entryId,
+    highest,
+    count,
+    checkedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'release_marks';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ReleaseMark> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('source_id')) {
+      context.handle(
+        _sourceIdMeta,
+        sourceId.isAcceptableOrUnknown(data['source_id']!, _sourceIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sourceIdMeta);
+    }
+    if (data.containsKey('entry_id')) {
+      context.handle(
+        _entryIdMeta,
+        entryId.isAcceptableOrUnknown(data['entry_id']!, _entryIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_entryIdMeta);
+    }
+    if (data.containsKey('highest')) {
+      context.handle(
+        _highestMeta,
+        highest.isAcceptableOrUnknown(data['highest']!, _highestMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_highestMeta);
+    }
+    if (data.containsKey('count')) {
+      context.handle(
+        _countMeta,
+        count.isAcceptableOrUnknown(data['count']!, _countMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_countMeta);
+    }
+    if (data.containsKey('checked_at')) {
+      context.handle(
+        _checkedAtMeta,
+        checkedAt.isAcceptableOrUnknown(data['checked_at']!, _checkedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_checkedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {sourceId, entryId};
+  @override
+  ReleaseMark map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ReleaseMark(
+      sourceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_id'],
+      )!,
+      entryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}entry_id'],
+      )!,
+      highest: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}highest'],
+      )!,
+      count: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}count'],
+      )!,
+      checkedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}checked_at'],
+      )!,
+    );
+  }
+
+  @override
+  $ReleaseMarksTable createAlias(String alias) {
+    return $ReleaseMarksTable(attachedDatabase, alias);
+  }
+}
+
+class ReleaseMark extends DataClass implements Insertable<ReleaseMark> {
+  final String sourceId;
+  final String entryId;
+
+  /// The highest number, and how many there are.
+  final double highest;
+  final int count;
+  final DateTime checkedAt;
+  const ReleaseMark({
+    required this.sourceId,
+    required this.entryId,
+    required this.highest,
+    required this.count,
+    required this.checkedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['source_id'] = Variable<String>(sourceId);
+    map['entry_id'] = Variable<String>(entryId);
+    map['highest'] = Variable<double>(highest);
+    map['count'] = Variable<int>(count);
+    map['checked_at'] = Variable<DateTime>(checkedAt);
+    return map;
+  }
+
+  ReleaseMarksCompanion toCompanion(bool nullToAbsent) {
+    return ReleaseMarksCompanion(
+      sourceId: Value(sourceId),
+      entryId: Value(entryId),
+      highest: Value(highest),
+      count: Value(count),
+      checkedAt: Value(checkedAt),
+    );
+  }
+
+  factory ReleaseMark.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ReleaseMark(
+      sourceId: serializer.fromJson<String>(json['sourceId']),
+      entryId: serializer.fromJson<String>(json['entryId']),
+      highest: serializer.fromJson<double>(json['highest']),
+      count: serializer.fromJson<int>(json['count']),
+      checkedAt: serializer.fromJson<DateTime>(json['checkedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'sourceId': serializer.toJson<String>(sourceId),
+      'entryId': serializer.toJson<String>(entryId),
+      'highest': serializer.toJson<double>(highest),
+      'count': serializer.toJson<int>(count),
+      'checkedAt': serializer.toJson<DateTime>(checkedAt),
+    };
+  }
+
+  ReleaseMark copyWith({
+    String? sourceId,
+    String? entryId,
+    double? highest,
+    int? count,
+    DateTime? checkedAt,
+  }) => ReleaseMark(
+    sourceId: sourceId ?? this.sourceId,
+    entryId: entryId ?? this.entryId,
+    highest: highest ?? this.highest,
+    count: count ?? this.count,
+    checkedAt: checkedAt ?? this.checkedAt,
+  );
+  ReleaseMark copyWithCompanion(ReleaseMarksCompanion data) {
+    return ReleaseMark(
+      sourceId: data.sourceId.present ? data.sourceId.value : this.sourceId,
+      entryId: data.entryId.present ? data.entryId.value : this.entryId,
+      highest: data.highest.present ? data.highest.value : this.highest,
+      count: data.count.present ? data.count.value : this.count,
+      checkedAt: data.checkedAt.present ? data.checkedAt.value : this.checkedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReleaseMark(')
+          ..write('sourceId: $sourceId, ')
+          ..write('entryId: $entryId, ')
+          ..write('highest: $highest, ')
+          ..write('count: $count, ')
+          ..write('checkedAt: $checkedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(sourceId, entryId, highest, count, checkedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ReleaseMark &&
+          other.sourceId == this.sourceId &&
+          other.entryId == this.entryId &&
+          other.highest == this.highest &&
+          other.count == this.count &&
+          other.checkedAt == this.checkedAt);
+}
+
+class ReleaseMarksCompanion extends UpdateCompanion<ReleaseMark> {
+  final Value<String> sourceId;
+  final Value<String> entryId;
+  final Value<double> highest;
+  final Value<int> count;
+  final Value<DateTime> checkedAt;
+  final Value<int> rowid;
+  const ReleaseMarksCompanion({
+    this.sourceId = const Value.absent(),
+    this.entryId = const Value.absent(),
+    this.highest = const Value.absent(),
+    this.count = const Value.absent(),
+    this.checkedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ReleaseMarksCompanion.insert({
+    required String sourceId,
+    required String entryId,
+    required double highest,
+    required int count,
+    required DateTime checkedAt,
+    this.rowid = const Value.absent(),
+  }) : sourceId = Value(sourceId),
+       entryId = Value(entryId),
+       highest = Value(highest),
+       count = Value(count),
+       checkedAt = Value(checkedAt);
+  static Insertable<ReleaseMark> custom({
+    Expression<String>? sourceId,
+    Expression<String>? entryId,
+    Expression<double>? highest,
+    Expression<int>? count,
+    Expression<DateTime>? checkedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (sourceId != null) 'source_id': sourceId,
+      if (entryId != null) 'entry_id': entryId,
+      if (highest != null) 'highest': highest,
+      if (count != null) 'count': count,
+      if (checkedAt != null) 'checked_at': checkedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ReleaseMarksCompanion copyWith({
+    Value<String>? sourceId,
+    Value<String>? entryId,
+    Value<double>? highest,
+    Value<int>? count,
+    Value<DateTime>? checkedAt,
+    Value<int>? rowid,
+  }) {
+    return ReleaseMarksCompanion(
+      sourceId: sourceId ?? this.sourceId,
+      entryId: entryId ?? this.entryId,
+      highest: highest ?? this.highest,
+      count: count ?? this.count,
+      checkedAt: checkedAt ?? this.checkedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (sourceId.present) {
+      map['source_id'] = Variable<String>(sourceId.value);
+    }
+    if (entryId.present) {
+      map['entry_id'] = Variable<String>(entryId.value);
+    }
+    if (highest.present) {
+      map['highest'] = Variable<double>(highest.value);
+    }
+    if (count.present) {
+      map['count'] = Variable<int>(count.value);
+    }
+    if (checkedAt.present) {
+      map['checked_at'] = Variable<DateTime>(checkedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReleaseMarksCompanion(')
+          ..write('sourceId: $sourceId, ')
+          ..write('entryId: $entryId, ')
+          ..write('highest: $highest, ')
+          ..write('count: $count, ')
+          ..write('checkedAt: $checkedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ReleasesTable extends Releases with TableInfo<$ReleasesTable, NewUnit> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ReleasesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<MediaType, String> type =
+      GeneratedColumn<String>(
+        'type',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<MediaType>($ReleasesTable.$convertertype);
+  static const VerificationMeta _sourceIdMeta = const VerificationMeta(
+    'sourceId',
+  );
+  @override
+  late final GeneratedColumn<String> sourceId = GeneratedColumn<String>(
+    'source_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _entryIdMeta = const VerificationMeta(
+    'entryId',
+  );
+  @override
+  late final GeneratedColumn<String> entryId = GeneratedColumn<String>(
+    'entry_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _coverUrlMeta = const VerificationMeta(
+    'coverUrl',
+  );
+  @override
+  late final GeneratedColumn<String> coverUrl = GeneratedColumn<String>(
+    'cover_url',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _coverHeadersMeta = const VerificationMeta(
+    'coverHeaders',
+  );
+  @override
+  late final GeneratedColumn<String> coverHeaders = GeneratedColumn<String>(
+    'cover_headers',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('{}'),
+  );
+  static const VerificationMeta _labelMeta = const VerificationMeta('label');
+  @override
+  late final GeneratedColumn<String> label = GeneratedColumn<String>(
+    'label',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _foundAtMeta = const VerificationMeta(
+    'foundAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> foundAt = GeneratedColumn<DateTime>(
+    'found_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _seenMeta = const VerificationMeta('seen');
+  @override
+  late final GeneratedColumn<bool> seen = GeneratedColumn<bool>(
+    'seen',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("seen" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    type,
+    sourceId,
+    entryId,
+    name,
+    coverUrl,
+    coverHeaders,
+    label,
+    foundAt,
+    seen,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'releases';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<NewUnit> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('source_id')) {
+      context.handle(
+        _sourceIdMeta,
+        sourceId.isAcceptableOrUnknown(data['source_id']!, _sourceIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sourceIdMeta);
+    }
+    if (data.containsKey('entry_id')) {
+      context.handle(
+        _entryIdMeta,
+        entryId.isAcceptableOrUnknown(data['entry_id']!, _entryIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_entryIdMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('cover_url')) {
+      context.handle(
+        _coverUrlMeta,
+        coverUrl.isAcceptableOrUnknown(data['cover_url']!, _coverUrlMeta),
+      );
+    }
+    if (data.containsKey('cover_headers')) {
+      context.handle(
+        _coverHeadersMeta,
+        coverHeaders.isAcceptableOrUnknown(
+          data['cover_headers']!,
+          _coverHeadersMeta,
+        ),
+      );
+    }
+    if (data.containsKey('label')) {
+      context.handle(
+        _labelMeta,
+        label.isAcceptableOrUnknown(data['label']!, _labelMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_labelMeta);
+    }
+    if (data.containsKey('found_at')) {
+      context.handle(
+        _foundAtMeta,
+        foundAt.isAcceptableOrUnknown(data['found_at']!, _foundAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_foundAtMeta);
+    }
+    if (data.containsKey('seen')) {
+      context.handle(
+        _seenMeta,
+        seen.isAcceptableOrUnknown(data['seen']!, _seenMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  NewUnit map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return NewUnit(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      type: $ReleasesTable.$convertertype.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}type'],
+        )!,
+      ),
+      sourceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_id'],
+      )!,
+      entryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}entry_id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      coverUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}cover_url'],
+      ),
+      coverHeaders: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}cover_headers'],
+      )!,
+      label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}label'],
+      )!,
+      foundAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}found_at'],
+      )!,
+      seen: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}seen'],
+      )!,
+    );
+  }
+
+  @override
+  $ReleasesTable createAlias(String alias) {
+    return $ReleasesTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<MediaType, String, String> $convertertype =
+      const EnumNameConverter<MediaType>(MediaType.values);
+}
+
+class NewUnit extends DataClass implements Insertable<NewUnit> {
+  final int id;
+  final MediaType type;
+  final String sourceId;
+  final String entryId;
+  final String name;
+  final String? coverUrl;
+  final String coverHeaders;
+
+  /// Such as "Episode 5" or "Chapters 11 to 13".
+  final String label;
+  final DateTime foundAt;
+  final bool seen;
+  const NewUnit({
+    required this.id,
+    required this.type,
+    required this.sourceId,
+    required this.entryId,
+    required this.name,
+    this.coverUrl,
+    required this.coverHeaders,
+    required this.label,
+    required this.foundAt,
+    required this.seen,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    {
+      map['type'] = Variable<String>($ReleasesTable.$convertertype.toSql(type));
+    }
+    map['source_id'] = Variable<String>(sourceId);
+    map['entry_id'] = Variable<String>(entryId);
+    map['name'] = Variable<String>(name);
+    if (!nullToAbsent || coverUrl != null) {
+      map['cover_url'] = Variable<String>(coverUrl);
+    }
+    map['cover_headers'] = Variable<String>(coverHeaders);
+    map['label'] = Variable<String>(label);
+    map['found_at'] = Variable<DateTime>(foundAt);
+    map['seen'] = Variable<bool>(seen);
+    return map;
+  }
+
+  ReleasesCompanion toCompanion(bool nullToAbsent) {
+    return ReleasesCompanion(
+      id: Value(id),
+      type: Value(type),
+      sourceId: Value(sourceId),
+      entryId: Value(entryId),
+      name: Value(name),
+      coverUrl: coverUrl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(coverUrl),
+      coverHeaders: Value(coverHeaders),
+      label: Value(label),
+      foundAt: Value(foundAt),
+      seen: Value(seen),
+    );
+  }
+
+  factory NewUnit.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return NewUnit(
+      id: serializer.fromJson<int>(json['id']),
+      type: $ReleasesTable.$convertertype.fromJson(
+        serializer.fromJson<String>(json['type']),
+      ),
+      sourceId: serializer.fromJson<String>(json['sourceId']),
+      entryId: serializer.fromJson<String>(json['entryId']),
+      name: serializer.fromJson<String>(json['name']),
+      coverUrl: serializer.fromJson<String?>(json['coverUrl']),
+      coverHeaders: serializer.fromJson<String>(json['coverHeaders']),
+      label: serializer.fromJson<String>(json['label']),
+      foundAt: serializer.fromJson<DateTime>(json['foundAt']),
+      seen: serializer.fromJson<bool>(json['seen']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'type': serializer.toJson<String>(
+        $ReleasesTable.$convertertype.toJson(type),
+      ),
+      'sourceId': serializer.toJson<String>(sourceId),
+      'entryId': serializer.toJson<String>(entryId),
+      'name': serializer.toJson<String>(name),
+      'coverUrl': serializer.toJson<String?>(coverUrl),
+      'coverHeaders': serializer.toJson<String>(coverHeaders),
+      'label': serializer.toJson<String>(label),
+      'foundAt': serializer.toJson<DateTime>(foundAt),
+      'seen': serializer.toJson<bool>(seen),
+    };
+  }
+
+  NewUnit copyWith({
+    int? id,
+    MediaType? type,
+    String? sourceId,
+    String? entryId,
+    String? name,
+    Value<String?> coverUrl = const Value.absent(),
+    String? coverHeaders,
+    String? label,
+    DateTime? foundAt,
+    bool? seen,
+  }) => NewUnit(
+    id: id ?? this.id,
+    type: type ?? this.type,
+    sourceId: sourceId ?? this.sourceId,
+    entryId: entryId ?? this.entryId,
+    name: name ?? this.name,
+    coverUrl: coverUrl.present ? coverUrl.value : this.coverUrl,
+    coverHeaders: coverHeaders ?? this.coverHeaders,
+    label: label ?? this.label,
+    foundAt: foundAt ?? this.foundAt,
+    seen: seen ?? this.seen,
+  );
+  NewUnit copyWithCompanion(ReleasesCompanion data) {
+    return NewUnit(
+      id: data.id.present ? data.id.value : this.id,
+      type: data.type.present ? data.type.value : this.type,
+      sourceId: data.sourceId.present ? data.sourceId.value : this.sourceId,
+      entryId: data.entryId.present ? data.entryId.value : this.entryId,
+      name: data.name.present ? data.name.value : this.name,
+      coverUrl: data.coverUrl.present ? data.coverUrl.value : this.coverUrl,
+      coverHeaders: data.coverHeaders.present
+          ? data.coverHeaders.value
+          : this.coverHeaders,
+      label: data.label.present ? data.label.value : this.label,
+      foundAt: data.foundAt.present ? data.foundAt.value : this.foundAt,
+      seen: data.seen.present ? data.seen.value : this.seen,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NewUnit(')
+          ..write('id: $id, ')
+          ..write('type: $type, ')
+          ..write('sourceId: $sourceId, ')
+          ..write('entryId: $entryId, ')
+          ..write('name: $name, ')
+          ..write('coverUrl: $coverUrl, ')
+          ..write('coverHeaders: $coverHeaders, ')
+          ..write('label: $label, ')
+          ..write('foundAt: $foundAt, ')
+          ..write('seen: $seen')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    type,
+    sourceId,
+    entryId,
+    name,
+    coverUrl,
+    coverHeaders,
+    label,
+    foundAt,
+    seen,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is NewUnit &&
+          other.id == this.id &&
+          other.type == this.type &&
+          other.sourceId == this.sourceId &&
+          other.entryId == this.entryId &&
+          other.name == this.name &&
+          other.coverUrl == this.coverUrl &&
+          other.coverHeaders == this.coverHeaders &&
+          other.label == this.label &&
+          other.foundAt == this.foundAt &&
+          other.seen == this.seen);
+}
+
+class ReleasesCompanion extends UpdateCompanion<NewUnit> {
+  final Value<int> id;
+  final Value<MediaType> type;
+  final Value<String> sourceId;
+  final Value<String> entryId;
+  final Value<String> name;
+  final Value<String?> coverUrl;
+  final Value<String> coverHeaders;
+  final Value<String> label;
+  final Value<DateTime> foundAt;
+  final Value<bool> seen;
+  const ReleasesCompanion({
+    this.id = const Value.absent(),
+    this.type = const Value.absent(),
+    this.sourceId = const Value.absent(),
+    this.entryId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.coverUrl = const Value.absent(),
+    this.coverHeaders = const Value.absent(),
+    this.label = const Value.absent(),
+    this.foundAt = const Value.absent(),
+    this.seen = const Value.absent(),
+  });
+  ReleasesCompanion.insert({
+    this.id = const Value.absent(),
+    required MediaType type,
+    required String sourceId,
+    required String entryId,
+    required String name,
+    this.coverUrl = const Value.absent(),
+    this.coverHeaders = const Value.absent(),
+    required String label,
+    required DateTime foundAt,
+    this.seen = const Value.absent(),
+  }) : type = Value(type),
+       sourceId = Value(sourceId),
+       entryId = Value(entryId),
+       name = Value(name),
+       label = Value(label),
+       foundAt = Value(foundAt);
+  static Insertable<NewUnit> custom({
+    Expression<int>? id,
+    Expression<String>? type,
+    Expression<String>? sourceId,
+    Expression<String>? entryId,
+    Expression<String>? name,
+    Expression<String>? coverUrl,
+    Expression<String>? coverHeaders,
+    Expression<String>? label,
+    Expression<DateTime>? foundAt,
+    Expression<bool>? seen,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (type != null) 'type': type,
+      if (sourceId != null) 'source_id': sourceId,
+      if (entryId != null) 'entry_id': entryId,
+      if (name != null) 'name': name,
+      if (coverUrl != null) 'cover_url': coverUrl,
+      if (coverHeaders != null) 'cover_headers': coverHeaders,
+      if (label != null) 'label': label,
+      if (foundAt != null) 'found_at': foundAt,
+      if (seen != null) 'seen': seen,
+    });
+  }
+
+  ReleasesCompanion copyWith({
+    Value<int>? id,
+    Value<MediaType>? type,
+    Value<String>? sourceId,
+    Value<String>? entryId,
+    Value<String>? name,
+    Value<String?>? coverUrl,
+    Value<String>? coverHeaders,
+    Value<String>? label,
+    Value<DateTime>? foundAt,
+    Value<bool>? seen,
+  }) {
+    return ReleasesCompanion(
+      id: id ?? this.id,
+      type: type ?? this.type,
+      sourceId: sourceId ?? this.sourceId,
+      entryId: entryId ?? this.entryId,
+      name: name ?? this.name,
+      coverUrl: coverUrl ?? this.coverUrl,
+      coverHeaders: coverHeaders ?? this.coverHeaders,
+      label: label ?? this.label,
+      foundAt: foundAt ?? this.foundAt,
+      seen: seen ?? this.seen,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (type.present) {
+      map['type'] = Variable<String>(
+        $ReleasesTable.$convertertype.toSql(type.value),
+      );
+    }
+    if (sourceId.present) {
+      map['source_id'] = Variable<String>(sourceId.value);
+    }
+    if (entryId.present) {
+      map['entry_id'] = Variable<String>(entryId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (coverUrl.present) {
+      map['cover_url'] = Variable<String>(coverUrl.value);
+    }
+    if (coverHeaders.present) {
+      map['cover_headers'] = Variable<String>(coverHeaders.value);
+    }
+    if (label.present) {
+      map['label'] = Variable<String>(label.value);
+    }
+    if (foundAt.present) {
+      map['found_at'] = Variable<DateTime>(foundAt.value);
+    }
+    if (seen.present) {
+      map['seen'] = Variable<bool>(seen.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReleasesCompanion(')
+          ..write('id: $id, ')
+          ..write('type: $type, ')
+          ..write('sourceId: $sourceId, ')
+          ..write('entryId: $entryId, ')
+          ..write('name: $name, ')
+          ..write('coverUrl: $coverUrl, ')
+          ..write('coverHeaders: $coverHeaders, ')
+          ..write('label: $label, ')
+          ..write('foundAt: $foundAt, ')
+          ..write('seen: $seen')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $PreferencesTable extends Preferences
     with TableInfo<$PreferencesTable, Preference> {
   @override
@@ -3857,6 +5458,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     this,
   );
   late final $DownloadsTable downloads = $DownloadsTable(this);
+  late final $BookmarksTable bookmarks = $BookmarksTable(this);
+  late final $FollowsTable follows = $FollowsTable(this);
+  late final $ReleaseMarksTable releaseMarks = $ReleaseMarksTable(this);
+  late final $ReleasesTable releases = $ReleasesTable(this);
   late final $PreferencesTable preferences = $PreferencesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -3872,6 +5477,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     categories,
     categoryEntries,
     downloads,
+    bookmarks,
+    follows,
+    releaseMarks,
+    releases,
     preferences,
   ];
   @override
@@ -6071,6 +7680,873 @@ typedef $$DownloadsTableProcessedTableManager =
       Download,
       PrefetchHooks Function()
     >;
+typedef $$BookmarksTableCreateCompanionBuilder = BookmarksCompanion Function({
+  required String sourceId,
+  required String entryId,
+  required String unitId,
+  required DateTime addedAt,
+  Value<int> rowid,
+});
+typedef $$BookmarksTableUpdateCompanionBuilder = BookmarksCompanion Function({
+  Value<String> sourceId,
+  Value<String> entryId,
+  Value<String> unitId,
+  Value<DateTime> addedAt,
+  Value<int> rowid,
+});
+
+class $$BookmarksTableFilterComposer
+    extends Composer<_$AppDatabase, $BookmarksTable> {
+  $$BookmarksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get sourceId => $composableBuilder(
+    column: $table.sourceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get entryId => $composableBuilder(
+    column: $table.entryId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unitId => $composableBuilder(
+    column: $table.unitId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get addedAt => $composableBuilder(
+    column: $table.addedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$BookmarksTableOrderingComposer
+    extends Composer<_$AppDatabase, $BookmarksTable> {
+  $$BookmarksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get sourceId => $composableBuilder(
+    column: $table.sourceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get entryId => $composableBuilder(
+    column: $table.entryId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unitId => $composableBuilder(
+    column: $table.unitId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get addedAt => $composableBuilder(
+    column: $table.addedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$BookmarksTableAnnotationComposer
+    extends Composer<_$AppDatabase, $BookmarksTable> {
+  $$BookmarksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get sourceId =>
+      $composableBuilder(column: $table.sourceId, builder: (column) => column);
+
+  GeneratedColumn<String> get entryId =>
+      $composableBuilder(column: $table.entryId, builder: (column) => column);
+
+  GeneratedColumn<String> get unitId =>
+      $composableBuilder(column: $table.unitId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get addedAt =>
+      $composableBuilder(column: $table.addedAt, builder: (column) => column);
+}
+
+class $$BookmarksTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $BookmarksTable,
+          Bookmark,
+          $$BookmarksTableFilterComposer,
+          $$BookmarksTableOrderingComposer,
+          $$BookmarksTableAnnotationComposer,
+          $$BookmarksTableCreateCompanionBuilder,
+          $$BookmarksTableUpdateCompanionBuilder,
+          (Bookmark, BaseReferences<_$AppDatabase, $BookmarksTable, Bookmark>),
+          Bookmark,
+          PrefetchHooks Function()
+        > {
+  $$BookmarksTableTableManager(_$AppDatabase db, $BookmarksTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$BookmarksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$BookmarksTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$BookmarksTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> sourceId = const Value.absent(),
+                Value<String> entryId = const Value.absent(),
+                Value<String> unitId = const Value.absent(),
+                Value<DateTime> addedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BookmarksCompanion(
+                sourceId: sourceId,
+                entryId: entryId,
+                unitId: unitId,
+                addedAt: addedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String sourceId,
+                required String entryId,
+                required String unitId,
+                required DateTime addedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => BookmarksCompanion.insert(
+                sourceId: sourceId,
+                entryId: entryId,
+                unitId: unitId,
+                addedAt: addedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$BookmarksTable, Bookmark>(table),
+                  BaseReferences<_$AppDatabase, $BookmarksTable, Bookmark>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$BookmarksTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $BookmarksTable,
+      Bookmark,
+      $$BookmarksTableFilterComposer,
+      $$BookmarksTableOrderingComposer,
+      $$BookmarksTableAnnotationComposer,
+      $$BookmarksTableCreateCompanionBuilder,
+      $$BookmarksTableUpdateCompanionBuilder,
+      (Bookmark, BaseReferences<_$AppDatabase, $BookmarksTable, Bookmark>),
+      Bookmark,
+      PrefetchHooks Function()
+    >;
+typedef $$FollowsTableCreateCompanionBuilder = FollowsCompanion Function({
+  required MediaType type,
+  required int anilistId,
+  required String name,
+  required bool planned,
+  Value<int> rowid,
+});
+typedef $$FollowsTableUpdateCompanionBuilder = FollowsCompanion Function({
+  Value<MediaType> type,
+  Value<int> anilistId,
+  Value<String> name,
+  Value<bool> planned,
+  Value<int> rowid,
+});
+
+class $$FollowsTableFilterComposer
+    extends Composer<_$AppDatabase, $FollowsTable> {
+  $$FollowsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnWithTypeConverterFilters<MediaType, MediaType, String> get type =>
+      $composableBuilder(
+        column: $table.type,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<int> get anilistId => $composableBuilder(
+    column: $table.anilistId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get planned => $composableBuilder(
+    column: $table.planned,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$FollowsTableOrderingComposer
+    extends Composer<_$AppDatabase, $FollowsTable> {
+  $$FollowsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get anilistId => $composableBuilder(
+    column: $table.anilistId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get planned => $composableBuilder(
+    column: $table.planned,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$FollowsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $FollowsTable> {
+  $$FollowsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumnWithTypeConverter<MediaType, String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumn<int> get anilistId =>
+      $composableBuilder(column: $table.anilistId, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<bool> get planned =>
+      $composableBuilder(column: $table.planned, builder: (column) => column);
+}
+
+class $$FollowsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $FollowsTable,
+          Follow,
+          $$FollowsTableFilterComposer,
+          $$FollowsTableOrderingComposer,
+          $$FollowsTableAnnotationComposer,
+          $$FollowsTableCreateCompanionBuilder,
+          $$FollowsTableUpdateCompanionBuilder,
+          (Follow, BaseReferences<_$AppDatabase, $FollowsTable, Follow>),
+          Follow,
+          PrefetchHooks Function()
+        > {
+  $$FollowsTableTableManager(_$AppDatabase db, $FollowsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$FollowsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$FollowsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$FollowsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<MediaType> type = const Value.absent(),
+                Value<int> anilistId = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<bool> planned = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => FollowsCompanion(
+                type: type,
+                anilistId: anilistId,
+                name: name,
+                planned: planned,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required MediaType type,
+                required int anilistId,
+                required String name,
+                required bool planned,
+                Value<int> rowid = const Value.absent(),
+              }) => FollowsCompanion.insert(
+                type: type,
+                anilistId: anilistId,
+                name: name,
+                planned: planned,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$FollowsTable, Follow>(table),
+                  BaseReferences<_$AppDatabase, $FollowsTable, Follow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$FollowsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $FollowsTable,
+      Follow,
+      $$FollowsTableFilterComposer,
+      $$FollowsTableOrderingComposer,
+      $$FollowsTableAnnotationComposer,
+      $$FollowsTableCreateCompanionBuilder,
+      $$FollowsTableUpdateCompanionBuilder,
+      (Follow, BaseReferences<_$AppDatabase, $FollowsTable, Follow>),
+      Follow,
+      PrefetchHooks Function()
+    >;
+typedef $$ReleaseMarksTableCreateCompanionBuilder =
+    ReleaseMarksCompanion Function({
+      required String sourceId,
+      required String entryId,
+      required double highest,
+      required int count,
+      required DateTime checkedAt,
+      Value<int> rowid,
+    });
+typedef $$ReleaseMarksTableUpdateCompanionBuilder =
+    ReleaseMarksCompanion Function({
+      Value<String> sourceId,
+      Value<String> entryId,
+      Value<double> highest,
+      Value<int> count,
+      Value<DateTime> checkedAt,
+      Value<int> rowid,
+    });
+
+class $$ReleaseMarksTableFilterComposer
+    extends Composer<_$AppDatabase, $ReleaseMarksTable> {
+  $$ReleaseMarksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get sourceId => $composableBuilder(
+    column: $table.sourceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get entryId => $composableBuilder(
+    column: $table.entryId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get highest => $composableBuilder(
+    column: $table.highest,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get count => $composableBuilder(
+    column: $table.count,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get checkedAt => $composableBuilder(
+    column: $table.checkedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ReleaseMarksTableOrderingComposer
+    extends Composer<_$AppDatabase, $ReleaseMarksTable> {
+  $$ReleaseMarksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get sourceId => $composableBuilder(
+    column: $table.sourceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get entryId => $composableBuilder(
+    column: $table.entryId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get highest => $composableBuilder(
+    column: $table.highest,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get count => $composableBuilder(
+    column: $table.count,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get checkedAt => $composableBuilder(
+    column: $table.checkedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ReleaseMarksTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ReleaseMarksTable> {
+  $$ReleaseMarksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get sourceId =>
+      $composableBuilder(column: $table.sourceId, builder: (column) => column);
+
+  GeneratedColumn<String> get entryId =>
+      $composableBuilder(column: $table.entryId, builder: (column) => column);
+
+  GeneratedColumn<double> get highest =>
+      $composableBuilder(column: $table.highest, builder: (column) => column);
+
+  GeneratedColumn<int> get count =>
+      $composableBuilder(column: $table.count, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get checkedAt =>
+      $composableBuilder(column: $table.checkedAt, builder: (column) => column);
+}
+
+class $$ReleaseMarksTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ReleaseMarksTable,
+          ReleaseMark,
+          $$ReleaseMarksTableFilterComposer,
+          $$ReleaseMarksTableOrderingComposer,
+          $$ReleaseMarksTableAnnotationComposer,
+          $$ReleaseMarksTableCreateCompanionBuilder,
+          $$ReleaseMarksTableUpdateCompanionBuilder,
+          (
+            ReleaseMark,
+            BaseReferences<_$AppDatabase, $ReleaseMarksTable, ReleaseMark>,
+          ),
+          ReleaseMark,
+          PrefetchHooks Function()
+        > {
+  $$ReleaseMarksTableTableManager(_$AppDatabase db, $ReleaseMarksTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ReleaseMarksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ReleaseMarksTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ReleaseMarksTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> sourceId = const Value.absent(),
+                Value<String> entryId = const Value.absent(),
+                Value<double> highest = const Value.absent(),
+                Value<int> count = const Value.absent(),
+                Value<DateTime> checkedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ReleaseMarksCompanion(
+                sourceId: sourceId,
+                entryId: entryId,
+                highest: highest,
+                count: count,
+                checkedAt: checkedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String sourceId,
+                required String entryId,
+                required double highest,
+                required int count,
+                required DateTime checkedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => ReleaseMarksCompanion.insert(
+                sourceId: sourceId,
+                entryId: entryId,
+                highest: highest,
+                count: count,
+                checkedAt: checkedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ReleaseMarksTable, ReleaseMark>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $ReleaseMarksTable,
+                    ReleaseMark
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ReleaseMarksTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ReleaseMarksTable,
+      ReleaseMark,
+      $$ReleaseMarksTableFilterComposer,
+      $$ReleaseMarksTableOrderingComposer,
+      $$ReleaseMarksTableAnnotationComposer,
+      $$ReleaseMarksTableCreateCompanionBuilder,
+      $$ReleaseMarksTableUpdateCompanionBuilder,
+      (
+        ReleaseMark,
+        BaseReferences<_$AppDatabase, $ReleaseMarksTable, ReleaseMark>,
+      ),
+      ReleaseMark,
+      PrefetchHooks Function()
+    >;
+typedef $$ReleasesTableCreateCompanionBuilder = ReleasesCompanion Function({
+  Value<int> id,
+  required MediaType type,
+  required String sourceId,
+  required String entryId,
+  required String name,
+  Value<String?> coverUrl,
+  Value<String> coverHeaders,
+  required String label,
+  required DateTime foundAt,
+  Value<bool> seen,
+});
+typedef $$ReleasesTableUpdateCompanionBuilder = ReleasesCompanion Function({
+  Value<int> id,
+  Value<MediaType> type,
+  Value<String> sourceId,
+  Value<String> entryId,
+  Value<String> name,
+  Value<String?> coverUrl,
+  Value<String> coverHeaders,
+  Value<String> label,
+  Value<DateTime> foundAt,
+  Value<bool> seen,
+});
+
+class $$ReleasesTableFilterComposer
+    extends Composer<_$AppDatabase, $ReleasesTable> {
+  $$ReleasesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<MediaType, MediaType, String> get type =>
+      $composableBuilder(
+        column: $table.type,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<String> get sourceId => $composableBuilder(
+    column: $table.sourceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get entryId => $composableBuilder(
+    column: $table.entryId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get coverUrl => $composableBuilder(
+    column: $table.coverUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get coverHeaders => $composableBuilder(
+    column: $table.coverHeaders,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get foundAt => $composableBuilder(
+    column: $table.foundAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get seen => $composableBuilder(
+    column: $table.seen,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ReleasesTableOrderingComposer
+    extends Composer<_$AppDatabase, $ReleasesTable> {
+  $$ReleasesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceId => $composableBuilder(
+    column: $table.sourceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get entryId => $composableBuilder(
+    column: $table.entryId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get coverUrl => $composableBuilder(
+    column: $table.coverUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get coverHeaders => $composableBuilder(
+    column: $table.coverHeaders,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get foundAt => $composableBuilder(
+    column: $table.foundAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get seen => $composableBuilder(
+    column: $table.seen,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ReleasesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ReleasesTable> {
+  $$ReleasesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<MediaType, String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumn<String> get sourceId =>
+      $composableBuilder(column: $table.sourceId, builder: (column) => column);
+
+  GeneratedColumn<String> get entryId =>
+      $composableBuilder(column: $table.entryId, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get coverUrl =>
+      $composableBuilder(column: $table.coverUrl, builder: (column) => column);
+
+  GeneratedColumn<String> get coverHeaders => $composableBuilder(
+    column: $table.coverHeaders,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get label =>
+      $composableBuilder(column: $table.label, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get foundAt =>
+      $composableBuilder(column: $table.foundAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get seen =>
+      $composableBuilder(column: $table.seen, builder: (column) => column);
+}
+
+class $$ReleasesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ReleasesTable,
+          NewUnit,
+          $$ReleasesTableFilterComposer,
+          $$ReleasesTableOrderingComposer,
+          $$ReleasesTableAnnotationComposer,
+          $$ReleasesTableCreateCompanionBuilder,
+          $$ReleasesTableUpdateCompanionBuilder,
+          (NewUnit, BaseReferences<_$AppDatabase, $ReleasesTable, NewUnit>),
+          NewUnit,
+          PrefetchHooks Function()
+        > {
+  $$ReleasesTableTableManager(_$AppDatabase db, $ReleasesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ReleasesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ReleasesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ReleasesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<MediaType> type = const Value.absent(),
+                Value<String> sourceId = const Value.absent(),
+                Value<String> entryId = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String?> coverUrl = const Value.absent(),
+                Value<String> coverHeaders = const Value.absent(),
+                Value<String> label = const Value.absent(),
+                Value<DateTime> foundAt = const Value.absent(),
+                Value<bool> seen = const Value.absent(),
+              }) => ReleasesCompanion(
+                id: id,
+                type: type,
+                sourceId: sourceId,
+                entryId: entryId,
+                name: name,
+                coverUrl: coverUrl,
+                coverHeaders: coverHeaders,
+                label: label,
+                foundAt: foundAt,
+                seen: seen,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required MediaType type,
+                required String sourceId,
+                required String entryId,
+                required String name,
+                Value<String?> coverUrl = const Value.absent(),
+                Value<String> coverHeaders = const Value.absent(),
+                required String label,
+                required DateTime foundAt,
+                Value<bool> seen = const Value.absent(),
+              }) => ReleasesCompanion.insert(
+                id: id,
+                type: type,
+                sourceId: sourceId,
+                entryId: entryId,
+                name: name,
+                coverUrl: coverUrl,
+                coverHeaders: coverHeaders,
+                label: label,
+                foundAt: foundAt,
+                seen: seen,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ReleasesTable, NewUnit>(table),
+                  BaseReferences<_$AppDatabase, $ReleasesTable, NewUnit>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ReleasesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ReleasesTable,
+      NewUnit,
+      $$ReleasesTableFilterComposer,
+      $$ReleasesTableOrderingComposer,
+      $$ReleasesTableAnnotationComposer,
+      $$ReleasesTableCreateCompanionBuilder,
+      $$ReleasesTableUpdateCompanionBuilder,
+      (NewUnit, BaseReferences<_$AppDatabase, $ReleasesTable, NewUnit>),
+      NewUnit,
+      PrefetchHooks Function()
+    >;
 typedef $$PreferencesTableCreateCompanionBuilder =
     PreferencesCompanion Function({
       required String key,
@@ -6240,6 +8716,14 @@ class $AppDatabaseManager {
       $$CategoryEntriesTableTableManager(_db, _db.categoryEntries);
   $$DownloadsTableTableManager get downloads =>
       $$DownloadsTableTableManager(_db, _db.downloads);
+  $$BookmarksTableTableManager get bookmarks =>
+      $$BookmarksTableTableManager(_db, _db.bookmarks);
+  $$FollowsTableTableManager get follows =>
+      $$FollowsTableTableManager(_db, _db.follows);
+  $$ReleaseMarksTableTableManager get releaseMarks =>
+      $$ReleaseMarksTableTableManager(_db, _db.releaseMarks);
+  $$ReleasesTableTableManager get releases =>
+      $$ReleasesTableTableManager(_db, _db.releases);
   $$PreferencesTableTableManager get preferences =>
       $$PreferencesTableTableManager(_db, _db.preferences);
 }

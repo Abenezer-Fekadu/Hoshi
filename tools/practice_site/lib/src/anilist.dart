@@ -135,6 +135,19 @@ class PracticeAniList {
           },
       };
     }
+    if (query.contains('id_in:')) {
+      return {
+        for (final page in RegExp(
+          r'(p\d+): Page.*?id_in: \[([^\]]*)\]',
+        ).allMatches(query))
+          page[1]!: {
+            'media': [
+              for (final id in ids)
+                if (page[2]!.split(', ').contains('$id')) media.card(id),
+            ],
+          },
+      };
+    }
     if (query.contains('idMal_in:')) {
       return {
         for (final page in RegExp(
@@ -212,7 +225,16 @@ class _Media {
       'averageScore': 68 + id * 7 % 27,
       'startDate': {'year': 2026},
       'genres': title.genres,
-      'nextAiringEpisode': null,
+      'nextAiringEpisode': anime && ongoing
+          ? {
+              'episode': unitCount + 1,
+              'airingAt':
+                  DateTime.now()
+                      .add(Duration(days: 1 + id % 6, hours: id))
+                      .millisecondsSinceEpoch ~/
+                  1000,
+            }
+          : null,
     };
   }
 

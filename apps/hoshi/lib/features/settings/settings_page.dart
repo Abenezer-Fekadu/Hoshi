@@ -29,9 +29,10 @@ class SettingsPage extends ConsumerWidget {
       SettingsTopic.extensions,
       SettingsTopic.downloads,
       SettingsTopic.tracking,
+      SettingsTopic.notifications,
     ],
     'Yours': [SettingsTopic.data, SettingsTopic.privacy],
-    'Hoshi': [SettingsTopic.about],
+    'Hoshi': [SettingsTopic.advanced, SettingsTopic.about],
   };
 
   @override

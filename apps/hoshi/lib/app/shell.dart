@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/downloads/downloads.dart';
 import '../core/preferences/preferences.dart';
+import '../core/releases/notifications.dart';
+import '../core/releases/releases.dart';
 import '../core/tracking/accounts.dart';
 import '../core/tracking/other_lists.dart';
 import '../core/tracking/progress_sync.dart';
@@ -15,6 +17,7 @@ import '../core/widgets/message_view.dart';
 import '../core/widgets/motion.dart';
 import '../features/extensions/extension_providers.dart';
 import '../features/extensions/extension_updates.dart';
+import '../features/news/new_units_page.dart';
 import '../features/updates/update_sheet.dart';
 import 'dock.dart';
 import 'theme.dart';
@@ -43,6 +46,7 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   void _resumed() {
     ref.read(progressSyncProvider).send().ignore();
+    ref.read(releasesProvider.notifier).resumed().ignore();
     announceUpdates(context, ref).ignore();
     announceExtensionUpdates(context, ref);
   }
@@ -51,7 +55,17 @@ class _AppShellState extends ConsumerState<AppShell> {
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(onResume: _resumed);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _resumed());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _resumed();
+      final notifications = ref.read(notificationsProvider);
+      if (notifications is SystemNotifications) {
+        notifications.open((payload) {
+          if (mounted) {
+            context.push(notificationRoute(payload)).ignore();
+          }
+        }).ignore();
+      }
+    });
   }
 
   @override
@@ -135,6 +149,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           showMessage(context, errorMessage(error));
         }
       })
+      ..watch(releasesProvider.select((_) => null))
       ..watch(downloadResumerProvider)
       ..watch(extensionUpdaterProvider);
     final updates = ref.watch(newUpdatesProvider).length;

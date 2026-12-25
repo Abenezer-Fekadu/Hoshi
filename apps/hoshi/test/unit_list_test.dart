@@ -1,0 +1,174 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hoshi/app/theme.dart';
+import 'package:hoshi/core/downloads/downloads.dart';
+import 'package:hoshi/core/library_repository.dart';
+import 'package:hoshi/core/preferences/preferences.dart';
+import 'package:hoshi/core/sources/source_providers.dart';
+import 'package:hoshi/features/details/unit_list.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:source_api/source_api.dart';
+import 'package:tracker_api/tracker_api.dart' show NextEpisode;
+
+const TitleKey _key = (sourceId: 's', entryId: 'a', type: MediaType.manga);
+
+class _Library implements LibraryRepository {
+  final log = <String>[];
+
+  @override
+  Future<void> setBookmark(
+    TitleKey key,
+    MediaEntry entry,
+    String unitId,
+    bool on,
+  ) async => log.add('bookmark $unitId $on');
+
+  @override
+  Future<void> saveProgress({
+    required TitleKey key,
+    required MediaEntry entry,
+    required MediaUnit unit,
+    required int position,
+    required int total,
+    required bool completed,
+    bool asked = false,
+  }) async => log.add('finished ${unit.id}');
+
+  @override
+  Future<void> finishAll(
+    TitleKey key,
+    MediaEntry entry,
+    List<MediaUnit> units,
+  ) async => log.add('all ${units.length}');
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+void main() {
+  late _Library library;
+
+  Future<void> open(
+    WidgetTester tester, {
+    AppPreferences preferences = const AppPreferences(),
+    NextEpisode? next,
+  }) async {
+    library = _Library();
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(360, 1200);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          libraryRepositoryProvider.overrideWithValue(library),
+          initialPreferencesProvider.overrideWithValue(preferences),
+          progressProvider.overrideWith((_, _) => Stream.value(const {})),
+          titleDownloadsProvider.overrideWith((_, _) => Stream.value(const {})),
+          bookmarksProvider.overrideWith((_, _) => Stream.value(const {'2'})),
+        ],
+        child: MaterialApp(
+          theme: buildTheme(Brightness.dark, Accent.vermilion),
+          builder: (context, child) => MediaQuery.withClampedTextScaling(
+            minScaleFactor: 1.3,
+            child: child!,
+          ),
+          home: Scaffold(
+            body: CustomScrollView(
+              slivers: [
+                UnitList(
+                  _key,
+                  MediaDetails(
+                    entry: const MediaEntry(
+                      id: 'a',
+                      type: MediaType.manga,
+                      title: 'A',
+                    ),
+                    units: [
+                      for (final n in [1, 2, 5])
+                        MediaUnit(
+                          id: '$n',
+                          title: 'Chapter $n',
+                          number: n.toDouble(),
+                        ),
+                    ],
+                  ),
+                  next: next,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('sliding bookmarks and finishes', (tester) async {
+    await open(tester);
+    final card = find.text('Chapter 1', findRichText: true);
+    await tester.drag(card, const Offset(200, 0));
+    await tester.pumpAndSettle();
+    await tester.drag(card, const Offset(-200, 0));
+    await tester.pumpAndSettle();
+    // A short push is a mistake.
+    await tester.drag(card, const Offset(50, 0));
+    await tester.pumpAndSettle();
+    expect(library.log, ['bookmark 1 true', 'finished 1']);
+    expect(card, findsOneWidget);
+
+    await tester.drag(
+      find.textContaining('Chapter 2', findRichText: true),
+      const Offset(200, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(library.log.last, 'bookmark 2 false');
+  });
+
+  testWidgets('sliding does what the person chose', (tester) async {
+    await open(
+      tester,
+      preferences: const AppPreferences()
+          .having(Settings.swipeRight, UnitSwipe.nothing)
+          .having(Settings.swipeLeft, UnitSwipe.bookmark),
+    );
+    final card = find.text('Chapter 1', findRichText: true);
+    await tester.drag(card, const Offset(200, 0));
+    await tester.pumpAndSettle();
+    expect(library.log, isEmpty);
+    await tester.drag(card, const Offset(-200, 0));
+    await tester.pumpAndSettle();
+    expect(library.log, ['bookmark 1 true']);
+  });
+
+  testWidgets('holding shows everything else', (tester) async {
+    await open(tester);
+    await tester.longPress(find.text('Chapter 5', findRichText: true));
+    await tester.pumpAndSettle();
+    expect(find.text('Download'), findsOneWidget);
+    await tester.tap(find.text('Mark all before it as finished'));
+    await tester.pumpAndSettle();
+    expect(library.log, ['all 2']);
+  });
+
+  testWidgets('shows gaps, filters and what comes next', (tester) async {
+    await open(
+      tester,
+      next: NextEpisode(6, DateTime.now().add(const Duration(hours: 30))),
+    );
+    expect(find.text('Chapters 3 to 4 are missing'), findsOneWidget);
+    expect(find.text('Episode 6 comes in 1 day'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Filter and sort'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bookmarked'));
+    await tester.pumpAndSettle();
+    expect(find.text('Chapter 1', findRichText: true), findsNothing);
+    expect(find.textContaining('missing'), findsNothing);
+    await tester.tap(find.text('Downloaded'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show all chapters'));
+    await tester.pumpAndSettle();
+    expect(find.text('Chapter 1', findRichText: true), findsOneWidget);
+  });
+}

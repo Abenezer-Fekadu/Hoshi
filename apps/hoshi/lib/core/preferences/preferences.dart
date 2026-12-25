@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../database/database.dart';
 import '../providers.dart';
 import 'setting.dart';
+import 'settings.dart';
 
 export 'setting.dart';
 export 'settings.dart';
@@ -66,6 +67,22 @@ class PreferencesNotifier extends Notifier<AppPreferences> {
             value: setting.encode(value),
           ),
         );
+  }
+
+  /// Everything back to how it was, but for what belongs to this device or to
+  /// an account.
+  Future<void> reset() async {
+    final database = ref.read(databaseProvider);
+    await (database.delete(database.preferences)..where(
+          (t) =>
+              t.key.like('$playerKeyPrefix%').not() &
+              t.key.isNotIn([
+                for (final setting in Settings.keptOnReset) setting.key,
+              ]) &
+              t.key.like('%${Settings.clientIdSuffix}').not(),
+        ))
+        .go();
+    await reload();
   }
 
   /// After the stored values were changed from outside, by a backup.

@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/log/app_log.dart';
 import '../core/preferences/preferences.dart';
 import '../features/privacy/lock_gate.dart';
 import 'router.dart';
@@ -12,6 +13,19 @@ class HoshiApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref
+      ..listen(preferencesProvider.select((p) => p.get(Settings.keepLog)), (
+        _,
+        keep,
+      ) {
+        AppLog.instance.keep = keep;
+      })
+      ..listen(preferencesProvider.select((p) => p.get(Settings.logRequests)), (
+        _,
+        on,
+      ) {
+        AppLog.instance.requests = on;
+      });
     final (mode, look, accent, black, still) = ref.watch(
       preferencesProvider.select(
         (p) => (
@@ -25,6 +39,7 @@ class HoshiApp extends ConsumerWidget {
     );
     return MaterialApp.router(
       title: 'Hoshi',
+      showPerformanceOverlay: ref.setting(Settings.performanceOverlay),
       debugShowCheckedModeBanner: false,
       theme: buildTheme(Brightness.light, accent, look: look),
       darkTheme: buildTheme(

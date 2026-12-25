@@ -52,6 +52,35 @@ void main() {
     expect(progress[one.id]!.position, 1);
   });
 
+  test('bookmarks stay without a history', () async {
+    await library.setBookmark(key, entry, one.id, true);
+    await library.setBookmark(key, entry, one.id, true);
+    await library.setBookmark(key, entry, two.id, true);
+    await library.clearHistory();
+    expect(await library.watchBookmarks(key).first, {one.id, two.id});
+    await library.setBookmark(key, entry, one.id, false);
+    expect(await library.watchBookmarks(key).first, {two.id});
+  });
+
+  test('marks many at once and tells the list about the last', () async {
+    final told = <String>[];
+    library = LibraryRepository(
+      database,
+      onFinished: (_, unit) => told.add(unit.id),
+    );
+    await read(one, 3);
+    await library.finishAll(key, entry, const [
+      one,
+      MediaUnit(id: 'x', title: 'Chapter 2', number: 2),
+      MediaUnit(id: 'y', title: 'Extra'),
+    ]);
+    final progress = await library.watchProgress(key).first;
+    expect(progress.values.every((unit) => unit.completed), isTrue);
+    // Where one was is still known.
+    expect(progress[one.id]!.position, 3);
+    expect(told, ['x']);
+  });
+
   test('history shows each title once', () async {
     await read(one, 5, completed: true);
     await read(two, 1);

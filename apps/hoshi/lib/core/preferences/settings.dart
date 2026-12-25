@@ -51,6 +51,20 @@ abstract final class Settings {
   );
   static const showCountUp = Toggle('showCountUp', true);
 
+  /// What sliding an episode or chapter to either side does.
+  static const swipeRight = Choice(
+    'units.swipeRight',
+    UnitSwipe.bookmark,
+    UnitSwipe.values,
+  );
+  static const swipeLeft = Choice(
+    'units.swipeLeft',
+    UnitSwipe.finished,
+    UnitSwipe.values,
+  );
+  static Toggle newestFirst(MediaType type) =>
+      Toggle('units.newestFirst.${type.name}', false);
+
   static Choice<UnitLayout> layout(MediaType type) =>
       Choice('layout.${type.name}', UnitLayout.list, UnitLayout.values);
 
@@ -83,7 +97,8 @@ abstract final class Settings {
 
   /// Only used when the app was built without one; see `accounts.dart`.
   static TextSetting clientId(String tracker) =>
-      TextSetting('${tracker}ClientId');
+      TextSetting('$tracker$clientIdSuffix');
+  static const clientIdSuffix = 'ClientId';
 
   // Player
   static const autoplayNext = Toggle('autoplayNext', true);
@@ -157,6 +172,14 @@ abstract final class Settings {
   ]);
   static const stripGap = NumberSetting('reader.stripGap', 0, [0, 12, 32]);
 
+  /// Points a second in a long strip, and seconds for each page otherwise.
+  static const scrollSpeed = NumberSetting('reader.scrollSpeed', 60, [
+    ...[15, 25, 40, 60, 85, 115, 150, 200, 270, 360],
+  ]);
+  static const turnEvery = NumberSetting('reader.turnEvery', 10, [
+    ...[3, 5, 7, 10, 15, 20, 30, 45, 60],
+  ]);
+
   // Downloads
   static const wifiOnly = Toggle('downloads.wifiOnly', true);
   static const atOnce = NumberSetting('downloads.atOnce', 1, [1, 2, 3, 5]);
@@ -187,6 +210,22 @@ abstract final class Settings {
     DeleteFinished.values,
   );
 
+  // New episodes and chapters
+  static Toggle notify(MediaType type) => Toggle('notify.${type.name}', false);
+
+  /// Also about titles that are only planned.
+  static const notifyPlanned = Toggle('notify.planned', false);
+
+  /// Also about titles that are saved on this device but on no list.
+  static const notifySaved = Toggle('notify.saved', true);
+
+  /// Hours between two checks.
+  static const notifyEvery = NumberSetting('notify.every', 6, [3, 6, 12, 24]);
+  static const notifyWifiOnly = Toggle('notify.wifiOnly', false);
+
+  /// When it was checked last, and what came of it.
+  static const lastCheck = TextSetting('notify.lastCheck');
+
   // Security and privacy
   static const incognito = Toggle('incognito', false);
   static const appLock = Toggle('appLock', false);
@@ -202,6 +241,14 @@ abstract final class Settings {
   /// Where the person keeps manga of their own, one folder on each line.
   static const mangaFolders = TextSetting('mangaFolders');
 
+  /// Covers from the catalogue for them, instead of their first page.
+  static const catalogueCovers = Toggle('files.catalogueCovers', true);
+
+  // Advanced
+  static const keepLog = Toggle('log.keep', false);
+  static const logRequests = Toggle('log.requests', false);
+  static const performanceOverlay = Toggle('performanceOverlay', false);
+
   // The app itself
   static const checkForUpdates = Toggle('checkForUpdates', true);
 
@@ -210,6 +257,19 @@ abstract final class Settings {
 
   /// The newest version the person was told about.
   static const announcedVersion = TextSetting('announcedVersion');
+
+  /// What going back to the first settings leaves alone: it is no setting, or
+  /// something that belongs to the person.
+  static const keptOnReset = <Setting>[
+    lastVersion,
+    announcedVersion,
+    announcedUpdates,
+    mangaFolders,
+    lastCheck,
+    homeParts,
+    // Only whoever can open the lock may take it off.
+    appLock,
+  ];
 
   /// About this device, so not part of a backup.
   static final Set<String> ofThisDevice = {
@@ -220,6 +280,12 @@ abstract final class Settings {
       announcedVersion,
       announcedUpdates,
       mangaFolders,
+      // Android has to allow them on each device.
+      for (final type in MediaType.values) notify(type),
+      lastCheck,
+      keepLog,
+      logRequests,
+      performanceOverlay,
     ])
       setting.key,
   };
@@ -310,6 +376,17 @@ enum UnitLayout {
   grid('Numbers');
 
   const UnitLayout(this.label);
+
+  final String label;
+}
+
+enum UnitSwipe {
+  nothing('Nothing'),
+  bookmark('Bookmark'),
+  finished('Finished'),
+  download('Download');
+
+  const UnitSwipe(this.label);
 
   final String label;
 }

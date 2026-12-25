@@ -111,7 +111,18 @@ class DetailsPage extends ConsumerWidget {
         if (details == null)
           const UnitListSkeleton()
         else
-          UnitList(titleKey, details, tracked: tracked),
+          UnitList(
+            titleKey,
+            details,
+            tracked: tracked,
+            next: link == null || link.type == MediaType.manga
+                ? null
+                : ref
+                      .watch(catalogDetailsProvider(link.anilistId))
+                      .value
+                      ?.media
+                      .next,
+          ),
       ],
       bar: details == null ? null : _bar(context, ref, details, tracked),
     );
@@ -175,6 +186,9 @@ class DetailsPage extends ConsumerWidget {
     );
     if (media == null) return;
     await ref.read(linkRepositoryProvider).set(titleKey, media.ids);
+    if (titleKey.sourceId == localSourceId) {
+      ref.read(localLibraryProvider.notifier).lookForCovers().ignore();
+    }
     if (context.mounted) {
       showMessage(context, 'Linked to ${nameOf(media)}');
     }

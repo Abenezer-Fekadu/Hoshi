@@ -1,0 +1,120 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hoshi/core/database/database.dart';
+import 'package:hoshi/features/details/unit_outline.dart';
+import 'package:source_api/source_api.dart';
+
+List<MediaUnit> _units(List<double?> numbers) => [
+  for (final (i, number) in numbers.indexed)
+    MediaUnit(id: '$i', title: 'Unit $i', number: number),
+];
+
+List<String> _missing(MediaType type, List<double?> numbers) => [
+  for (final row in withMissing(type, _units(numbers)))
+    if (row is MissingUnits) row.label(type),
+];
+
+MediaDetails _published(List<DateTime> dates, {PublishStatus? status}) =>
+    MediaDetails(
+      entry: const MediaEntry(id: 'a', type: MediaType.manga, title: 'A'),
+      status: status ?? PublishStatus.ongoing,
+      units: [
+        for (final (i, date) in dates.indexed)
+          MediaUnit(id: '$i', title: '$i', publishedAt: date),
+      ],
+    );
+
+void main() {
+  test('names what a site skips', () {
+    expect(_missing(MediaType.manga, [1, 2, 4, 5, 9]), [
+      'Chapter 3 is missing',
+      'Chapters 6 to 8 are missing',
+    ]);
+    expect(_missing(MediaType.manga, [3, 4]), ['Chapters 1 to 2 are missing']);
+    expect(_missing(MediaType.anime, [13, 14, 16]), ['Episode 15 is missing']);
+  });
+
+  test('halves, versions, extras and new volumes are no gap', () {
+    expect(_missing(MediaType.manga, [0, 1, 1, 1.5, 2, null, 3, 3.5, 4]), []);
+    expect(_missing(MediaType.manga, [1, 2, 3, 1, 2]), []);
+    expect(_missing(MediaType.manga, [10.5]), ['Chapters 1 to 10 are missing']);
+    expect(_missing(MediaType.manga, [.5, 1]), []);
+  });
+
+  test('filters by everything that is chosen', () {
+    final units = _units([1, 2, 3, 4]);
+    final progress = {
+      '1': UnitProgress(
+        sourceId: 's',
+        entryId: 'a',
+        unitId: '1',
+        unitTitle: '',
+        position: 1,
+        total: 1,
+        completed: true,
+        updatedAt: DateTime(2026),
+      ),
+    };
+    List<String> ids(UnitFilter filter) => [
+      for (final unit in filterUnits(
+        units,
+        filter,
+        progress: progress,
+        bookmarks: {'1', '2'},
+        downloads: const {},
+        tracked: 1,
+      ))
+        unit.id,
+    ];
+    expect(ids(everything), ['0', '1', '2', '3']);
+    expect(ids((unfinished: true, bookmarked: false, downloaded: false)), [
+      '2',
+      '3',
+    ]);
+    expect(ids((unfinished: true, bookmarked: true, downloaded: false)), ['2']);
+    expect(ids((unfinished: false, bookmarked: false, downloaded: true)), []);
+  });
+
+  test('expects the next chapter only where they come regularly', () {
+    final weekly = [for (var i = 0; i < 6; i++) DateTime(2026, 3, 1 + 7 * i)];
+    DateTime? next(MediaDetails details, DateTime now) =>
+        expectedNext(details, now: now);
+    expect(
+      next(_published(weekly), DateTime(2026, 4, 7)),
+      DateTime.utc(2026, 4, 12),
+    );
+    // A few days late is still to be expected.
+    expect(
+      next(_published(weekly), DateTime(2026, 4, 15)),
+      DateTime.utc(2026, 4, 15),
+    );
+    expect(next(_published(weekly), DateTime(2026, 6)), null);
+    expect(
+      next(
+        _published(weekly, status: PublishStatus.completed),
+        DateTime(2026, 4, 7),
+      ),
+      null,
+    );
+    expect(
+      next(
+        _published([
+          DateTime(2026),
+          DateTime(2026, 1, 3),
+          DateTime(2026, 3, 9),
+          DateTime(2026, 3, 30),
+          DateTime(2026, 6, 2),
+        ]),
+        DateTime(2026, 6, 3),
+      ),
+      null,
+    );
+    // All at once, as when a site was filled.
+    expect(
+      next(
+        _published(List.filled(9, DateTime(2026, 4, 6))),
+        DateTime(2026, 4, 7),
+      ),
+      null,
+    );
+  });
+}

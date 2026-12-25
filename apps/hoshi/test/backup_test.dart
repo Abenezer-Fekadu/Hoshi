@@ -55,9 +55,37 @@ void main() {
     return backup;
   }
 
+  test('opens a database of an older version', () async {
+    final raw = sqlite3.openInMemory();
+    addTearDown(raw.close);
+    AppDatabase open() =>
+        AppDatabase(NativeDatabase.opened(raw, closeUnderlyingOnClose: false));
+    final old = open();
+    await read(old, 3);
+    for (final table in const [
+      'bookmarks',
+      'follows',
+      'release_marks',
+      'releases',
+    ]) {
+      await old.customStatement('DROP TABLE $table');
+    }
+    await old.customStatement('PRAGMA user_version = 4');
+    await old.close();
+
+    final updated = open();
+    final library = LibraryRepository(updated);
+    await library.setBookmark(_key, _entry, '/a/1', true);
+    expect(await library.watchBookmarks(_key).first, {'/a/1'});
+    expect(await library.watchProgress(_key).first, hasLength(1));
+    expect(await updated.select(updated.releases).get(), isEmpty);
+    await updated.close();
+  });
+
   test('brings everything to another device', () async {
     await LibraryRepository(from).setSaved(_key, _entry, true);
     await read(from, 4);
+    await LibraryRepository(from).setBookmark(_key, _entry, '/a/1', true);
     final categories = CategoryRepository(from);
     final cosy = await categories.create('Cosy');
     await categories.put((sourceId: 's', entryId: '/a'), cosy, inside: true);
@@ -90,6 +118,7 @@ void main() {
       (row) => row.key == Settings.homeParts.key,
     );
     expect(home.value, 'list-${all.last.id},-saved');
+    expect(await LibraryRepository(to).watchBookmarks(_key).first, {'/a/1'});
   });
 
   test('never moves back what is further along here', () async {

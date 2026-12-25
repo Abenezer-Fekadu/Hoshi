@@ -1,0 +1,309 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
+import 'package:source_api/source_api.dart' show MediaType;
+import 'package:tracker_api/tracker_api.dart';
+import 'package:workmanager/workmanager.dart';
+
+import '../database/database.dart';
+import '../downloads/downloads.dart' show networkCheckProvider;
+import '../log/app_log.dart';
+import '../preferences/preferences.dart';
+import '../providers.dart';
+import '../sources/source_providers.dart';
+import '../tracking/catalogue_providers.dart';
+import '../tracking/my_list.dart';
+import 'notifications.dart';
+import 'release_check.dart';
+
+export 'release_check.dart' show NewUnitX, rangeLabel;
+
+/// What was found, newest first.
+final newUnitsProvider = StreamProvider<List<NewUnit>>((ref) {
+  final db = ref.watch(databaseProvider);
+  return (db.select(db.releases)
+        ..orderBy([(t) => OrderingTerm.desc(t.id)])
+        ..limit(200))
+      .watch();
+});
+
+/// How the last check went.
+class CheckResult {
+  const CheckResult(this.at, {required this.found, required this.failed});
+
+  static CheckResult? parse(String text) {
+    try {
+      final json = jsonDecode(text) as Map;
+      return CheckResult(
+        DateTime.parse(json['at'] as String),
+        found: json['found'] as int,
+        failed: json['failed'] as int,
+      );
+    } on Object {
+      return null; // There was none yet.
+    }
+  }
+
+  final DateTime at;
+  final int found;
+
+  /// Titles that could not be looked at.
+  final int failed;
+
+  @override
+  String toString() => jsonEncode({
+    'at': at.toIso8601String(),
+    'found': found,
+    'failed': failed,
+  });
+}
+
+/// Starts the check that runs while the app is closed. Replaced in tests.
+abstract interface class BackgroundWork {
+  Future<void> schedule(Duration every, {required bool wifiOnly});
+  Future<void> cancel();
+}
+
+/// Elsewhere the app looks when it is opened, and while it is open.
+final bool checksWhileClosed = Platform.isAndroid;
+
+final backgroundWorkProvider = Provider<BackgroundWork>(
+  (ref) => const _WorkManager(),
+);
+
+class _WorkManager implements BackgroundWork {
+  const _WorkManager();
+
+  static const _name = 'releases';
+  static Future<void>? _ready;
+
+  @override
+  Future<void> schedule(Duration every, {required bool wifiOnly}) async {
+    if (!checksWhileClosed) return;
+    await (_ready ??= Workmanager().initialize(releaseWorker));
+    await Workmanager().registerPeriodicTask(
+      _name,
+      _name,
+      frequency: every,
+      // The app looks itself while it is open.
+      initialDelay: every,
+      constraints: Constraints(
+        networkType: wifiOnly ? NetworkType.unmetered : NetworkType.connected,
+        requiresBatteryNotLow: true,
+      ),
+      // Keeps its place when nothing changed, or opening the app often would
+      // put it off again and again.
+      existingWorkPolicy: ExistingPeriodicWorkPolicy.update,
+    );
+  }
+
+  @override
+  Future<void> cancel() async {
+    if (!checksWhileClosed) return;
+    await (_ready ??= Workmanager().initialize(releaseWorker));
+    await Workmanager().cancelByUniqueName(_name);
+  }
+}
+
+/// Where Android starts the app without a screen.
+@pragma('vm:entry-point')
+void releaseWorker() => Workmanager().executeTask((_, _) async {
+  final database = AppDatabase();
+  final preferences = await loadPreferences(database);
+  AppLog.instance
+    ..requests = preferences.get(Settings.logRequests)
+    ..keep = preferences.get(Settings.keepLog)
+    ..listen();
+  final container = ProviderContainer(
+    retry: (_, _) => null,
+    overrides: [
+      databaseProvider.overrideWithValue(database),
+      initialPreferencesProvider.overrideWithValue(preferences),
+    ],
+  );
+  try {
+    await checkForReleases(container.read);
+  } on Object catch (error, stack) {
+    AppLog.instance.problem('The check for releases ended', error, stack);
+  } finally {
+    container.dispose();
+    await database.close();
+    await AppLog.instance.flush();
+  }
+  // Trying again at once would not help. The next one is not far.
+  return true;
+});
+
+/// Looks once and tells the person what is new.
+Future<CheckResult> checkForReleases(
+  T Function<T>(ProviderListenable<T> provider) read,
+) async {
+  final database = read(databaseProvider);
+  final check = ReleaseCheck(
+    db: database,
+    catalogue: read(catalogueProvider),
+    sourceOf: (id) => read(sourceProvider(id).future),
+    preferences: read(preferencesProvider),
+  );
+  final found = await check.run();
+  final result = CheckResult(
+    DateTime.now(),
+    found: found.length,
+    failed: check.failed,
+  );
+  debugPrint(
+    'Checked for releases: ${found.length} new, ${check.failed} failed',
+  );
+  await read(preferencesProvider.notifier).set(Settings.lastCheck, '$result');
+  await (database.delete(database.releases)..where(
+        (t) => t.foundAt.isSmallerThanValue(
+          DateTime.now().subtract(const Duration(days: 90)),
+        ),
+      ))
+      .go();
+  try {
+    await read(notificationsProvider).show(found);
+  } on Object catch (error) {
+    debugPrint('The notification could not be shown: $error');
+  }
+  return result;
+}
+
+/// Whether it is looking right now. Watched by the app's frame, which keeps
+/// everything about releases going.
+final releasesProvider = NotifierProvider<ReleaseKeeper, bool>(
+  ReleaseKeeper.new,
+);
+
+class ReleaseKeeper extends Notifier<bool> {
+  Future<CheckResult>? _running;
+
+  @override
+  bool build() {
+    final wanted = [
+      for (final type in MediaType.values)
+        if (ref.watch(
+          preferencesProvider.select((p) => p.get(Settings.notify(type))),
+        ))
+          type,
+    ];
+    final hours = ref.watch(
+      preferencesProvider.select((p) => p.get(Settings.notifyEvery)),
+    );
+    final wifiOnly = ref.watch(
+      preferencesProvider.select((p) => p.get(Settings.notifyWifiOnly)),
+    );
+    final work = ref.watch(backgroundWorkProvider);
+    (wanted.isEmpty
+            ? work.cancel()
+            : work.schedule(Duration(hours: hours.round()), wifiOnly: wifiOnly))
+        .catchError(
+          (Object error) => debugPrint('Checks are not planned: $error'),
+        );
+    if (wanted.isEmpty) return false;
+    for (final type in wanted) {
+      ref.listen(myListProvider(type), (_, list) {
+        if (!list.isLoading && list.hasValue) _follow(type, list.value);
+      }, fireImmediately: true);
+    }
+    final timer = Timer.periodic(
+      const Duration(minutes: 20),
+      (_) => checkIfDue().ignore(),
+    );
+    ref.onDispose(timer.cancel);
+    return false;
+  }
+
+  /// Copies what is needed of the list, for when there is no account at hand.
+  Future<void> _follow(MediaType type, List<ListItem>? list) async {
+    final db = ref.read(databaseProvider);
+    final nameOf = ref.read(titleOfProvider);
+    final rows = [
+      for (final ListItem(:media, :entry) in list ?? const <ListItem>[])
+        if (switch (entry.status) {
+              ListStatus.current ||
+              ListStatus.repeating ||
+              ListStatus.planning => true,
+              _ => false,
+            } &&
+            !(type == MediaType.anime && media.status == AiringStatus.finished))
+          Follow(
+            type: type,
+            anilistId: media.ids.anilist,
+            name: nameOf(media),
+            planned: entry.status == ListStatus.planning,
+          ),
+    ];
+    await db.transaction(() async {
+      await (db.delete(
+        db.follows,
+      )..where((t) => t.type.equalsValue(type))).go();
+      await db.batch(
+        (batch) => batch.insertAllOnConflictUpdate(db.follows, rows),
+      );
+    });
+  }
+
+  /// When the app comes to the front: the check in the background may have
+  /// found something that this side does not know of.
+  Future<void> resumed() async {
+    final db = ref.read(databaseProvider);
+    db.markTablesUpdated([db.releases]);
+    final stored = await (db.select(
+      db.preferences,
+    )..where((t) => t.key.equals(Settings.lastCheck.key))).getSingleOrNull();
+    if (!ref.mounted) return;
+    if (stored != null &&
+        stored.value != ref.read(preferencesProvider).get(Settings.lastCheck)) {
+      await ref
+          .read(preferencesProvider.notifier)
+          .set(Settings.lastCheck, stored.value);
+    }
+    await checkIfDue();
+  }
+
+  Future<void> checkIfDue() async {
+    final preferences = ref.read(preferencesProvider);
+    if (!MediaType.values.any((t) => preferences.get(Settings.notify(t)))) {
+      return;
+    }
+    final last = CheckResult.parse(preferences.get(Settings.lastCheck));
+    final every = Duration(
+      hours: preferences.get(Settings.notifyEvery).round(),
+    );
+    if (last != null && DateTime.now().difference(last.at) < every) return;
+    if (preferences.get(Settings.notifyWifiOnly) &&
+        !await ref.read(networkCheckProvider)()) {
+      return;
+    }
+    if (ref.mounted) await check();
+  }
+
+  Future<CheckResult> check() => _running ??= _check().whenComplete(() {
+    _running = null;
+    if (ref.mounted) state = false;
+  });
+
+  Future<CheckResult> _check() async {
+    state = true;
+    return checkForReleases(ref.read);
+  }
+
+  Future<void> markSeen() async {
+    final db = ref.read(databaseProvider);
+    await (db.update(db.releases)..where((t) => t.seen.not())).write(
+      const ReleasesCompanion(seen: Value(true)),
+    );
+    await ref.read(notificationsProvider).clear();
+  }
+
+  Future<void> forget(NewUnit unit) {
+    final db = ref.read(databaseProvider);
+    return (db.delete(db.releases)..where((t) => t.id.equals(unit.id))).go();
+  }
+}

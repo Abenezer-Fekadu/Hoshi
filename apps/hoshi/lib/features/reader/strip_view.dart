@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart';
 
@@ -48,12 +49,15 @@ class StripView extends StatefulWidget {
   State<StripView> createState() => _StripViewState();
 }
 
-class _StripViewState extends State<StripView> {
+class _StripViewState extends State<StripView>
+    with SingleTickerProviderStateMixin {
   static const _endHeight = 300.0;
 
   late final _ratios = List.filled(widget.pages.length, 1.45);
   ScrollController? _scroll;
   var _width = 0.0;
+  late final Ticker _ticker;
+  var _last = Duration.zero;
 
   @override
   void initState() {
@@ -61,6 +65,9 @@ class _StripViewState extends State<StripView> {
     widget.controller
       ..onJump = _jump
       ..onStep = _step;
+    _ticker = createTicker(_move);
+    widget.controller.speed.addListener(_onSpeed);
+    _onSpeed();
   }
 
   @override
@@ -69,8 +76,32 @@ class _StripViewState extends State<StripView> {
     _preload();
   }
 
+  void _onSpeed() {
+    final moves = widget.controller.speed.value > 0;
+    if (moves == _ticker.isActive) return;
+    _last = Duration.zero;
+    moves ? _ticker.start().ignore() : _ticker.stop();
+  }
+
+  void _move(Duration time) {
+    final passed =
+        (time - _last).inMicroseconds / Duration.microsecondsPerSecond;
+    _last = time;
+    final scroll = _scroll;
+    // Whatever the person does goes first, also while it rolls out.
+    if (scroll == null ||
+        !scroll.hasClients ||
+        scroll.position.isScrollingNotifier.value) {
+      return;
+    }
+    final to = scroll.offset + widget.controller.speed.value * min(passed, .1);
+    scroll.jumpTo(min(to, scroll.position.maxScrollExtent));
+  }
+
   @override
   void dispose() {
+    widget.controller.speed.removeListener(_onSpeed);
+    _ticker.dispose();
     if (widget.controller.onJump == _jump) {
       widget.controller
         ..onJump = null
@@ -112,7 +143,7 @@ class _StripViewState extends State<StripView> {
     }
     // The last page may be too short to ever reach the line.
     final atEnd = position.pixels >= position.maxScrollExtent - _endHeight / 2;
-    widget.controller.report(atEnd ? _ratios.length - 1 : page);
+    widget.controller.report(atEnd ? _ratios.length - 1 : page, atEnd: atEnd);
     _preload();
   }
 

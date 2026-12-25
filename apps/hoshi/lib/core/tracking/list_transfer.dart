@@ -13,7 +13,14 @@ import 'my_list.dart';
 
 /// What one title would get at the list that is being filled.
 class TransferItem {
-  const TransferItem(this.type, this.id, this.from, this.to, {this.media});
+  const TransferItem(
+    this.type,
+    this.id,
+    this.from,
+    this.to, {
+    this.media,
+    this.title = '',
+  });
 
   final MediaType type;
 
@@ -26,15 +33,76 @@ class TransferItem {
 
   /// Null for a title in a file that the catalogue does not have.
   final CatalogMedia? media;
+
+  /// The name in a file.
+  final String title;
+
+  (MediaType, int) get key => (type, id);
+}
+
+/// What to do about a title that is on both lists.
+enum Clash {
+  further('Forward'),
+  overwrite('Overwrite'),
+  skip('Leave it');
+
+  const Clash(this.label);
+
+  final String label;
+}
+
+/// What the person wants to take along.
+class TransferChoices {
+  const TransferChoices({
+    this.types = const {...MediaType.values},
+    this.statuses = const {...ListStatus.values},
+    this.fields = const {...ListField.values},
+    this.clash = Clash.further,
+    this.without = const {},
+    this.private = false,
+  });
+
+  final Set<MediaType> types;
+  final Set<ListStatus> statuses;
+  final Set<ListField> fields;
+  final Clash clash;
+
+  /// Titles that were taken out one by one.
+  final Set<(MediaType, int)> without;
+
+  /// Whether a file also gets the titles that are hidden from others.
+  final bool private;
+
+  /// Whether a title belongs to it, unless it was taken out by hand.
+  bool covers(TransferItem item) =>
+      types.contains(item.type) && statuses.contains(item.from.status);
+
+  bool takes(TransferItem item) => covers(item) && !without.contains(item.key);
+
+  TransferChoices copyWith({
+    Set<MediaType>? types,
+    Set<ListStatus>? statuses,
+    Set<ListField>? fields,
+    Clash? clash,
+    Set<(MediaType, int)>? without,
+    bool? private,
+  }) => TransferChoices(
+    types: types ?? this.types,
+    statuses: statuses ?? this.statuses,
+    fields: fields ?? this.fields,
+    clash: clash ?? this.clash,
+    without: without ?? this.without,
+    private: private ?? this.private,
+  );
 }
 
 /// Worked out before anything is sent, so that the person can agree to it.
 class TransferPlan {
-  const TransferPlan(
+  TransferPlan(
     this.target,
-    this.items, {
+    this.all, {
     this.source,
-    this.same = 0,
+    this.choices = const TransferChoices(),
     this.private = 0,
     this.unknown = 0,
   });
@@ -43,10 +111,10 @@ class TransferPlan {
 
   /// Null for a file.
   final Tracker? source;
-  final List<TransferItem> items;
 
-  /// Titles that need nothing.
-  final int same;
+  /// Everything that could be sent.
+  final List<TransferItem> all;
+  final TransferChoices choices;
 
   /// Titles that are left out, because the other service would show them.
   final int private;
@@ -54,10 +122,42 @@ class TransferPlan {
   /// Titles that the other service does not have.
   final int unknown;
 
+  /// What will be sent.
+  late final List<TransferItem> items = [
+    for (final item in all)
+      if (choices.takes(item) && changeOf(item.from, item.to) != null) item,
+  ];
+
+  /// Titles that need nothing.
+  late final int same = all.where(choices.takes).length - items.length;
+
   int get added => items.where((item) => item.to == null).length;
   int get changed => items.length - added;
 
   Duration get estimate => target.pace * items.length;
+
+  TransferPlan choosing(TransferChoices choices) => TransferPlan(
+    target,
+    all,
+    source: source,
+    choices: choices,
+    private: private,
+    unknown: unknown,
+  );
+
+  /// Null when there is nothing to send.
+  ListChange? changeOf(ListEntry from, ListEntry? to) {
+    // A title cannot be on a list without a place on it.
+    if (to == null && !choices.fields.contains(ListField.place)) return null;
+    final change = switch (choices.clash) {
+      Clash.skip when to != null => null,
+      Clash.overwrite => overwrite(from, to),
+      _ => catchUp(from, to),
+    };
+    if (change == null) return null;
+    final wanted = onlyFields(change, choices.fields);
+    return wanted.isEmpty ? null : wanted;
+  }
 }
 
 /// A transfer that is running or has ended.
@@ -121,21 +221,53 @@ class ListTransfer extends Notifier<Transfer?> {
 
   // Files
 
-  Future<ExportedList> export(Tracker tracker, MediaType type) async {
-    final items = await _list(tracker, type);
-    final shown = items.where((item) => !item.entry.isPrivate).toList();
+  /// What of the person's lists could go into files. The numbers are those of
+  /// the catalogue.
+  Future<List<TransferItem>> exportable(
+    Tracker tracker, [
+    Iterable<MediaType> types = MediaType.values,
+  ]) async => [
+    for (final type in types)
+      for (final ListItem(:media, :entry) in await _list(tracker, type))
+        TransferItem(type, media.ids.anilist, entry, null, media: media),
+  ];
+
+  static ExportedList fileOf(
+    MediaType type,
+    List<TransferItem> items, [
+    TransferChoices choices = const TransferChoices(),
+  ]) {
+    final wanted = [
+      for (final item in items)
+        if (item.type == type && choices.takes(item)) item,
+    ];
+    final shown = [
+      for (final item in wanted)
+        if (choices.private || !item.from.isPrivate) item,
+    ];
+    bool has(ListField field) => choices.fields.contains(field);
     final titles = [
-      for (final ListItem(:media, :entry) in shown)
+      for (final TransferItem(:media!, from: entry) in shown)
         if (media.ids.mal case final mal?)
           (
             mal: mal,
             title: media.titles.romaji ?? media.titles.all.firstOrNull ?? '',
-            entry: entry,
+            entry: ListEntry(
+              id: entry.id,
+              status: entry.status,
+              progress: entry.progress,
+              volumes: entry.volumes,
+              score: has(ListField.score) ? entry.score : 0,
+              repeats: has(ListField.repeats) ? entry.repeats : 0,
+              startedOn: has(ListField.dates) ? entry.startedOn : null,
+              finishedOn: has(ListField.dates) ? entry.finishedOn : null,
+              notes: has(ListField.notes) ? entry.notes : '',
+            ),
           ),
     ];
     return (
       file: ListFile(type, titles),
-      private: items.length - shown.length,
+      private: wanted.length - shown.length,
       unknown: shown.length - titles.length,
     );
   }
@@ -163,16 +295,25 @@ class ListTransfer extends Notifier<Transfer?> {
     };
     final wanted = <TransferItem>[];
     var unknown = 0;
-    for (final (:mal, title: _, :entry) in file.titles) {
+    for (final (:mal, :title, :entry) in file.titles) {
       final media = known[mal];
       final id = target.idOf(media?.ids ?? MediaIds(anilist: 0, mal: mal)) ?? 0;
       if (id == 0) {
         unknown++;
       } else {
-        wanted.add(TransferItem(file.type, id, entry, there[id], media: media));
+        wanted.add(
+          TransferItem(
+            file.type,
+            id,
+            entry,
+            there[id],
+            media: media,
+            title: title,
+          ),
+        );
       }
     }
-    return _plan(target, wanted, unknown: unknown);
+    return TransferPlan(target, wanted, unknown: unknown);
   }
 
   // From one service to another
@@ -195,31 +336,10 @@ class ListTransfer extends Notifier<Transfer?> {
         }
       }
     }
-    return _plan(
+    return TransferPlan(
       target,
       wanted,
       source: source,
-      private: private,
-      unknown: unknown,
-    );
-  }
-
-  TransferPlan _plan(
-    Tracker target,
-    List<TransferItem> wanted, {
-    Tracker? source,
-    int private = 0,
-    int unknown = 0,
-  }) {
-    final items = [
-      for (final item in wanted)
-        if (catchUp(item.from, item.to) != null) item,
-    ];
-    return TransferPlan(
-      target,
-      items,
-      source: source,
-      same: wanted.length - items.length,
       private: private,
       unknown: unknown,
     );
@@ -309,7 +429,7 @@ class ListTransfer extends Notifier<Transfer?> {
         final to = target.listHasGaps
             ? (await target.state(signIn.token, item.type, item.id)).entry
             : _shown(target, item) ?? item.to;
-        final change = catchUp(from, to);
+        final change = plan.changeOf(from, to);
         if (change != null) {
           await target.save(signIn.token, item.type, item.id, change);
         }

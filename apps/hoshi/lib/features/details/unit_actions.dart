@@ -1,0 +1,230 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:source_api/source_api.dart';
+
+import '../../core/database/database.dart';
+import '../../core/downloads/downloads.dart';
+import '../../core/library_repository.dart';
+import '../../core/local/local_source.dart';
+import '../../core/preferences/preferences.dart';
+import '../../core/sources/source_providers.dart';
+import '../../core/widgets/floating_sheet.dart';
+import '../../core/widgets/message_view.dart';
+import 'next_unit.dart';
+
+/// Everything that can be done with one episode or chapter without opening it.
+class UnitActions {
+  const UnitActions(
+    this.ref,
+    this.key,
+    this.details,
+    this.unit, {
+    required this.progress,
+    required this.bookmarked,
+    required this.download,
+    required this.tracked,
+  });
+
+  final WidgetRef ref;
+  final TitleKey key;
+  final MediaDetails details;
+  final MediaUnit unit;
+  final UnitProgress? progress;
+  final bool bookmarked;
+  final Download? download;
+  final int tracked;
+
+  bool get completed => progress?.completed ?? false;
+  bool get finished => isFinished(unit, progress, tracked);
+
+  /// What the list says cannot be taken back here.
+  bool get canToggleFinished => completed || !finished;
+  bool get canDownload => key.sourceId != localSourceId && download == null;
+
+  Future<void> toggleBookmark() => ref
+      .read(libraryRepositoryProvider)
+      .setBookmark(key, details.entry, unit.id, !bookmarked);
+
+  Future<void> toggleFinished() {
+    final library = ref.read(libraryRepositoryProvider);
+    return completed
+        ? library.clearUnitProgress(key, unit.id)
+        : library.saveProgress(
+            key: key,
+            entry: details.entry,
+            unit: unit,
+            position: progress?.total ?? 0,
+            total: progress?.total ?? 0,
+            completed: true,
+            asked: true,
+          );
+  }
+
+  Future<void> startDownload() =>
+      ref.read(downloadServiceProvider).add(key, details.entry, [unit]);
+
+  bool allows(UnitSwipe swipe) => switch (swipe) {
+    UnitSwipe.nothing => false,
+    UnitSwipe.bookmark => true,
+    UnitSwipe.finished => canToggleFinished,
+    UnitSwipe.download => canDownload,
+  };
+
+  (IconData, String) describe(UnitSwipe swipe) => switch (swipe) {
+    UnitSwipe.nothing => (Icons.block_rounded, ''),
+    UnitSwipe.bookmark =>
+      bookmarked
+          ? (Icons.bookmark_remove_rounded, 'Remove bookmark')
+          : (Icons.bookmark_add_rounded, 'Bookmark'),
+    UnitSwipe.finished =>
+      completed
+          ? (Icons.remove_done_rounded, 'Not finished')
+          : (Icons.check_circle_rounded, 'Finished'),
+    UnitSwipe.download => (Icons.download_rounded, 'Download'),
+  };
+
+  Future<void> perform(UnitSwipe swipe) => switch (swipe) {
+    UnitSwipe.nothing => Future.value(),
+    UnitSwipe.bookmark => toggleBookmark(),
+    UnitSwipe.finished => toggleFinished(),
+    UnitSwipe.download => startDownload(),
+  };
+
+  /// The same as a menu, for a long press.
+  Future<void> showMenu(BuildContext context) async {
+    HapticFeedback.mediumImpact().ignore();
+    final before = details.units
+        .takeWhile((other) => other.id != unit.id)
+        .toList();
+    final word = key.type == MediaType.manga ? 'chapter' : 'episode';
+    final chosen = await showFloatingSheet<Future<void> Function()>(
+      context,
+      title: unit.title,
+      subtitle: details.entry.title,
+      icon: key.type == MediaType.manga
+          ? Icons.menu_book_rounded
+          : Icons.play_arrow_rounded,
+      builder: (context) => ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
+        children: [
+          for (final swipe in UnitSwipe.values)
+            if (allows(swipe))
+              ListTile(
+                leading: Icon(describe(swipe).$1),
+                title: Text(switch (swipe) {
+                  UnitSwipe.finished =>
+                    completed ? 'Mark as not finished' : 'Mark as finished',
+                  _ => describe(swipe).$2,
+                }),
+                onTap: () => Navigator.pop(context, () => perform(swipe)),
+              ),
+          if (before.isNotEmpty)
+            ListTile(
+              leading: const Icon(Icons.done_all_rounded),
+              title: const Text('Mark all before it as finished'),
+              subtitle: Text(
+                '${before.length} $word${before.length == 1 ? '' : 's'}',
+              ),
+              onTap: () => Navigator.pop(
+                context,
+                () => ref
+                    .read(libraryRepositoryProvider)
+                    .finishAll(key, details.entry, before),
+              ),
+            ),
+        ],
+      ),
+    );
+    try {
+      await chosen?.call();
+    } on Object catch (error) {
+      if (context.mounted) showMessage(context, errorMessage(error));
+    }
+  }
+}
+
+/// Lets a card be pushed to either side. It comes back by itself, because
+/// nothing leaves the list.
+class SwipeUnit extends ConsumerWidget {
+  const SwipeUnit(this.actions, {super.key, required this.child});
+
+  final UnitActions actions;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = Theme.of(context).colorScheme;
+    final right = ref.setting(Settings.swipeRight);
+    final left = ref.setting(Settings.swipeLeft);
+    final toRight = actions.allows(right);
+    final toLeft = actions.allows(left);
+
+    Widget behind(UnitSwipe swipe, Alignment side) {
+      final (icon, label) = actions.describe(swipe);
+      final atRight = side == Alignment.centerRight;
+      final parts = [
+        Icon(icon, color: colors.onPrimary),
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: colors.onPrimary,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ];
+      return ColoredBox(
+        color: colors.primary,
+        child: Align(
+          alignment: side,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 22),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 10,
+              children: atRight ? parts.reversed.toList() : parts,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Dismissible(
+      key: ValueKey(actions.unit.id),
+      direction: toRight && toLeft
+          ? DismissDirection.horizontal
+          : toRight
+          ? DismissDirection.startToEnd
+          : toLeft
+          ? DismissDirection.endToStart
+          : DismissDirection.none,
+      dismissThresholds: const {
+        DismissDirection.startToEnd: .28,
+        DismissDirection.endToStart: .28,
+      },
+      background: behind(
+        toRight ? right : left,
+        toRight ? Alignment.centerLeft : Alignment.centerRight,
+      ),
+      secondaryBackground: toRight && toLeft
+          ? behind(left, Alignment.centerRight)
+          : null,
+      confirmDismiss: (direction) async {
+        HapticFeedback.mediumImpact().ignore();
+        final swipe = direction == DismissDirection.startToEnd ? right : left;
+        try {
+          await actions.perform(swipe);
+        } on Object catch (error) {
+          if (context.mounted) showMessage(context, errorMessage(error));
+        }
+        return false;
+      },
+      child: child,
+    );
+  }
+}

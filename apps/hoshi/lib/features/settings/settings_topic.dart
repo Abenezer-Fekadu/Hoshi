@@ -33,6 +33,11 @@ enum SettingsTopic {
     Icons.download_rounded,
   ),
   tracking('Tracking', 'Your account and what it is told', Icons.sync_rounded),
+  notifications(
+    'Notifications',
+    'New episodes and chapters, how often',
+    Icons.notifications_rounded,
+  ),
   data(
     'Data and storage',
     'Backup, restore, space, history',
@@ -42,6 +47,11 @@ enum SettingsTopic {
     'Security and privacy',
     'Incognito mode, app lock',
     Icons.shield_rounded,
+  ),
+  advanced(
+    'Advanced',
+    'Log, network, looking for problems',
+    Icons.build_rounded,
   ),
   about(
     'About',

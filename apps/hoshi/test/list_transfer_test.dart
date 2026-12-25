@@ -108,7 +108,10 @@ void main() {
 
   test('exports to a file and imports it', () async {
     first.items = [_item(1, 3, mal: 11), _item(2, 4), _item(3, 1, mal: 13)];
-    final exported = await transfer.export(first, MediaType.anime);
+    final exported = ListTransfer.fileOf(
+      MediaType.anime,
+      await transfer.exportable(first),
+    );
     expect((exported.unknown, exported.file.titles.length), (1, 2));
 
     final file = ListTransfer.read(
@@ -123,5 +126,60 @@ void main() {
       () => ListTransfer.read([1, 2, 3]),
       throwsA(isA<TrackerException>()),
     );
+  });
+
+  test('sends only what was chosen', () async {
+    ListItem scored(int id, ListStatus status, int progress, int score) =>
+        ListItem(
+          _media(id, mal: id),
+          ListEntry(id: id, status: status, progress: progress, score: score),
+        );
+    first.items = [
+      scored(1, ListStatus.current, 3, 80),
+      scored(2, ListStatus.planning, 0, 0),
+      scored(3, ListStatus.current, 2, 60),
+      scored(4, ListStatus.current, 5, 0),
+    ];
+    second.items = [_item(3, 7)];
+    final plan = await transfer.planCopy(first, second);
+    List<int> ids(TransferChoices choices) => [
+      for (final item in plan.choosing(choices).items) item.id,
+    ];
+    const all = TransferChoices();
+    expect(ids(all), [1, 2, 3, 4]);
+    expect(ids(all.copyWith(types: {MediaType.manga})), isEmpty);
+    expect(ids(all.copyWith(statuses: {ListStatus.planning})), [2]);
+    expect(ids(all.copyWith(clash: Clash.skip)), [1, 2, 4]);
+    expect(
+      ids(all.copyWith(without: {(MediaType.anime, 1), (MediaType.anime, 4)})),
+      [2, 3],
+    );
+    // Without a place, only what is there already can get something.
+    expect(ids(all.copyWith(fields: {ListField.score})), [3]);
+    expect(ids(all.copyWith(fields: {ListField.notes})), isEmpty);
+
+    final further = plan.choosing(all).items[2];
+    expect(plan.changeOf(further.from, further.to)!.progress, isNull);
+    await transfer.run(
+      plan.choosing(
+        all.copyWith(
+          clash: Clash.overwrite,
+          fields: {ListField.place},
+          without: {(MediaType.anime, 1), (MediaType.anime, 2)},
+        ),
+      ),
+    );
+    expect(second.progress, {3: 2, 4: 5});
+    expect(second.lastChange!.score, isNull);
+  });
+
+  test('a file holds only what was chosen', () async {
+    first.items = [_item(1, 3, mal: 11), _item(2, 3, mal: 12, isPrivate: true)];
+    final items = await transfer.exportable(first);
+    int count(TransferChoices choices) =>
+        ListTransfer.fileOf(MediaType.anime, items, choices).file.titles.length;
+    expect(count(const TransferChoices()), 1);
+    expect(count(const TransferChoices(private: true)), 2);
+    expect(count(const TransferChoices(statuses: {})), 0);
   });
 }

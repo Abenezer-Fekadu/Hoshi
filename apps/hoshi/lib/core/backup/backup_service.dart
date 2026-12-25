@@ -67,6 +67,7 @@ class BackupService {
         'titles': await all(_db.titles),
         'progress': await all(_db.progress),
         'links': await all(_db.links),
+        'bookmarks': await all(_db.bookmarks),
         'categories': await all(_db.categories),
         'categoryEntries': await all(_db.categoryEntries),
         'preferences': preferences,
@@ -157,6 +158,12 @@ class BackupService {
       await _db
           .into(_db.links)
           .insert(TitleLink.fromJson(json), mode: InsertMode.insertOrIgnore);
+    }
+
+    for (final json in backup._rows('bookmarks')) {
+      await _db
+          .into(_db.bookmarks)
+          .insert(Bookmark.fromJson(json), mode: InsertMode.insertOrIgnore);
     }
 
     // Numbers of categories differ between devices, names do not.

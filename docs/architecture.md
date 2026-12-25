@@ -62,7 +62,9 @@ Two lists that differ to begin with are only brought together when the person as
 for it. `ListTransfer` first compares them (`TransferPlan`), and then sends one
 title after the other at the tracker's `pace`. `catchUp` in `progress_rules.dart`
 decides about each: a list only gets what it does not have or moves forward. That
-is also why doing it again continues one that was cut short. `ListFile` reads and
+is also why doing it again continues one that was cut short. `TransferChoices` is
+what the person picked in `transfer_sheet.dart`: kinds, statuses, titles, fields, and
+whether a title on both lists moves forward, is overwritten or is left alone. `ListFile` reads and
 writes the same as MyAnimeList's XML.
 
 ## Adding another tracker
@@ -150,7 +152,9 @@ Stremio, and only when someone opens that search.
    every naming habit it knows has a test. A file for a whole volume has no chapter
    number, so that reading it does not count as one chapter.
 3. `LocalLibraryNotifier` stores that index, looks for changes when the app needs
-   it, and takes out covers.
+   it, and takes out covers. `OriginalCovers` then looks for the published ones in
+   the catalogue by the name of the folder, and keeps them as files. It only believes
+   a very similar name, or a link the person made.
 4. `Unpacker` takes pages out of an archive in an isolate, one after the other. The
    reader starts with the first and waits for the rest through `ArrivingImage`.
 
@@ -160,6 +164,35 @@ chosen one, so progress survives moving the folder.
 Solid RAR files larger than their dictionary (often 32 MB) and files with a
 password cannot be opened. On macOS, the folder has to be chosen again after a
 restart. On iPhones, files go into Hoshi's folder in the Files app.
+
+## New episodes and chapters
+
+`core/releases` looks for them:
+
+1. While there is an account at hand, `ReleaseKeeper` copies what the person follows
+   from their list to the `Follows` table.
+2. `ReleaseCheck` asks the catalogue about broadcasts, 50 titles at a time, and
+   extensions about chapters, those that waited longest first. It compares with
+   `ReleaseMarks`. The first look at a title only takes note.
+3. What is new goes to `Releases`, which the bell on Home shows, and to
+   `Notifications`.
+
+On Android, WorkManager starts `releaseWorker` for this without a screen, in an
+isolate with a database connection of its own. Elsewhere, and while the app is open,
+`ReleaseKeeper` does it. Whoever comes second finds nothing left to announce.
+
+## The list of a title
+
+`UnitList` shows what `unit_outline.dart` works out without any widgets: filters, the
+numbers that are missing, and when to expect the next chapter. `UnitActions` is what
+can be done with one of them, by sliding, holding or a button.
+
+## The log
+
+`AppLog` has the last thousand lines in memory: `debugPrint`, errors that nobody
+caught, and requests if the person wants them. It writes to files only when asked, and
+nothing sends them anywhere. `withoutSecrets` takes out what gives access to an
+account; requests are written down without their query.
 
 ## Downloads
 
@@ -303,4 +336,5 @@ is the only store, and screens watch it, so a change appears everywhere.
 - Cookies are not kept between requests, so sites with a login do not work.
 - On desktops, the code of a tracker has to be pasted: the app cannot
   receive it by itself yet.
-- No notifications for new episodes, and no downloads while the app is closed.
+- No downloads while the app is closed. Notifications come while it is closed on
+  Android only.

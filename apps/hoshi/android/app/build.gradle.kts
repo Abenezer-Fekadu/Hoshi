@@ -6,12 +6,15 @@ plugins {
 
 android {
     namespace = "dev.hoshi.hoshi"
-    compileSdk = flutter.compileSdkVersion
+    // The notifications ask for this. What the app runs on is decided below.
+    compileSdk = maxOf(37, flutter.compileSdkVersion)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // The notifications need this on Android 7.
+        isCoreLibraryDesugaringEnabled = true
     }
 
     defaultConfig {
@@ -58,6 +61,7 @@ flutter {
 }
 
 dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     // For FileProvider.
     implementation("androidx.core:core:1.13.1")
     // The theme that the app lock needs on Android 8 and older.

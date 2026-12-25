@@ -24,16 +24,20 @@ import '../features/home/list_page.dart';
 import '../features/local/local_files_page.dart';
 import '../features/media/mal_link_page.dart';
 import '../features/media/media_page.dart';
+import '../features/news/new_units_page.dart';
 import '../features/people/characters_page.dart';
 import '../features/people/person_page.dart';
 import '../features/player/player_page.dart';
 import '../features/reader/reader_page.dart';
 import '../features/settings/pages/about_page.dart';
+import '../features/settings/pages/advanced_page.dart';
 import '../features/settings/pages/appearance_page.dart';
 import '../features/settings/pages/data_page.dart';
 import '../features/settings/pages/download_settings.dart';
 import '../features/settings/pages/extension_settings.dart';
 import '../features/settings/pages/library_page.dart';
+import '../features/settings/pages/log_page.dart';
+import '../features/settings/pages/notification_settings.dart';
 import '../features/settings/pages/player_settings.dart';
 import '../features/settings/pages/privacy_page.dart';
 import '../features/settings/pages/reader_settings.dart';
@@ -60,6 +64,12 @@ abstract final class Routes {
 
   /// What is on this device.
   static const downloads = '/downloads';
+
+  /// Episodes and chapters that came out lately.
+  static const news = '/new';
+
+  /// What the app was doing.
+  static const log = '/log';
 
   static const statistics = '/statistics';
 
@@ -172,6 +182,9 @@ final routerProvider = Provider<GoRouter>((ref) {
                   SettingsTopic.tracking => const TrackingPage(),
                   SettingsTopic.data => const DataPage(),
                   SettingsTopic.privacy => const PrivacyPage(),
+                  SettingsTopic.notifications =>
+                    const NotificationSettingsPage(),
+                  SettingsTopic.advanced => const AdvancedPage(),
                   SettingsTopic.about => const AboutPage(),
                 }),
               ),
@@ -254,6 +267,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.downloads,
         pageBuilder: (context, state) => _page(state, const DownloadsPage()),
+      ),
+      GoRoute(
+        path: Routes.news,
+        pageBuilder: (context, state) => _page(state, const NewUnitsPage()),
+      ),
+      GoRoute(
+        path: Routes.log,
+        pageBuilder: (context, state) => _page(state, const LogPage()),
       ),
       GoRoute(
         path: Routes.statistics,

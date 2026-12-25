@@ -51,12 +51,12 @@ query (\$type: MediaType, \$page: Int) {
 }
 $_card''';
 
-/// Titles by their numbers at MyAnimeList, in pages of up to 50. Includes what
+/// Titles by the numbers that [filter] names, in pages of up to 50. Includes what
 /// is only for adults: these are titles somebody has on their list.
-String byMalIdsQuery(List<List<int>> pages) =>
+String byNumberQuery(String filter, List<List<int>> pages) =>
     '''
 query (\$type: MediaType) {
-${[for (final (i, ids) in pages.indexed) '  p$i: Page(perPage: 50) { media(type: \$type, idMal_in: $ids) { ...card } }'].join('\n')}
+${[for (final (i, ids) in pages.indexed) '  p$i: Page(perPage: 50) { media(type: \$type, $filter: $ids) { ...card } }'].join('\n')}
 }
 $_card''';
 

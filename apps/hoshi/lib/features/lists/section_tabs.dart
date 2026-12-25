@@ -12,16 +12,12 @@ class SectionTabs extends StatelessWidget {
     required this.type,
     required this.open,
     required this.onChanged,
-    this.onArrange,
   });
 
   final List<({HomeSection section, int count})> tabs;
   final MediaType type;
   final HomeSection open;
   final ValueChanged<HomeSection> onChanged;
-
-  /// Adds a button behind the last one.
-  final VoidCallback? onArrange;
 
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
@@ -36,12 +32,6 @@ class SectionTabs extends StatelessWidget {
             showCheckmark: false,
             selected: section == open,
             onSelected: (_) => onChanged(section),
-          ),
-        if (onArrange != null)
-          IconButton.filledTonal(
-            tooltip: 'Arrange Home',
-            icon: const Icon(Icons.dashboard_customize_rounded, size: 18),
-            onPressed: onArrange,
           ),
       ],
     ),

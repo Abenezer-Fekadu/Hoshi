@@ -102,6 +102,44 @@ ListChange? catchUp(ListEntry from, ListEntry? to) {
   return change.isEmpty ? null : change;
 }
 
+/// What to change so that a list says the same as [from] about a title, also
+/// where that goes back, or null for nothing.
+ListChange? overwrite(ListEntry from, ListEntry? to) {
+  if (to == null) return _all(from);
+  T? other<T>(T value, T there) => value == there ? null : value;
+  DateChange? date(DateTime? value, DateTime? there) =>
+      value == there ? null : (date: value);
+  final change = ListChange(
+    status: other(from.status, to.status),
+    progress: other(from.progress, to.progress),
+    volumes: other(from.volumes, to.volumes),
+    score: other(from.score, to.score),
+    repeats: other(from.repeats, to.repeats),
+    startedOn: date(from.startedOn, to.startedOn),
+    finishedOn: date(from.finishedOn, to.finishedOn),
+    notes: other(from.notes, to.notes),
+  );
+  return change.isEmpty ? null : change;
+}
+
+/// The parts of a list entry that can be carried over separately.
+enum ListField { place, score, dates, repeats, notes }
+
+/// [change] with only what belongs to [fields].
+ListChange onlyFields(ListChange change, Set<ListField> fields) {
+  T? of<T>(ListField field, T? value) => fields.contains(field) ? value : null;
+  return ListChange(
+    status: of(ListField.place, change.status),
+    progress: of(ListField.place, change.progress),
+    volumes: of(ListField.place, change.volumes),
+    score: of(ListField.score, change.score),
+    repeats: of(ListField.repeats, change.repeats),
+    startedOn: of(ListField.dates, change.startedOn),
+    finishedOn: of(ListField.dates, change.finishedOn),
+    notes: of(ListField.notes, change.notes),
+  );
+}
+
 ListChange _all(ListEntry entry) {
   T? some<T>(T value, T none) => value == none ? null : value;
   return ListChange(

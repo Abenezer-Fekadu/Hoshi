@@ -24,8 +24,23 @@ class ReaderController extends ChangeNotifier {
   /// Zooms in on a point, or out again. Only where pages can be zoomed.
   void Function(Offset point)? onZoom;
 
+  /// How fast the strip moves by itself, in points a second. Zero for not at
+  /// all.
+  final speed = ValueNotifier<double>(0);
+
+  /// Whether what is on screen is the end of the chapter, after its last page.
+  final atEnd = ValueNotifier(false);
+
+  @override
+  void dispose() {
+    atEnd.dispose();
+    speed.dispose();
+    super.dispose();
+  }
+
   /// Called by a view when the person moves to another page.
-  void report(int page) {
+  void report(int page, {bool atEnd = false}) {
+    this.atEnd.value = atEnd;
     final next = page.clamp(0, count - 1);
     if (next == _page) return;
     _page = next;
