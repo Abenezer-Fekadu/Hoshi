@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:source_api/source_api.dart' show MediaType;
 import 'package:tracker_api/tracker_api.dart';
 
 import '../../app/router.dart';
@@ -12,6 +11,7 @@ import '../../core/widgets/cover_flight.dart';
 import '../../core/widgets/title_tile.dart';
 import 'list_editor.dart';
 import 'quick_track.dart';
+import 'release_progress.dart';
 
 /// The poster of a catalogue title, marked when it is on the person's list.
 class MediaTile extends ConsumerWidget {
@@ -54,9 +54,7 @@ class ListItemTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ListItem(:media, :entry) = item;
     final flight = flightOf(ref, media, from);
-    final total = media.unitCount;
-    final out = releasedUnits(media);
-    final behind = out == null ? 0 : out - entry.progress;
+    final progress = ReleaseProgress(media, entry.progress);
     final active =
         entry.status == ListStatus.current ||
         entry.status == ListStatus.repeating ||
@@ -67,14 +65,10 @@ class ListItemTile extends ConsumerWidget {
       corner: ref.setting(Settings.showCountUp) && active && canCountUp(item)
           ? CountUpButton(item)
           : null,
-      badge: !active
-          ? null
-          : behind > 0 && media.status == AiringStatus.releasing
-          ? '$behind new'
-          : total == null
-          ? '${media.type == MediaType.anime ? 'Ep.' : 'Ch.'} ${entry.progress}'
-          : '${entry.progress} of $total',
-      progress: active && total != null ? entry.progress / total : null,
+      badge: active ? progress.description : null,
+      badgeText: progress.badge(Theme.of(context).colorScheme),
+      progress: active && progress.hasBar ? progress.donePart : null,
+      soFar: progress.outPart,
       onTap: () => context.push(
         Routes.media(media.type, media.ids.anilist),
         extra: flight,
@@ -82,10 +76,6 @@ class ListItemTile extends ConsumerWidget {
     );
   }
 }
-
-/// How many episodes are out while a show is running, if that is known.
-int? releasedUnits(CatalogMedia media) =>
-    media.next == null ? null : media.next!.number - 1;
 
 CoverFlight flightOf(WidgetRef ref, CatalogMedia media, String from) =>
     CoverFlight(

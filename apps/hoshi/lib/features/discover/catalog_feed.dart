@@ -3,24 +3,26 @@ import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart' show MediaType;
 import 'package:tracker_api/tracker_api.dart';
 
+import '../../app/theme.dart';
 import '../../core/feed.dart';
 import '../../core/tracking/catalogue_providers.dart';
 import '../../core/widgets/floating.dart';
 import '../../core/widgets/load_more.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/title_tile.dart';
+import '../media/media_row.dart';
 import '../media/media_tile.dart';
 
-/// One shelf in full, or the results for [query].
-typedef CatalogFeedKey = ({MediaType type, Shelf? shelf, String query});
+/// One shelf in full.
+typedef ShelfKey = ({MediaType type, Shelf shelf});
 
-final catalogFeedProvider = AsyncNotifierProvider.autoDispose
-    .family<CatalogFeed, Feed<CatalogMedia>, CatalogFeedKey>(CatalogFeed.new);
+final shelfFeedProvider = AsyncNotifierProvider.autoDispose
+    .family<ShelfFeed, Feed<CatalogMedia>, ShelfKey>(ShelfFeed.new);
 
-class CatalogFeed extends FeedNotifier<CatalogMedia> {
-  CatalogFeed(this.key);
+class ShelfFeed extends FeedNotifier<CatalogMedia> {
+  ShelfFeed(this.key);
 
-  final CatalogFeedKey key;
+  final ShelfKey key;
 
   @override
   Object identify(CatalogMedia entry) => entry.ids.anilist;
@@ -28,38 +30,59 @@ class CatalogFeed extends FeedNotifier<CatalogMedia> {
   @override
   Future<FeedPage<CatalogMedia>> fetch(int page) async {
     final catalogue = ref.watch(catalogueProvider);
-    final result = key.shelf == null
-        ? await catalogue.search(key.query, key.type, page)
-        : await catalogue.shelf(key.shelf!, key.type, page);
+    final result = await catalogue.shelf(key.shelf, key.type, page);
     return (entries: result.media, hasNextPage: result.hasNextPage);
   }
 }
 
-class CatalogGrid extends ConsumerWidget {
-  const CatalogGrid(this.feedKey, {super.key});
+typedef CatalogFeedProvider =
+    AsyncNotifierProvider<FeedNotifier<CatalogMedia>, Feed<CatalogMedia>>;
 
-  final CatalogFeedKey feedKey;
+/// The titles of a feed, which loads more at the end.
+class CatalogFeedView extends ConsumerWidget {
+  const CatalogFeedView(
+    this.provider, {
+    super.key,
+    this.asRows = false,
+    this.nothing = const MessageView(
+      icon: Icons.search_off_rounded,
+      title: 'Nothing found',
+    ),
+  });
+
+  final CatalogFeedProvider provider;
+
+  /// With more about each title than on a poster.
+  final bool asRows;
+
+  /// In place of titles when there are none.
+  final Widget nothing;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final provider = catalogFeedProvider(feedKey);
     return AsyncView(
       value: ref.watch(provider),
       loading: const TitleGridSkeleton(),
       onRetry: () => ref.invalidate(provider),
       data: (feed) => feed.entries.isEmpty
-          ? const MessageView(
-              icon: Icons.search_off_rounded,
-              title: 'Nothing found',
-              message: 'Check the spelling or try fewer words.',
-            )
+          ? nothing
           : CustomScrollView(
               slivers: [
-                TitleGrid(
-                  count: feed.entries.length,
-                  itemBuilder: (index) =>
-                      MediaTile(feed.entries[index], from: 'grid'),
-                ),
+                if (asRows)
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(horizontal: gutter),
+                    sliver: SliverList.builder(
+                      itemCount: feed.entries.length,
+                      itemBuilder: (_, index) =>
+                          MediaRow(feed.entries[index], from: 'grid'),
+                    ),
+                  )
+                else
+                  TitleGrid(
+                    count: feed.entries.length,
+                    itemBuilder: (index) =>
+                        MediaTile(feed.entries[index], from: 'grid'),
+                  ),
                 if (feed.nextPage != null)
                   SliverToBoxAdapter(
                     child: LoadMore(

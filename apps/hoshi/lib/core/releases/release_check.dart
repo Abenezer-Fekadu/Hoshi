@@ -91,7 +91,7 @@ class ReleaseCheck {
     final language = _preferences.get(Settings.titleLanguage);
     return [
       for (final media in all)
-        if (_aired(media) case final aired?)
+        if (media.releasedAt(_now()) case final aired?)
           ?await _mark(
             sourceId: catalogueId,
             entryId: '${media.ids.anilist}',
@@ -112,14 +112,6 @@ class ReleaseCheck {
             ),
           ),
     ];
-  }
-
-  int? _aired(CatalogMedia media) {
-    final next = media.next;
-    if (next == null) {
-      return media.status == AiringStatus.finished ? media.unitCount : null;
-    }
-    return next.airsAt.isAfter(_now()) ? next.number - 1 : next.number;
   }
 
   // At extensions

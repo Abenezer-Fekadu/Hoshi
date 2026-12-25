@@ -4,6 +4,7 @@ import 'package:source_api/source_api.dart' show MediaType, RemoteFile;
 
 import '../catalogue.dart';
 import '../media.dart';
+import '../search.dart';
 import '../tracker.dart';
 
 CatalogPage parsePage(Object? value) {
@@ -15,6 +16,18 @@ CatalogPage parsePage(Object? value) {
         info != null && asJson(info, 'pageInfo')['hasNextPage'] == true,
   );
 }
+
+List<TagInfo> parseTags(Map<String, Object?> data) => [
+  for (final tag in data.list('MediaTagCollection'))
+    if (asJson(tag, 'tag') case final tag when tag['isAdult'] != true)
+      if (tag.stringOrNull('name') case final name?)
+        (
+          name: name,
+          // Some are two levels deep, as in "Theme-Romance".
+          group: (tag.stringOrNull('category') ?? 'Other').split('-').first,
+          description: tag.stringOrNull('description'),
+        ),
+];
 
 CatalogMedia parseMedia(Object? value) {
   final json = asJson(value, 'media');

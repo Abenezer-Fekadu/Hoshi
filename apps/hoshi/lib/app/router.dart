@@ -29,6 +29,7 @@ import '../features/people/characters_page.dart';
 import '../features/people/person_page.dart';
 import '../features/player/player_page.dart';
 import '../features/reader/reader_page.dart';
+import '../features/search/search_page.dart';
 import '../features/settings/pages/about_page.dart';
 import '../features/settings/pages/advanced_page.dart';
 import '../features/settings/pages/appearance_page.dart';
@@ -78,6 +79,12 @@ abstract final class Routes {
 
   /// Browses the extensions themselves, without the catalogue.
   static const sources = '/sources';
+
+  /// Titles in the catalogue, by words and filters.
+  static String search({String? genre, bool filters = false}) => Uri(
+    path: '/search',
+    queryParameters: {'genre': ?genre, if (filters) 'filters': 'open'},
+  ).toString();
 
   static String extension(String id) => '$extensions/$id';
 
@@ -206,6 +213,16 @@ final routerProvider = Provider<GoRouter>((ref) {
             ),
           );
         },
+      ),
+      GoRoute(
+        path: '/search',
+        pageBuilder: (context, state) => _page(
+          state,
+          SearchPage(
+            genre: state.uri.queryParameters['genre'],
+            showFilters: state.uri.queryParameters.containsKey('filters'),
+          ),
+        ),
       ),
       GoRoute(
         path: '/mal/:type/:id',

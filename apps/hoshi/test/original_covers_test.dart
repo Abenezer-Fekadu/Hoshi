@@ -19,7 +19,13 @@ class _Catalogue implements Catalogue {
   var away = false;
 
   @override
-  Future<CatalogPage> search(String query, MediaType type, int page) async {
+  Future<CatalogPage> search(
+    String query,
+    MediaType type,
+    int page, {
+    SearchFilters filters = const SearchFilters(),
+    Iterable<int> without = const [],
+  }) async {
     if (away) throw const TrackerException('Away', temporary: true);
     searches.add(query);
     return CatalogPage([

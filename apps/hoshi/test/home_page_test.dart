@@ -78,7 +78,7 @@ void main() {
     await open(tester, signedIn: true);
     expect(find.text('Connect Fake'), findsNothing);
     expect(find.text('Watching'), findsOneWidget);
-    expect(find.text('4 of 12'), findsOneWidget);
+    expect(find.text('4 / 12'), findsOneWidget);
     expect(find.text('Planning'), findsOneWidget);
   });
 

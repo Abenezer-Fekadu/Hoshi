@@ -9,6 +9,7 @@ import '../../core/tracking/my_list.dart';
 import '../../core/widgets/floating_sheet.dart';
 import '../../core/widgets/message_view.dart';
 import '../lists/list_picker.dart';
+import 'release_progress.dart';
 
 IconData statusIcon(ListStatus? status) => switch (status) {
   null => Icons.add_rounded,
@@ -19,6 +20,10 @@ IconData statusIcon(ListStatus? status) => switch (status) {
   ListStatus.dropped => Icons.cancel_rounded,
   ListStatus.repeating => Icons.replay_circle_filled_rounded,
 };
+
+/// Told after a change that takes a title out of the list it was in.
+String movedTo(ListStatus status, MediaType type) =>
+    'Moved to ${status.label(type)}';
 
 /// Changes a title's place on the person's list, after asking them to sign in
 /// if they have not yet.
@@ -84,10 +89,17 @@ class _EditorState extends ConsumerState<_Editor> {
     super.dispose();
   }
 
+  ReleaseProgress get _release => ReleaseProgress(widget.media, _progress);
+
   void _setProgress(int value) => setState(() {
     _progress = value;
-    if (_progress == widget.media.unitCount) {
+    final release = _release;
+    if (_progress == widget.media.unitCount && release.isOut) {
       _complete();
+    } else if (_status == ListStatus.completed && !release.isOut) {
+      // It was completed too early.
+      _status = _progress == 0 ? ListStatus.planning : ListStatus.current;
+      _finishedOn = null;
     } else if (_progress > 0 && _status == ListStatus.planning) {
       _status = ListStatus.current;
       _startedOn ??= _today;
@@ -102,6 +114,10 @@ class _EditorState extends ConsumerState<_Editor> {
     // Starting over begins at the beginning.
     if (status == ListStatus.repeating && _progress == widget.media.unitCount) {
       _progress = 0;
+    }
+    if (_status == ListStatus.completed && !_release.isOut) {
+      if (_release.isAhead) _progress = _release.last!;
+      _finishedOn = null;
     }
     _status = status;
     if (status == ListStatus.current) _startedOn ??= _today;
@@ -157,6 +173,29 @@ class _EditorState extends ConsumerState<_Editor> {
     }
   }
 
+  /// Why the number ends where it does, or what it brings about.
+  String? _explain(BuildContext context, ReleaseProgress release) {
+    final unit = _type == MediaType.anime ? 'episode' : 'chapter';
+    if (release.isAhead) {
+      final last = release.last!;
+      return 'Only $last ${last == 1 ? '$unit is' : '${unit}s are'} out so '
+          'far. Go back to $last to have it under '
+          '${ListStatus.current.label(_type)} again.';
+    }
+    if (_status == ListStatus.completed && _entry?.status != _status) {
+      return 'That is all of it, so it moves to '
+          '${ListStatus.completed.label(_type)}.';
+    }
+    return release.nextLine(context) ??
+        (release.out == 0 ? 'Nothing of this is out yet.' : null);
+  }
+
+  String get _message => switch (_entry?.status) {
+    null => 'Added to ${_status.label(_type)}',
+    final before when before != _status => movedTo(_status, _type),
+    _ => 'Your list is up to date',
+  };
+
   @override
   Widget build(BuildContext context) {
     final fonts = Theme.of(context).textTheme;
@@ -168,6 +207,7 @@ class _EditorState extends ConsumerState<_Editor> {
         if (other.id != tracker.id && !other.hasPrivateEntries) other.name,
     ];
     final anime = _type == MediaType.anime;
+    final release = _release;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -194,15 +234,33 @@ class _EditorState extends ConsumerState<_Editor> {
                         label: Text(status.label(_type)),
                         showCheckmark: false,
                         selected: status == _status,
-                        onSelected: (_) => _setStatus(status),
+                        // Not before the end is out.
+                        onSelected:
+                            status == ListStatus.completed && !release.isOut
+                            ? null
+                            : (_) => _setStatus(status),
                       ),
                   ],
                 ),
                 const SizedBox(height: 18),
+                ReleaseFigures(release),
+                const SizedBox(height: 10),
+                if (_explain(context, release) case final text?)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                      text,
+                      style: fonts.bodySmall?.copyWith(
+                        color: release.isAhead
+                            ? colors.error
+                            : colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
                 NumberField(
                   label: anime ? 'Episodes' : 'Chapters',
                   value: _progress,
-                  max: widget.media.unitCount,
+                  max: release.last,
                   onChanged: _setProgress,
                 ),
                 if (!anime)
@@ -315,7 +373,7 @@ class _EditorState extends ConsumerState<_Editor> {
                   onPressed: _busy
                       ? null
                       : () => _run(
-                          'Your list is up to date',
+                          _message,
                           (list) => list.save(widget.media, _change()),
                         ),
                   child: Text(entry == null ? 'Add to my list' : 'Save'),

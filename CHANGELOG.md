@@ -3,6 +3,23 @@
 Each version's part of this file becomes its release notes, in the app and on
 GitHub. Write for the people who use the app.
 
+## 0.8.0
+
+- **A search page of its own**, from Home and Discover. Filter by genre, theme,
+  kind, status, year, season, score, length, country and what a title is based
+  on. Tap a genre once for titles that have it and twice for titles that do not.
+- **Make search yours.** Choose the order, see posters or details, hide what is
+  on your list, and keep the searches you use often. Your last searches are there
+  too, and tapping a genre on a title finds more like it.
+- **See where you are.** Posters, the page of a title and the window for your list
+  now show how many episodes you watched, how many are out and how many there
+  will be, as in 10 / 12 / 13.
+- **No more episodes from the future.** You can only set what is out, and a title
+  that is still running cannot be completed. Before, choosing the last number
+  moved it to Completed, so it was gone from Watching. If that happened to you,
+  open the title: one tap puts it right.
+- Hoshi says where a title went when a change moves it to another list.
+
 ## 0.7.0
 
 - **Know when something new is out.** Under Settings → Notifications, choose new

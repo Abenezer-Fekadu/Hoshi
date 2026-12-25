@@ -68,6 +68,18 @@ abstract final class Settings {
   static Choice<UnitLayout> layout(MediaType type) =>
       Choice('layout.${type.name}', UnitLayout.list, UnitLayout.values);
 
+  // Search
+  static const searchLook = Choice(
+    'search.look',
+    SearchLook.posters,
+    SearchLook.values,
+  );
+  static const searchHidesMine = Toggle('search.hideMine', false);
+
+  /// See `search_memory.dart`.
+  static const recentSearches = TextSetting('search.recent');
+  static const savedSearches = TextSetting('search.saved');
+
   // Extensions
   static const updateExtensions = Toggle('updateExtensions', false);
 
@@ -267,6 +279,7 @@ abstract final class Settings {
     mangaFolders,
     lastCheck,
     homeParts,
+    savedSearches,
     // Only whoever can open the lock may take it off.
     appLock,
   ];
@@ -387,6 +400,15 @@ enum UnitSwipe {
   download('Download');
 
   const UnitSwipe(this.label);
+
+  final String label;
+}
+
+enum SearchLook {
+  posters('Posters'),
+  details('Details');
+
+  const SearchLook(this.label);
 
   final String label;
 }

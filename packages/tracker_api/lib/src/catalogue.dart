@@ -2,6 +2,7 @@ import 'package:source_api/source_api.dart' show MediaType;
 
 import 'exceptions.dart';
 import 'media.dart';
+import 'search.dart';
 
 /// Ready-made lists to look around in.
 enum Shelf {
@@ -44,7 +45,18 @@ abstract interface class Catalogue {
 
   Future<CatalogPage> shelf(Shelf shelf, MediaType type, int page);
 
-  Future<CatalogPage> search(String query, MediaType type, int page);
+  /// Titles that match [query], if it is not empty, and [filters]. Those with
+  /// a number in [without] are left out.
+  Future<CatalogPage> search(
+    String query,
+    MediaType type,
+    int page, {
+    SearchFilters filters = const SearchFilters(),
+    Iterable<int> without = const [],
+  });
+
+  /// Everything that can be in [SearchFilters.tags].
+  Future<List<TagInfo>> tags();
 
   /// Titles by their numbers at MyAnimeList. Unknown ones are left out.
   Future<List<CatalogMedia>> byMalIds(MediaType type, List<int> ids);

@@ -3,6 +3,7 @@ import 'package:source_api/source_api.dart' show MediaType;
 
 import '../catalogue.dart';
 import '../media.dart';
+import '../search.dart';
 import '../tracker.dart';
 import 'client.dart';
 import 'parsing.dart';
@@ -97,12 +98,29 @@ class AniList implements Catalogue, Tracker {
       }, (data) => parsePage(data['Page']));
 
   @override
-  Future<CatalogPage> search(String query, MediaType type, int page) =>
-      _client.run(searchQuery, {
-        'type': type.name.toUpperCase(),
-        'page': page,
-        'search': query,
-      }, (data) => parsePage(data['Page']));
+  Future<CatalogPage> search(
+    String query,
+    MediaType type,
+    int page, {
+    SearchFilters filters = const SearchFilters(),
+    Iterable<int> without = const [],
+  }) => _client.run(
+    searchQuery(
+      searchArguments(filters, type, hasWords: query.isNotEmpty),
+      hasWords: query.isNotEmpty,
+      without: without.isNotEmpty,
+    ),
+    {
+      'type': type.name.toUpperCase(),
+      'page': page,
+      if (query.isNotEmpty) 'search': query,
+      if (without.isNotEmpty) 'without': without.toList(),
+    },
+    (data) => parsePage(data['Page']),
+  );
+
+  @override
+  Future<List<TagInfo>> tags() => _client.run(tagsQuery, const {}, parseTags);
 
   @override
   Future<List<CatalogMedia>> byMalIds(MediaType type, List<int> ids) =>

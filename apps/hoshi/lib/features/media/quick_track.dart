@@ -8,16 +8,24 @@ import '../../core/tracking/my_list.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/motion.dart';
 import 'list_editor.dart';
+import 'release_progress.dart';
 
 /// Whether one more episode or chapter can be counted on [item].
 bool canCountUp(ListItem item) =>
     item.entry.status != ListStatus.completed && _next(item) != null;
 
-ListChange? _next(ListItem item) => advance(
-  (entry: item.entry, unitCount: item.media.unitCount),
-  item.entry.progress + 1,
-  today: DateTime.now(),
-);
+ListChange? _next(ListItem item) {
+  final now = DateTime.now();
+  final number = item.entry.progress + 1;
+  final last = item.media.lastAt(now);
+  // Nobody can have seen what is not out yet.
+  if (last != null && number > last) return null;
+  return advance(
+    (entry: item.entry, unitCount: item.media.unitCount),
+    number,
+    today: now,
+  );
+}
 
 /// Counts one more episode or chapter, wherever it was watched or read.
 /// Waits for [first], if given, so that a tick can be seen before the title
@@ -42,7 +50,7 @@ Future<void> countUp(
     showMessageOn(
       messenger,
       change.status == ListStatus.completed
-          ? 'Completed'
+          ? movedTo(ListStatus.completed, item.media.type)
           : '${unitName(item.media.type)} ${change.progress} marked as '
                 '${_doneWord(item.media.type)}',
       action: SnackBarAction(
@@ -187,19 +195,18 @@ class _TrackCardState extends ConsumerState<TrackCard> {
     final ListItem(:media, :entry) = widget.item;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final total = media.unitCount;
     final next = _next(widget.item);
-    final unit = unitName(media.type).toLowerCase();
+    final progress = ReleaseProgress(media, entry.progress);
+    final coming = progress.nextLine(context);
     final facts = [
-      if (total != null)
-        '${entry.progress} of $total ${unit}s'
-      else
-        '${entry.progress} $unit${entry.progress == 1 ? '' : 's'}',
-      if (entry.volumes > 0) 'volume ${entry.volumes}',
-      if (entry.score > 0) 'scored ${(entry.score / 10).toStringAsFixed(1)}',
+      if (entry.volumes > 0) 'Volume ${entry.volumes}',
+      if (entry.score > 0)
+        '${entry.volumes > 0 ? 'scored' : 'Scored'} ${(entry.score / 10).toStringAsFixed(1)}',
     ];
     return Pressable(
-      label: 'Change your list entry',
+      label:
+          'Change your list entry: ${entry.status.label(media.type)}, '
+          '${progress.description}',
       onTap: () => editListEntry(context, ref, media, widget.title),
       child: Card(
         clipBehavior: Clip.antiAlias,
@@ -220,10 +227,11 @@ class _TrackCardState extends ConsumerState<TrackCard> {
                           entry.status.label(media.type),
                           style: theme.textTheme.titleMedium,
                         ),
-                        Text(
-                          facts.join(', '),
-                          style: TextStyle(color: colors.onSurfaceVariant),
-                        ),
+                        if (facts.isNotEmpty)
+                          Text(
+                            facts.join(', '),
+                            style: TextStyle(color: colors.onSurfaceVariant),
+                          ),
                       ],
                     ),
                   ),
@@ -231,6 +239,36 @@ class _TrackCardState extends ConsumerState<TrackCard> {
                 ],
               ),
             ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 10,
+                children: [
+                  ReleaseFigures(progress),
+                  if (coming != null)
+                    Text(
+                      coming,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            if (progress.isAhead)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                child: FilledButton.tonalIcon(
+                  onPressed: _busy ? null : () => _setBack(progress),
+                  icon: const Icon(Icons.undo_rounded, size: 20),
+                  label: Text(
+                    'Only ${progress.last} '
+                    '${progress.last == 1 ? 'is' : 'are'} out. '
+                    'Set it to ${progress.last}',
+                  ),
+                ),
+              ),
             if (next != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
@@ -240,18 +278,42 @@ class _TrackCardState extends ConsumerState<TrackCard> {
                   label: Text(_markLabel(media.type, entry.progress + 1)),
                 ),
               ),
-            if (total != null && total > 0)
-              TweenAnimationBuilder(
-                tween: Tween(end: (entry.progress / total).clamp(0.0, 1.0)),
-                duration: Motion.of(context, Motion.glide),
-                curve: Motion.settle,
-                builder: (_, value, _) =>
-                    LinearProgressIndicator(value: value, minHeight: 4),
-              ),
           ],
         ),
       ),
     );
+  }
+
+  /// Puts right what was set further than the title is out.
+  Future<void> _setBack(ReleaseProgress progress) async {
+    final ListItem(:media, :entry) = widget.item;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    try {
+      final status = progress.last == 0
+          ? ListStatus.planning
+          : ListStatus.current;
+      final moves = entry.status == ListStatus.completed;
+      await ref
+          .read(myListProvider(media.type).notifier)
+          .save(
+            media,
+            ListChange(
+              status: moves ? status : null,
+              progress: progress.last,
+              finishedOn: entry.finishedOn == null ? null : (date: null),
+            ),
+          );
+      if (messenger.mounted) {
+        showMessageOn(
+          messenger,
+          moves ? movedTo(status, media.type) : 'Your list is up to date',
+        );
+      }
+    } on TrackerException catch (error) {
+      if (messenger.mounted) showMessageOn(messenger, error.message);
+    }
+    if (mounted) setState(() => _busy = false);
   }
 
   Future<void> _tap() async {

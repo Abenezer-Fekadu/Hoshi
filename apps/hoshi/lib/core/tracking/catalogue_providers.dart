@@ -33,6 +33,13 @@ final catalogDetailsProvider = FutureProvider.autoDispose
       return details;
     });
 
+/// Every theme that can be searched for.
+final tagsProvider = FutureProvider.autoDispose<List<TagInfo>>((ref) async {
+  final tags = await ref.watch(catalogueProvider).tags();
+  ref.keepFor(const Duration(hours: 6));
+  return tags;
+});
+
 typedef PersonKey = ({PersonKind kind, int id});
 
 final personProvider = FutureProvider.autoDispose

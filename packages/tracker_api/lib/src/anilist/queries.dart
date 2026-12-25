@@ -1,3 +1,10 @@
+import 'dart:convert';
+
+import 'package:source_api/source_api.dart' show MediaType;
+
+import '../media.dart';
+import '../search.dart';
+
 /// What a poster and its caption need.
 const _card = '''
 fragment card on Media {
@@ -60,16 +67,85 @@ ${[for (final (i, ids) in pages.indexed) '  p$i: Page(perPage: 50) { media(type:
 }
 $_card''';
 
-const searchQuery = '''
-query (\$type: MediaType, \$page: Int, \$search: String) {
+String searchQuery(
+  String arguments, {
+  required bool hasWords,
+  required bool without,
+}) =>
+    '''
+query (\$type: MediaType, \$page: Int${hasWords ? r', $search: String' : ''}${without ? r', $without: [Int]' : ''}) {
   Page(page: \$page, perPage: 30) {
     pageInfo { hasNextPage }
-    media(type: \$type, isAdult: false, search: \$search, sort: [SEARCH_MATCH]) {
+    media(type: \$type, isAdult: false${hasWords ? r', search: $search' : ''}${without ? r', id_not_in: $without' : ''}, $arguments) {
       ...card
     }
   }
 }
 $_card''';
+
+/// [filters] the way AniList wants them. A filter that is not used has to be
+/// absent: null would look for titles without a value.
+String searchArguments(
+  SearchFilters filters,
+  MediaType type, {
+  required bool hasWords,
+}) {
+  final SearchFilters(:fromYear, :toYear, :season, :minUnits, :maxUnits) =
+      filters;
+  final anime = type == MediaType.anime;
+  final units = anime ? 'episodes' : 'chapters';
+  // Winter shows can begin in December, so a season has a year of its own.
+  final seasonYear = anime && season != null && fromYear == toYear
+      ? fromYear
+      : null;
+  final formats = filters.formats.where((format) => format.type == type);
+  String codes(Iterable<String> codes) => '[${codes.join(', ')}]';
+  return {
+    if (filters.genres.isNotEmpty) 'genre_in': jsonEncode([...filters.genres]),
+    if (filters.withoutGenres.isNotEmpty)
+      'genre_not_in': jsonEncode([...filters.withoutGenres]),
+    if (filters.tags.isNotEmpty) 'tag_in': jsonEncode([...filters.tags]),
+    if (filters.withoutTags.isNotEmpty)
+      'tag_not_in': jsonEncode([...filters.withoutTags]),
+    if (formats.isNotEmpty) 'format_in': codes(formats.map((f) => f.code)),
+    if (filters.statuses.isNotEmpty)
+      'status_in': codes(filters.statuses.map(_statusCode)),
+    if (anime && filters.origins.isNotEmpty)
+      'source_in': codes(filters.origins.map((o) => o.code)),
+    if (anime && season != null) 'season': season.name.toUpperCase(),
+    'seasonYear': ?seasonYear,
+    if (seasonYear == null) ...{
+      if (fromYear != null) 'startDate_greater': fromYear * 10000 - 1,
+      if (toYear != null) 'startDate_lesser': (toYear + 1) * 10000,
+    },
+    if (filters.country != null)
+      'countryOfOrigin': '"${filters.country!.code}"',
+    if (filters.minScore != null) 'averageScore_greater': filters.minScore! - 1,
+    if (minUnits != null) '${units}_greater': minUnits - 1,
+    if (maxUnits != null) '${units}_lesser': maxUnits + 1,
+    'sort': switch (filters.order) {
+      SearchOrder.relevance when hasWords => '[SEARCH_MATCH]',
+      SearchOrder.relevance || SearchOrder.popular => '[POPULARITY_DESC]',
+      SearchOrder.trending => '[TRENDING_DESC]',
+      SearchOrder.score => '[SCORE_DESC]',
+      SearchOrder.loved => '[FAVOURITES_DESC]',
+      SearchOrder.newest => '[START_DATE_DESC]',
+      SearchOrder.oldest => '[START_DATE]',
+      SearchOrder.name => '[TITLE_ROMAJI]',
+    },
+  }.entries.map((e) => '${e.key}: ${e.value}').join(', ');
+}
+
+String _statusCode(AiringStatus status) => switch (status) {
+  AiringStatus.releasing => 'RELEASING',
+  AiringStatus.finished => 'FINISHED',
+  AiringStatus.upcoming => 'NOT_YET_RELEASED',
+  AiringStatus.hiatus => 'HIATUS',
+  AiringStatus.cancelled => 'CANCELLED',
+};
+
+const tagsQuery =
+    'query { MediaTagCollection { name category description isAdult } }';
 
 const _named = 'id name { full } image { large }';
 

@@ -24,6 +24,9 @@ class PracticeAniList {
     _put(105, {'status': 'PLANNING'});
   }
 
+  /// An anime that is still running, with its number of episodes known.
+  static const longId = 1;
+
   static const token = 'practice-token';
 
   final Map<int, (String type, Title title)> _titles;
@@ -162,17 +165,94 @@ class PracticeAniList {
           },
       };
     }
-    final words = '${v['search'] ?? ''}'.toLowerCase();
+    if (query.contains('MediaTagCollection')) {
+      return {
+        'MediaTagCollection': [
+          for (final name in [..._tags, 'Pirates', 'Isekai'])
+            {
+              'name': name,
+              'category': 'Theme-Other',
+              'description': 'Has much to do with ${name.toLowerCase()}.',
+              'isAdult': false,
+            },
+        ],
+      };
+    }
+    final without = v['without'] as List? ?? const [];
+    final found = _search('${v['search'] ?? ''}', query, [
+      for (final id in ids)
+        if (!without.contains(id)) media.card(id),
+    ]);
     return {
       'Page': {
         'pageInfo': {'hasNextPage': false},
-        'media': [
-          for (final id in ids)
-            if (_titles[id]!.$2.title.toLowerCase().contains(words))
-              media.card(id),
-        ],
+        'media': found,
       },
     };
+  }
+
+  /// Understands the filters that Hoshi writes into the request.
+  List<Map<String, Object?>> _search(
+    String words,
+    String query,
+    List<Map<String, Object?>> cards,
+  ) {
+    final filters = {
+      for (final match in RegExp(
+        r'(\w+): (\[[^\]]*\]|"[^"]*"|\w+)',
+      ).allMatches(query.split('media(').last.split(') {').first))
+        match[1]!: match[2]!,
+    };
+    List<String>? several(String name) => filters[name] == null
+        ? null
+        : [
+            for (final word
+                in filters[name]!.replaceAll(RegExp(r'[\[\]"]'), '').split(','))
+              if (word.trim().isNotEmpty) word.trim(),
+          ];
+    int? number(String name) => int.tryParse(filters[name] ?? '');
+    bool within(Object? value, String name) {
+      final (more, less) = (
+        number('${name}_greater'),
+        number('${name}_lesser'),
+      );
+      if (more == null && less == null) return true;
+      return value is int &&
+          (more == null || value > more) &&
+          (less == null || value < less);
+    }
+
+    String title(Map<String, Object?> card) =>
+        (card['title']! as Map)['romaji']! as String;
+    final found = [
+      for (final card in cards)
+        if (title(card).toLowerCase().contains(words.toLowerCase()) &&
+            (several('genre_in') ?? const []).every(
+              (card['genres']! as List).contains,
+            ) &&
+            !(several('genre_not_in') ?? const []).any(
+              (card['genres']! as List).contains,
+            ) &&
+            (several('format_in')?.contains(card['format']) ?? true) &&
+            (several('status_in')?.contains(card['status']) ?? true) &&
+            within(card['averageScore'], 'averageScore') &&
+            within(card['episodes'], 'episodes') &&
+            within(card['chapters'], 'chapters') &&
+            within(
+              ((card['startDate']! as Map)['year']! as int) * 10000 + 1003,
+              'startDate',
+            ))
+          card,
+    ];
+    switch (filters['sort']) {
+      case '[SCORE_DESC]':
+        found.sort(
+          (a, b) => (b['averageScore']! as int) - (a['averageScore']! as int),
+        );
+      case '[TITLE_ROMAJI]':
+        found.sort((a, b) => title(a).compareTo(title(b)));
+    }
+    return found;
   }
 
   void _put(int id, Map<String, Object?> changes) {
@@ -218,7 +298,10 @@ class _Media {
       'bannerImage': null,
       'format': anime ? 'TV' : 'MANGA',
       'status': ongoing ? 'RELEASING' : 'FINISHED',
-      'episodes': anime ? unitCount : null,
+      // One of them is announced to be longer than what is out so far.
+      'episodes': anime
+          ? (id == PracticeAniList.longId ? unitCount + 2 : unitCount)
+          : null,
       'chapters': anime || ongoing ? null : unitCount,
       'volumes': anime || ongoing ? null : 2,
       'duration': anime ? 24 : null,

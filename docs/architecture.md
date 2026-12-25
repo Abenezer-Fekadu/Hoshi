@@ -43,6 +43,20 @@ sign-in lasts a year and cannot be renewed; after that Hoshi asks again. One at
 MyAnimeList lasts up to a month, and `SignInNotifier.withToken` renews it when
 it is over. Requests at the same time share one renewal.
 
+What somebody sets by hand ends at what is out: `CatalogMedia.lastAt` says how far
+that is, and `isOutAt` whether a title can be completed. When nobody says what is
+out, as with most manga, nothing is held back. `ReleaseProgress` turns the same
+numbers into what posters, the title's page and the list window show. Watching or
+reading something in the app is proof that it exists, so `ProgressSync` has no
+such limit.
+
+## Searching
+
+`SearchFilters` in `tracker_api` is everything that can be asked for. To add a
+filter, add a field there, its argument in `searchArguments`, a control in
+`filter_sheet.dart` and its words in `filter_words.dart`. AniList takes a null as
+"has no value", so filters that are not used are left out of the request.
+
 ## More than one tracker
 
 `mainTrackerProvider` is the one whose lists are shown: the one chosen in

@@ -161,6 +161,7 @@ class TitleHeader extends StatelessWidget {
     required this.title,
     required this.facts,
     this.genres = const [],
+    this.onGenre,
     this.isLoading = false,
     this.children = const [],
   });
@@ -170,6 +171,9 @@ class TitleHeader extends StatelessWidget {
   /// Null and empty ones are left out.
   final List<String?> facts;
   final List<String> genres;
+
+  /// Makes the [genres] something to tap.
+  final ValueChanged<String>? onGenre;
   final bool isLoading;
   final List<Widget> children;
 
@@ -209,7 +213,13 @@ class TitleHeader extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               alignment: centered ? WrapAlignment.center : WrapAlignment.start,
-              children: [for (final genre in genres) _Tag(genre)],
+              children: [
+                for (final genre in genres)
+                  _Tag(
+                    genre,
+                    onTap: onGenre == null ? null : () => onGenre!(genre),
+                  ),
+              ],
             ),
           ],
           ...children,
@@ -220,14 +230,15 @@ class TitleHeader extends StatelessWidget {
 }
 
 class _Tag extends StatelessWidget {
-  const _Tag(this.text);
+  const _Tag(this.text, {this.onTap});
 
   final String text;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return DecoratedBox(
+    final tag = DecoratedBox(
       decoration: ShapeDecoration(
         shape: const StadiumBorder(),
         color: theme.colorScheme.onSurface.withValues(alpha: .1),
@@ -237,6 +248,9 @@ class _Tag extends StatelessWidget {
         child: Text(text, style: theme.textTheme.bodySmall),
       ),
     );
+    return onTap == null
+        ? tag
+        : Pressable(onTap: onTap!, label: 'Find more: $text', child: tag);
   }
 }
 

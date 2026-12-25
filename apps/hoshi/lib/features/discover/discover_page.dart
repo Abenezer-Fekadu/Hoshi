@@ -1,12 +1,9 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart' show MediaType;
 import 'package:tracker_api/tracker_api.dart';
 
-import '../../app/links.dart';
 import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../core/preferences/preferences.dart';
@@ -19,9 +16,9 @@ import '../../core/widgets/page_header.dart';
 import '../../core/widgets/remote_image.dart';
 import '../../core/widgets/title_tile.dart';
 import '../media/media_tile.dart';
-import 'catalog_feed.dart';
+import '../search/search_door.dart';
 
-/// Search and shelves from the catalogue.
+/// Shelves from the catalogue, and the way to its search.
 class DiscoverPage extends ConsumerStatefulWidget {
   const DiscoverPage({super.key});
 
@@ -30,32 +27,8 @@ class DiscoverPage extends ConsumerStatefulWidget {
 }
 
 class _DiscoverPageState extends ConsumerState<DiscoverPage> {
-  /// Long enough not to search for half a word. AniList allows few requests.
-  static const _pause = Duration(milliseconds: 600);
-
-  final _search = TextEditingController();
-  Timer? _typing;
-  var _query = '';
-
   /// The card in front, which colours the page.
   CatalogMedia? _focused;
-
-  @override
-  void dispose() {
-    _typing?.cancel();
-    _search.dispose();
-    super.dispose();
-  }
-
-  void _submit(String text) {
-    _typing?.cancel();
-    final link = pastedLink(text);
-    if (link != null) {
-      _search.clear();
-      context.push(link);
-    }
-    setState(() => _query = link == null ? text.trim() : '');
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -65,7 +38,7 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
     final focused = _focused?.type == type ? _focused : trending?.firstOrNull;
     return Stack(
       children: [
-        PageWash(cover: _query.isEmpty ? focused?.cover : null),
+        PageWash(cover: focused?.cover),
         SafeArea(
           bottom: false,
           child: Column(
@@ -73,23 +46,17 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
               const PageHeader(title: 'Discover', trailing: MediaTypeSwitch()),
               Padding(
                 padding: const EdgeInsets.fromLTRB(gutter, 0, gutter, 12),
-                child: _searchField(type),
+                child: SearchDoor(type),
               ),
               Expanded(
                 child: FadeSwitcher(
-                  child: _query.isNotEmpty
-                      ? CatalogGrid((
-                          type: type,
-                          shelf: null,
-                          query: _query,
-                        ), key: ValueKey((type, _query)))
-                      : AsyncView(
-                          key: ValueKey(type),
-                          value: shelves,
-                          loading: const _ShelvesSkeleton(),
-                          onRetry: () => ref.invalidate(shelvesProvider(type)),
-                          data: (shelves) => _shelves(type, shelves),
-                        ),
+                  child: AsyncView(
+                    key: ValueKey(type),
+                    value: shelves,
+                    loading: const _ShelvesSkeleton(),
+                    onRetry: () => ref.invalidate(shelvesProvider(type)),
+                    data: (shelves) => _shelves(type, shelves),
+                  ),
                 ),
               ),
             ],
@@ -98,33 +65,6 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
       ],
     );
   }
-
-  Widget _searchField(MediaType type) => ValueListenableBuilder(
-    valueListenable: _search,
-    builder: (context, value, _) => TextField(
-      controller: _search,
-      textInputAction: TextInputAction.search,
-      onSubmitted: _submit,
-      onChanged: (text) {
-        _typing?.cancel();
-        _typing = Timer(_pause, () => _submit(text));
-      },
-      decoration: InputDecoration(
-        hintText: 'Search all ${type.name}',
-        prefixIcon: const Icon(Icons.search_rounded),
-        suffixIcon: value.text.isEmpty
-            ? null
-            : IconButton(
-                tooltip: 'Clear search',
-                icon: const Icon(Icons.close_rounded),
-                onPressed: () {
-                  _search.clear();
-                  _submit('');
-                },
-              ),
-      ),
-    ),
-  );
 
   Widget _shelves(MediaType type, Map<Shelf, List<CatalogMedia>> shelves) {
     final trending = shelves[Shelf.trending]!.take(8).toList();

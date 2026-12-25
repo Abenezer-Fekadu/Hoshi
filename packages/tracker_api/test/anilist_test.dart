@@ -49,6 +49,49 @@ void main() {
     });
     tearDown(() => server.close(force: true));
 
+    test('filters what it finds', () async {
+      final all = (await anilist.search('', MediaType.anime, 1)).media;
+      Future<List<CatalogMedia>> with_(
+        SearchFilters filters, {
+        List<int> without = const [],
+      }) async => (await anilist.search(
+        '',
+        MediaType.anime,
+        1,
+        filters: filters,
+        without: without,
+      )).media;
+
+      final genre = all.first.genres.first;
+      final wanted = await with_(SearchFilters(genres: {genre}));
+      final unwanted = await with_(SearchFilters(withoutGenres: {genre}));
+      expect(wanted, isNotEmpty);
+      expect(wanted.every((m) => m.genres.contains(genre)), isTrue);
+      expect(unwanted.any((m) => m.genres.contains(genre)), isFalse);
+      expect(wanted.length + unwanted.length, all.length);
+
+      final scores = [
+        for (final media in await with_(
+          const SearchFilters(minScore: 75, order: SearchOrder.score),
+        ))
+          media.score!,
+      ];
+      expect(scores, isNotEmpty);
+      expect(scores.last, greaterThanOrEqualTo(75));
+      expect(scores, [...scores]..sort((a, b) => b - a));
+
+      expect(
+        await with_(
+          const SearchFilters(),
+          without: [for (final media in all.skip(1)) media.ids.anilist],
+        ),
+        hasLength(1),
+      );
+      expect(await with_(const SearchFilters(toYear: 2025)), isEmpty);
+      expect((await anilist.tags()).map((t) => t.name), contains('Pirates'));
+      expect((await anilist.tags()).first.group, 'Theme');
+    });
+
     test('finds, lists, changes and removes', () async {
       final shelves = await anilist.shelves(MediaType.anime);
       expect(shelves.keys, Shelf.values);

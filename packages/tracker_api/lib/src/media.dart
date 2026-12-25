@@ -108,6 +108,30 @@ class CatalogMedia {
   final int? year;
   final List<String> genres;
   final NextEpisode? next;
+
+  /// How many episodes or chapters are out at [now]. Null when nobody says,
+  /// which is so for most manga that still run.
+  int? releasedAt(DateTime now) {
+    if (next case final next?) {
+      return next.airsAt.isAfter(now) ? next.number - 1 : next.number;
+    }
+    return switch (status) {
+      AiringStatus.finished => unitCount,
+      AiringStatus.upcoming => 0,
+      _ => null,
+    };
+  }
+
+  /// The last one that can have been finished by [now], if that is known.
+  int? lastAt(DateTime now) => releasedAt(now) ?? unitCount;
+
+  /// Whether all of it can have been finished by [now].
+  bool isOutAt(DateTime now) => switch ((status, releasedAt(now))) {
+    (AiringStatus.upcoming, _) => false,
+    (AiringStatus.releasing, final out?) =>
+      unitCount != null && out >= unitCount!,
+    _ => true,
+  };
 }
 
 /// Everything a catalogue shows on a title's own page.

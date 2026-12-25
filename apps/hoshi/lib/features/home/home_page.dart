@@ -129,6 +129,11 @@ class _HomeState extends ConsumerState<_Home> {
                       spacing: 10,
                       children: [
                         if (wide) const MediaTypeSwitch(),
+                        FloatingIconButton(
+                          icon: Icons.search_rounded,
+                          label: 'Search',
+                          onTap: () => context.push(Routes.search()),
+                        ),
                         const NewUnitsButton(),
                         FloatingIconButton(
                           icon: Icons.dashboard_customize_rounded,

@@ -17,6 +17,8 @@ and Saikou.
 - **MyAnimeList** as well, or instead. Copy a list from one to the other, or
   export and import it as a file, and choose what goes along.
 - **Your list by hand**, too: status, progress, score, dates, notes and more.
+- **Search with filters** for genres, themes, years, seasons, length and more,
+  and keep the searches you use often.
 - **Lists of your own** on your device, for any title, with a Home you arrange.
 - **Characters, voices, staff, trailers and scores** on the page of a title.
 - **Downloads, statistics, backups and incognito mode.**

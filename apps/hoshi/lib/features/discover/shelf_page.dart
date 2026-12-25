@@ -19,7 +19,11 @@ class ShelfPage extends StatelessWidget {
       child: Column(
         children: [
           PageHeader(title: shelf.label(type), back: true),
-          Expanded(child: CatalogGrid((type: type, shelf: shelf, query: ''))),
+          Expanded(
+            child: CatalogFeedView(
+              shelfFeedProvider((type: type, shelf: shelf)),
+            ),
+          ),
         ],
       ),
     ),

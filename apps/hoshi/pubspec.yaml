@@ -1,7 +1,7 @@
 name: hoshi
 description: Watch anime and read manga from sources you install.
 publish_to: none
-version: 0.7.0
+version: 0.8.0
 resolution: workspace
 
 environment:

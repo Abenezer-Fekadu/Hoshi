@@ -9,6 +9,7 @@ import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../core/format.dart';
 import '../../core/library_repository.dart';
+import '../../core/preferences/preferences.dart';
 import '../../core/sources/source_providers.dart';
 import '../../core/tracking/catalogue_providers.dart';
 import '../../core/tracking/my_list.dart';
@@ -147,6 +148,13 @@ class _CatalogTitlePageState extends ConsumerState<CatalogTitlePage> {
         if (media?.score != null) '${media!.score}% liked it',
       ],
       genres: media?.genres.take(4).toList() ?? const [],
+      onGenre: media == null
+          ? null
+          : (genre) {
+              // Search looks for what the switch at the top says.
+              ref.change(Settings.mediaType, media.type).ignore();
+              context.push(Routes.search(genre: genre));
+            },
       children: [
         if (next != null && tab == _Tab.about) ...[
           const SizedBox(height: 14),

@@ -5,6 +5,7 @@ import '../../app/theme.dart';
 import '../preferences/preferences.dart';
 import 'cover_flight.dart';
 import 'motion.dart';
+import 'part_bar.dart';
 import 'remote_image.dart';
 
 /// A cover with the title below, used in every grid and shelf.
@@ -14,7 +15,9 @@ class TitleTile extends StatelessWidget {
     required this.flight,
     required this.onTap,
     this.badge,
+    this.badgeText,
     this.progress,
+    this.soFar = 0,
     this.onLongPress,
     this.corner,
   });
@@ -28,8 +31,14 @@ class TitleTile extends StatelessWidget {
   /// A few characters in the corner of the cover.
   final String? badge;
 
+  /// Drawn in place of [badge], which is then only read aloud.
+  final TextSpan? badgeText;
+
   /// From 0 to 1, drawn along the bottom of the cover.
   final double? progress;
+
+  /// The part of the bar that could be reached by now, from 0 to 1.
+  final double soFar;
 
   final VoidCallback? onLongPress;
 
@@ -77,7 +86,7 @@ class TitleTile extends StatelessWidget {
                 bottom: progress == null ? 8 : 24,
                 child: Align(
                   alignment: Alignment.bottomLeft,
-                  child: _Badge(badge!),
+                  child: _Badge(badgeText ?? TextSpan(text: badge)),
                 ),
               ),
             if (progress != null)
@@ -85,11 +94,11 @@ class TitleTile extends StatelessWidget {
                 left: 10,
                 right: 10,
                 bottom: 10,
-                child: LinearProgressIndicator(
-                  value: progress,
-                  minHeight: 5,
-                  borderRadius: BorderRadius.circular(3),
-                  backgroundColor: const Color(0xA60B0D12),
+                child: PartBar(
+                  done: progress!,
+                  soFar: soFar,
+                  soFarColor: const Color(0xD9FFFFFF),
+                  background: const Color(0xA60B0D12),
                 ),
               ),
           ],
@@ -113,7 +122,7 @@ class TitleTile extends StatelessWidget {
 class _Badge extends StatelessWidget {
   const _Badge(this.text);
 
-  final String text;
+  final TextSpan text;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
@@ -123,12 +132,15 @@ class _Badge extends StatelessWidget {
     ),
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      child: Text(
-        text,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: Theme.of(context).textTheme.labelMedium
-            ?.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
+      // Numbers that are cut off would be wrong, so they shrink instead.
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text.rich(
+          text,
+          maxLines: 1,
+          style: Theme.of(context).textTheme.labelMedium
+              ?.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
+        ),
       ),
     ),
   );
