@@ -53,16 +53,23 @@ class _ExtensionsPageState extends ConsumerState<ExtensionsPage> {
                 value: repositories,
                 data: (repositories) =>
                     installed.isEmpty && repositories.isEmpty
-                    ? MessageView(
-                        icon: Icons.extension_outlined,
-                        title: 'Add a repository to begin',
-                        message:
-                            'A repository is a list of extensions. Add the '
-                            'address of one and its extensions appear here.',
-                        action: FilledButton(
-                          onPressed: manage,
-                          child: const Text('Add repository'),
-                        ),
+                    ? Column(
+                        children: [
+                          const _MyFiles(),
+                          Expanded(
+                            child: MessageView(
+                              icon: Icons.extension_outlined,
+                              title: 'Add a repository to begin',
+                              message:
+                                  'A repository is a list of extensions. Add the '
+                                  'address of one and its extensions appear here.',
+                              action: FilledButton(
+                                onPressed: manage,
+                                child: const Text('Add repository'),
+                              ),
+                            ),
+                          ),
+                        ],
                       )
                     : _content(installed, repositories),
               ),
