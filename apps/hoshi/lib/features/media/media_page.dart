@@ -14,6 +14,7 @@ import '../../core/sources/source_providers.dart';
 import '../../core/tracking/catalogue_providers.dart';
 import '../../core/tracking/my_list.dart';
 import '../../core/tracking/source_match.dart';
+import '../../core/tracking/tracked.dart';
 import '../../core/widgets/cover_flight.dart';
 import '../../core/widgets/floating.dart';
 import '../../core/widgets/message_view.dart';
@@ -114,7 +115,7 @@ class _CatalogTitlePageState extends ConsumerState<CatalogTitlePage> {
           if (titleKey != null)
             _SourceUnits(
               titleKey,
-              tracked: entry?.progress ?? 0,
+              tracked: trackedBy(entry),
               next: details.media.next,
             )
           else if (match.isLoading)
@@ -203,7 +204,7 @@ class _CatalogTitlePageState extends ConsumerState<CatalogTitlePage> {
             media.type,
             units,
             ref.watch(progressProvider(titleKey!)).value ?? const {},
-            tracked: entry?.progress ?? 0,
+            tracked: trackedBy(entry),
           );
     final manga = media.type == MediaType.manga;
     return TitleBar(
@@ -228,7 +229,7 @@ class _SourceUnits extends ConsumerWidget {
   const _SourceUnits(this.titleKey, {required this.tracked, this.next});
 
   final TitleKey titleKey;
-  final int tracked;
+  final Tracked tracked;
   final NextEpisode? next;
 
   @override

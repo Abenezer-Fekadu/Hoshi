@@ -1454,6 +1454,10 @@
         "audio": {
           "description": "Something with sub, dub or raw in it.",
           "$ref": "#/$defs/field"
+        },
+        "language": {
+          "description": "The code of what is spoken or, when subtitled, written, such as \"en\".",
+          "$ref": "#/$defs/field"
         }
       },
       "additionalProperties": false,

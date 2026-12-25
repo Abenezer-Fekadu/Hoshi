@@ -40,14 +40,18 @@ class PageHeader extends StatelessWidget {
           ],
           if (leading != null) ...[leading!, const SizedBox(width: 14)],
           Expanded(
-            child: Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.headlineMedium,
+            // Smaller on a narrow phone, instead of cut off.
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                title,
+                maxLines: 1,
+                style: Theme.of(context).textTheme.headlineMedium,
+              ),
             ),
           ),
-          ?trailing,
+          if (trailing != null) ...[const SizedBox(width: 8), trailing!],
         ],
       ),
     ),

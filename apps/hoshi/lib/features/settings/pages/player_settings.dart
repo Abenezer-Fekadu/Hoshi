@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart' show VideoAudio;
 
 import '../../../core/preferences/preferences.dart';
+import '../../cast/tv_sheet.dart';
 import '../settings_widgets.dart';
 
 class PlayerSettingsPage extends StatelessWidget {
@@ -42,6 +43,13 @@ class PlayerSettingsPage extends StatelessWidget {
           subtitle: 'The sound goes on when you leave the app',
         ),
       ]),
+      const SettingsSection(
+        'TV',
+        [TvRow()],
+        note:
+            'For Chromecast and for TVs that speak DLNA, in the same Wi-Fi. '
+            'Hoshi passes the video on, so keep it open while you watch.',
+      ),
       SettingsSection('Gestures', [
         PillRow(Settings.seekStep, 'Skip by seconds', {
           for (final step in Settings.seekStep.options) step: plainNumber(step),

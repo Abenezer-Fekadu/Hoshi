@@ -104,8 +104,10 @@ class ActivityStatistics {
   ActivityStatistics(Iterable<Activity> activity, DateTime now)
     : today = _day(now) {
     for (final (:day, :finished) in activity) {
-      byDay[_day(day)] = (byDay[_day(day)] ?? 0) + 1;
       if (finished) finishedUnits++;
+      // Cleared from the history: finished, but nobody knows when.
+      if (day.millisecondsSinceEpoch == 0) continue;
+      byDay[_day(day)] = (byDay[_day(day)] ?? 0) + 1;
     }
   }
 

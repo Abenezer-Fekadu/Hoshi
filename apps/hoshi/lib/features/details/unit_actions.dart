@@ -9,9 +9,9 @@ import '../../core/library_repository.dart';
 import '../../core/local/local_source.dart';
 import '../../core/preferences/preferences.dart';
 import '../../core/sources/source_providers.dart';
+import '../../core/tracking/tracked.dart';
 import '../../core/widgets/floating_sheet.dart';
 import '../../core/widgets/message_view.dart';
-import 'next_unit.dart';
 
 /// Everything that can be done with one episode or chapter without opening it.
 class UnitActions {
@@ -33,7 +33,7 @@ class UnitActions {
   final UnitProgress? progress;
   final bool bookmarked;
   final Download? download;
-  final int tracked;
+  final Tracked tracked;
 
   bool get completed => progress?.completed ?? false;
   bool get finished => isFinished(unit, progress, tracked);

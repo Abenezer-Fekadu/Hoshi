@@ -12,6 +12,7 @@ import '../core/tracking/sign_in_return.dart';
 import '../core/widgets/cover_flight.dart';
 import '../core/widgets/motion.dart';
 import '../features/browse/browse_page.dart';
+import '../features/calendar/calendar_page.dart';
 import '../features/details/details_page.dart';
 import '../features/discover/discover_page.dart';
 import '../features/discover/shelf_page.dart';
@@ -42,6 +43,7 @@ import '../features/settings/pages/notification_settings.dart';
 import '../features/settings/pages/player_settings.dart';
 import '../features/settings/pages/privacy_page.dart';
 import '../features/settings/pages/reader_settings.dart';
+import '../features/settings/pages/servers_page.dart';
 import '../features/settings/pages/tracking_page.dart';
 import '../features/settings/settings_page.dart';
 import '../features/settings/settings_topic.dart';
@@ -68,6 +70,12 @@ abstract final class Routes {
 
   /// Episodes and chapters that came out lately.
   static const news = '/new';
+
+  static String newsOf({required bool notices}) =>
+      notices ? '$news?show=notices' : news;
+
+  /// Episodes and chapters that are about to come out.
+  static const calendar = '/calendar';
 
   /// What the app was doing.
   static const log = '/log';
@@ -183,6 +191,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                   SettingsTopic.appearance => const AppearancePage(),
                   SettingsTopic.library => const LibraryPage(),
                   SettingsTopic.player => const PlayerSettingsPage(),
+                  SettingsTopic.servers => const ServersPage(),
                   SettingsTopic.reader => const ReaderSettingsPage(),
                   SettingsTopic.extensions => const ExtensionSettingsPage(),
                   SettingsTopic.downloads => const DownloadSettingsPage(),
@@ -287,7 +296,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: Routes.news,
-        pageBuilder: (context, state) => _page(state, const NewUnitsPage()),
+        pageBuilder: (context, state) => _page(
+          state,
+          NewUnitsPage(notices: state.uri.queryParameters['show'] == 'notices'),
+        ),
+      ),
+      GoRoute(
+        path: Routes.calendar,
+        pageBuilder: (context, state) => _page(state, const CalendarPage()),
       ),
       GoRoute(
         path: Routes.log,

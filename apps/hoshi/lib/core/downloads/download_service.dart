@@ -485,10 +485,12 @@ class DownloadService {
   ) async {
     final preferences = _preferences();
     final quality = preferences.get(Settings.downloadQuality);
+    final choice = ServerChoice.of(preferences);
     final servers = inOrderOfChoice(
-      await source.servers(row.unitId),
+      choice.allowed(await source.servers(row.unitId)),
       chosen: preferences.get(Settings.server(row.sourceId)),
       audio: preferences.get(Settings.audio),
+      choice: choice,
     );
     job.check();
     if (servers.isEmpty) {

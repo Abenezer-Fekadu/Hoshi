@@ -68,6 +68,15 @@ class _Source implements MediaSource {
 }
 
 class _Notifications implements Notifications {
+  final notices = <StoredNotice>[];
+
+  @override
+  Future<void> showNotices(List<StoredNotice> found) async =>
+      notices.addAll(found);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+
   final shown = <List<String>>[];
 
   @override

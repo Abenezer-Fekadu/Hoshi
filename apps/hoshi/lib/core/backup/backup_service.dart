@@ -22,6 +22,28 @@ final backupServiceProvider = Provider<BackupService>(
   (ref) => BackupService(ref.watch(databaseProvider)),
 );
 
+/// What can be backed up and restored on its own.
+enum BackupPart {
+  library('Saved titles and lists', {
+    'bookmarks',
+    'links',
+    'categories',
+    'categoryEntries',
+  }),
+  history('History and progress', {'progress'}),
+  extensions('Extensions', {'repositories', 'extensions'}),
+  settings('Settings', {'preferences'});
+
+  const BackupPart(this.label, this.tables);
+
+  final String label;
+
+  /// Titles are beside these, because two of the parts need them.
+  final Set<String> tables;
+
+  static const all = {library, history, extensions, settings};
+}
+
 /// What a backup holds, for showing before it is restored.
 class Backup {
   const Backup._(this.createdAt, this._tables);
@@ -30,6 +52,24 @@ class Backup {
   final Map<String, List<Map<String, dynamic>>> _tables;
 
   List<Map<String, dynamic>> _rows(String table) => _tables[table] ?? const [];
+
+  Set<BackupPart> get parts => {
+    for (final part in BackupPart.values)
+      if (part.tables.any((table) => _rows(table).isNotEmpty) ||
+          (part == BackupPart.library && titles > 0))
+        part,
+  };
+
+  Backup only(Set<BackupPart> parts) => Backup._(createdAt, {
+    if (parts.contains(BackupPart.library))
+      'titles': _rows('titles')
+    else if (parts.contains(BackupPart.history))
+      'titles': [
+        for (final title in _rows('titles')) {...title, 'savedAt': null},
+      ],
+    for (final part in parts)
+      for (final table in part.tables) table: _rows(table),
+  });
 
   int get titles =>
       _rows('titles').where((title) => title['savedAt'] != null).length;
@@ -49,19 +89,26 @@ class BackupService {
 
   final AppDatabase _db;
 
-  Future<String> create() => _db.transaction(() async {
-    Future<List<Object?>> all<T extends Table, R extends DataClass>(
-      TableInfo<T, R> table,
-    ) async => [for (final row in await _db.select(table).get()) row.toJson()];
-    final preferences = [
-      for (final row in await _db.select(_db.preferences).get())
-        if (!Settings.ofThisDevice.contains(row.key)) row.toJson(),
-    ];
+  Future<String> create({Set<BackupPart> parts = BackupPart.all}) async {
+    final backup = Backup._(DateTime.now(), await _all()).only(parts);
     return jsonEncode({
       'app': 'hoshi',
       'format': _format,
-      'createdAt': DateTime.now().toIso8601String(),
-      'tables': {
+      'createdAt': backup.createdAt.toIso8601String(),
+      'tables': backup._tables,
+    });
+  }
+
+  Future<Map<String, List<Map<String, dynamic>>>> _all() => _db.transaction(
+    () async {
+      Future<List<Map<String, dynamic>>>
+      all<T extends Table, R extends DataClass>(TableInfo<T, R> table) async =>
+          [for (final row in await _db.select(table).get()) row.toJson()];
+      final preferences = [
+        for (final row in await _db.select(_db.preferences).get())
+          if (!Settings.ofThisDevice.contains(row.key)) row.toJson(),
+      ];
+      return {
         'repositories': await all(_db.repositories),
         'extensions': await all(_db.extensions),
         'titles': await all(_db.titles),
@@ -71,9 +118,9 @@ class BackupService {
         'categories': await all(_db.categories),
         'categoryEntries': await all(_db.categoryEntries),
         'preferences': preferences,
-      },
-    });
-  });
+      };
+    },
+  );
 
   Backup read(List<int> bytes) {
     try {

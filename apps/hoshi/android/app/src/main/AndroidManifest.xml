@@ -4,6 +4,12 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <!-- For the app lock. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+    <!-- To find a TV, and to keep passing a video on to it. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <application
         android:label="Hoshi"
         android:name="${applicationName}"
@@ -89,6 +95,10 @@
                 <data android:mimeType="text/plain"/>
             </intent-filter>
         </activity>
+        <service
+            android:name=".CastService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice"/>
         <!-- Lets the installer read a downloaded update. -->
         <provider
             android:name="androidx.core.content.FileProvider"

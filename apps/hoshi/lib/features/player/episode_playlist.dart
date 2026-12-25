@@ -1,13 +1,16 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:http/http.dart' as http;
 import 'package:lumen_player/lumen_player.dart';
 import 'package:source_api/source_api.dart';
 
 import '../../core/database/database.dart';
+import '../../core/downloads/downloads.dart';
 import '../../core/library_repository.dart';
 import '../../core/preferences/preferences.dart';
+import '../../core/providers.dart';
 import '../../core/sources/open_unit.dart';
 import '../../core/sources/source_providers.dart';
 import '../../core/sources/video_choice.dart';
@@ -29,7 +32,35 @@ class EpisodePlaylist {
     this.beginWith = VideoQuality.best,
     this.audio = VideoAudio.sub,
     this.serverLabel,
+    this.choice = _everyServer,
+    this.onServers,
   });
+
+  /// As the person set it, for the player and for a TV.
+  factory EpisodePlaylist.forTitle(
+    T Function<T>(ProviderListenable<T> provider) read,
+    TitleKey key,
+    MediaDetails details,
+  ) {
+    final preferences = read(preferencesProvider);
+    return EpisodePlaylist(
+      titleKey: key,
+      details: details,
+      source: () => read(sourceProvider(key.sourceId).future),
+      library: read(libraryRepositoryProvider),
+      client: read(httpClientProvider),
+      downloaded: (unitId) =>
+          read(downloadServiceProvider)
+              .streams((sourceId: key.sourceId, unitId: unitId)),
+      showSubtitles: preferences.get(Settings.subtitles),
+      beginWith: preferences.get(Settings.videoQuality),
+      audio: preferences.get(Settings.audio),
+      serverLabel: preferences.get(Settings.server(key.sourceId)),
+      choice: () => ServerChoice.of(read(preferencesProvider)),
+      onServers: (servers) =>
+          learnServers(read(preferencesProvider.notifier), servers).ignore(),
+    );
+  }
 
   final TitleKey titleKey;
   final MediaDetails details;
@@ -48,6 +79,12 @@ class EpisodePlaylist {
 
   /// What to look for among the servers.
   final VideoAudio audio;
+
+  /// What the person set about servers, which may change while playing.
+  final ServerChoice Function() choice;
+  final void Function(List<VideoServer> servers)? onServers;
+
+  static ServerChoice _everyServer() => const ServerChoice();
 
   /// Where the episode that was prepared last can be watched, and where it is
   /// watched now. Empty and null where there is no choice.
@@ -124,7 +161,11 @@ class EpisodePlaylist {
     }
     final from = await source();
     // Kept while trying one after the other: asking again costs time.
-    if (failed.isEmpty) servers = await from.servers(unitId);
+    if (failed.isEmpty) {
+      final all = await from.servers(unitId);
+      onServers?.call(all);
+      servers = choice().allowed(all);
+    }
     if (servers.isEmpty) {
       streams = await from.streams(unitId);
       if (streams.isEmpty) throw _noVideo;
@@ -135,6 +176,7 @@ class EpisodePlaylist {
       servers,
       chosen: serverLabel,
       audio: audio,
+      choice: choice(),
     )) {
       if (failed.contains(candidate)) continue;
       try {

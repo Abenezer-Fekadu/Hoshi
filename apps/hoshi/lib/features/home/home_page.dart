@@ -19,6 +19,7 @@ import '../../core/widgets/remote_image.dart';
 import '../../core/widgets/title_tile.dart';
 import '../accounts/account_avatar.dart';
 import '../accounts/sign_in_sheet.dart';
+import '../calendar/calendar_page.dart';
 import '../lists/section_tabs.dart';
 import '../lists/section_titles.dart';
 import '../news/new_units_page.dart';
@@ -102,6 +103,12 @@ class _HomeState extends ConsumerState<_Home> {
               )
               .length;
 
+    final arrange = FloatingIconButton(
+      icon: Icons.dashboard_customize_rounded,
+      label: 'Arrange Home',
+      onTap: () => showArrangeHome(context),
+    );
+
     return Stack(
       children: [
         PageWash(cover: cover),
@@ -134,23 +141,20 @@ class _HomeState extends ConsumerState<_Home> {
                           label: 'Search',
                           onTap: () => context.push(Routes.search()),
                         ),
+                        const CalendarButton(),
                         const NewUnitsButton(),
-                        FloatingIconButton(
-                          icon: Icons.dashboard_customize_rounded,
-                          label: 'Arrange Home',
-                          onTap: () => showArrangeHome(context),
-                        ),
+                        if (wide) arrange,
                       ],
                     ),
                   ),
                 ),
                 if (!wide)
-                  const SliverToBoxAdapter(
+                  SliverToBoxAdapter(
                     child: Padding(
-                      padding: EdgeInsets.fromLTRB(gutter, 0, gutter, 4),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: MediaTypeSwitch(),
+                      padding: const EdgeInsets.fromLTRB(gutter, 0, gutter, 4),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [const MediaTypeSwitch(), arrange],
                       ),
                     ),
                   ),

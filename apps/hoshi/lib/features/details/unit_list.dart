@@ -12,14 +12,15 @@ import '../../core/format.dart';
 import '../../core/library_repository.dart';
 import '../../core/local/local_source.dart';
 import '../../core/preferences/preferences.dart';
+import '../../core/releases/next_chapter.dart';
 import '../../core/sources/source_providers.dart';
+import '../../core/tracking/tracked.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/page_header.dart';
 import '../downloads/download_button.dart';
 import '../history/history_page.dart' show progressLabel;
 import '../settings/settings_widgets.dart' show plainNumber;
-import 'next_unit.dart';
 import 'unit_actions.dart';
 import 'unit_outline.dart';
 
@@ -32,7 +33,7 @@ class UnitList extends ConsumerStatefulWidget {
     this.titleKey,
     this.details, {
     super.key,
-    this.tracked = 0,
+    this.tracked = nothingTracked,
     this.next,
   });
 
@@ -40,7 +41,7 @@ class UnitList extends ConsumerStatefulWidget {
   final MediaDetails details;
 
   /// How many are finished according to the person's list.
-  final int tracked;
+  final Tracked tracked;
 
   /// When there will be another one, if the catalogue knows.
   final NextEpisode? next;
@@ -492,7 +493,7 @@ class _UnitCard extends StatelessWidget {
     final subtitle = [
       if (date != null) MaterialLocalizations.of(context).formatShortDate(date),
       if (finished)
-        'finished'
+        completed ? 'finished' : 'finished on your list'
       else if (progress != null)
         progressLabel(key.type, progress),
     ].join(', ');
@@ -536,10 +537,17 @@ class _UnitCard extends StatelessWidget {
                       ),
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
-                        color: finished ? colors.onSurfaceVariant : null,
+                        color: finished ? colors.outline : null,
                       ),
                     ),
-                    subtitle: subtitle.isEmpty ? null : Text(subtitle),
+                    subtitle: subtitle.isEmpty
+                        ? null
+                        : Text(
+                            subtitle,
+                            style: finished
+                                ? TextStyle(color: colors.outline)
+                                : null,
+                          ),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -558,7 +566,7 @@ class _UnitCard extends StatelessWidget {
                             finished
                                 ? Icons.check_circle_rounded
                                 : Icons.radio_button_unchecked_rounded,
-                            color: finished ? colors.primary : colors.outline,
+                            color: completed ? colors.primary : colors.outline,
                           ),
                           onPressed: actions.canToggleFinished
                               ? actions.toggleFinished
@@ -606,7 +614,7 @@ class _UnitNumber extends StatelessWidget {
           children: [
             ColoredBox(
               color: finished
-                  ? colors.secondaryContainer
+                  ? colors.surfaceContainerLow
                   : colors.surfaceContainerHigh,
             ),
             _Fill(_filled(progress, finished)),
@@ -614,9 +622,20 @@ class _UnitNumber extends StatelessWidget {
               child: Text(
                 plainNumber(number.toDouble()),
                 style: Theme.of(context).textTheme.titleMedium
-                    ?.copyWith(color: finished ? colors.primary : null),
+                    ?.copyWith(color: finished ? colors.outline : null),
               ),
             ),
+            if (finished)
+              Positioned(
+                bottom: 4,
+                right: 0,
+                left: 0,
+                child: Icon(
+                  Icons.check_rounded,
+                  size: 13,
+                  color: colors.outline,
+                ),
+              ),
             if (bookmarked)
               Positioned(
                 top: 2,

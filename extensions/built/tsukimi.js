@@ -427,6 +427,7 @@ const defineSite = (() => {
               id: server,
               name: text(read(node, section.name, context)) ?? `Server ${index + 1}`,
               audio: audio && (audio.match(/dub|raw|sub/) ?? [])[0],
+              language: text(read(node, section.language, context)),
             }] : [];
           });
         };
@@ -441,5 +442,5 @@ const defineSite = (() => {
   };
 })();
 
-const site = defineSite({"headers":{"Referer":"{base}/"},"browse":{"url":"/{type}?sort={listing}&page={page}&lang={language}","items":".grid .card","title":".card-title","next":".pagination a.next"},"search":{"url":"/search?q={query}&type={type}&page={page}&lang={language}"},"details":{"url":"{id}?lang={language}","root":".detail","title":"h1","cover":".cover@src","description":".synopsis","author":".facts .by","status":".facts .status","genres":".genre","units":{"items":".unit","date":"time@datetime"}},"pages":{"items":".reader img"},"servers":{"items":".servers button","id":"@data-player","name":"","audio":"@data-audio"},"streams":{"url":"{server}","script":"playerConfig = (\\{.*?\\});","items":"sources","file":"file","label":"label","subtitles":{"items":"tracks","file":"file","label":"label","language":"lang"}},"baseUrl":"{settings.baseUrl}"});
+const site = defineSite({"headers":{"Referer":"{base}/"},"browse":{"url":"/{type}?sort={listing}&page={page}&lang={language}","items":".grid .card","title":".card-title","next":".pagination a.next"},"search":{"url":"/search?q={query}&type={type}&page={page}&lang={language}"},"details":{"url":"{id}?lang={language}","root":".detail","title":"h1","cover":".cover@src","description":".synopsis","author":".facts .by","status":".facts .status","genres":".genre","units":{"items":".unit","date":"time@datetime"}},"pages":{"items":".reader img"},"servers":{"items":".servers button","id":"@data-player","name":"","audio":"@data-audio","language":"@data-lang"},"streams":{"url":"{server}","script":"playerConfig = (\\{.*?\\});","items":"sources","file":"file","label":"label","subtitles":{"items":"tracks","file":"file","label":"label","language":"lang"}},"baseUrl":"{settings.baseUrl}"});
 registerSource(site);

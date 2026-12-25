@@ -80,6 +80,27 @@ abstract final class Settings {
   static const recentSearches = TextSetting('search.recent');
   static const savedSearches = TextSetting('search.saved');
 
+  /// Local manga that are on no list, whatever their names say. One a line.
+  static const localUnmatched = TextSetting('local.unmatched');
+
+  // Backups
+  static const autoBackup = Choice(
+    'backup.auto',
+    AutoBackup.weekly,
+    AutoBackup.values,
+  );
+
+  // Calendar
+  static const calendarSpan = Choice(
+    'calendar.span',
+    CalendarSpan.ahead,
+    CalendarSpan.values,
+  );
+  static const calendarMine = Toggle('calendar.mine', true);
+
+  /// What is known about when chapters come; see `calendar.dart`.
+  static const chapterRhythm = TextSetting('calendar.chapters');
+
   // Extensions
   static const updateExtensions = Toggle('updateExtensions', false);
 
@@ -96,6 +117,18 @@ abstract final class Settings {
 
   /// The updates that were announced last, so that each is only once.
   static const announcedUpdates = TextSetting('announcedUpdates');
+
+  /// Every server that was met, in the order to try them. See `ServerChoice`.
+  static const servers = TextSetting('servers.order');
+
+  /// Codes of languages, or nothing for all of them.
+  static const serverLanguages = TextSetting('servers.languages');
+
+  static const nameLookup = Choice(
+    'network.names',
+    NameLookup.automatic,
+    NameLookup.values,
+  );
 
   /// The server chosen last at an extension, by its label.
   static TextSetting server(String extension) =>
@@ -231,6 +264,24 @@ abstract final class Settings {
   /// Also about titles that are saved on this device but on no list.
   static const notifySaved = Toggle('notify.saved', true);
 
+  /// What the trackers announce: about titles, about people, and articles.
+  static const notifyTitles = Toggle('notify.announcements', false);
+  static const notifyPeople = Toggle('notify.people', false);
+  static const notifyNews = Choice(
+    'notify.news',
+    NewsChoice.off,
+    NewsChoice.values,
+  );
+
+  /// Since when the person wants to be told about a kind of these.
+  static TextSetting noticesSince(String kind) =>
+      TextSetting('notify.since.$kind');
+
+  /// Downloads while they run, and how they ended.
+  static const notifyDownloads = Toggle('notify.downloads', true);
+  static const notifyDownloadsEnd = Toggle('notify.downloadsEnd', true);
+  static const askedForDownloads = Toggle('notify.downloadsAsked', false);
+
   /// Hours between two checks.
   static const notifyEvery = NumberSetting('notify.every', 6, [3, 6, 12, 24]);
   static const notifyWifiOnly = Toggle('notify.wifiOnly', false);
@@ -278,6 +329,7 @@ abstract final class Settings {
     announcedUpdates,
     mangaFolders,
     lastCheck,
+    chapterRhythm,
     homeParts,
     savedSearches,
     // Only whoever can open the lock may take it off.
@@ -295,7 +347,14 @@ abstract final class Settings {
       mangaFolders,
       // Android has to allow them on each device.
       for (final type in MediaType.values) notify(type),
+      notifyTitles,
+      notifyPeople,
+      notifyNews,
+      for (final kind in const ['title', 'people', 'news']) noticesSince(kind),
+      askedForDownloads,
       lastCheck,
+      chapterRhythm,
+      localUnmatched,
       keepLog,
       logRequests,
       performanceOverlay,
@@ -389,6 +448,53 @@ enum UnitLayout {
   grid('Numbers');
 
   const UnitLayout(this.label);
+
+  final String label;
+}
+
+/// Who says where a site is.
+enum NameLookup {
+  off('Off', 'Ask the provider, as other apps do'),
+  automatic('Automatic', 'Only for sites that the provider does not find'),
+  cloudflare('Cloudflare', '1.1.1.1'),
+  google('Google', '8.8.8.8'),
+  quad9('Quad9', '9.9.9.9');
+
+  const NameLookup(this.label, this.note);
+
+  final String label;
+  final String note;
+}
+
+/// How often to make a backup without being asked.
+enum AutoBackup {
+  off('Off'),
+  daily('Daily', Duration(days: 1)),
+  weekly('Weekly', Duration(days: 7));
+
+  const AutoBackup(this.label, [this.every]);
+
+  final String label;
+  final Duration? every;
+}
+
+/// Which articles to be told about.
+enum NewsChoice {
+  off('Off'),
+  mine('My titles'),
+  all('All');
+
+  const NewsChoice(this.label);
+
+  final String label;
+}
+
+/// Which days the calendar shows.
+enum CalendarSpan {
+  ahead('Next 7 days'),
+  week('Monday to Monday');
+
+  const CalendarSpan(this.label);
 
   final String label;
 }

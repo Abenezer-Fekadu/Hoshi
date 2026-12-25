@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:http/http.dart' as http;
 
+import '../net/names.dart';
+
 /// Pictures that were loaded, kept on this device for a while.
 ///
 /// Pages have a queue of their own: covers of a slow site should not hold up
@@ -16,7 +18,7 @@ CacheManager _store(String name, int most) => CacheManager(
     name,
     maxNrOfCacheObjects: most,
     stalePeriod: const Duration(days: 30),
-    fileService: HttpFileService(httpClient: PatientClient(http.Client())),
+    fileService: HttpFileService(httpClient: PatientClient(newClient())),
   ),
 );
 

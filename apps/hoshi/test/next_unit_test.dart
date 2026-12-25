@@ -27,7 +27,7 @@ void main() {
     MediaType.anime,
     _units,
     _seen(finished),
-    tracked: tracked,
+    tracked: (units: tracked, volumes: 0),
   )?.label;
 
   test('from this device', () {

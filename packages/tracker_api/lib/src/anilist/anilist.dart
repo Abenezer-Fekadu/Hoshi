@@ -3,6 +3,7 @@ import 'package:source_api/source_api.dart' show MediaType;
 
 import '../catalogue.dart';
 import '../media.dart';
+import '../notices.dart';
 import '../search.dart';
 import '../tracker.dart';
 import 'client.dart';
@@ -10,7 +11,7 @@ import 'parsing.dart';
 import 'queries.dart';
 
 /// https://docs.anilist.co
-class AniList implements Catalogue, Tracker {
+class AniList implements Catalogue, Tracker, NoticeBoard {
   AniList(
     http.Client client, {
     Uri? endpoint,
@@ -91,6 +92,10 @@ class AniList implements Catalogue, Tracker {
   );
 
   @override
+  Future<List<Notice>> notices(String token) =>
+      _client.run(noticesQuery, const {}, parseNotices, token: token);
+
+  @override
   Future<CatalogPage> shelf(Shelf shelf, MediaType type, int page) =>
       _client.run(shelfQuery(_filter(shelf, type)), {
         'type': type.name.toUpperCase(),
@@ -129,6 +134,36 @@ class AniList implements Catalogue, Tracker {
   @override
   Future<List<CatalogMedia>> byIds(MediaType type, List<int> ids) =>
       _byNumber('id_in', type, ids);
+
+  @override
+  Future<List<Airing>> airing(
+    DateTime from,
+    DateTime to, {
+    List<int>? only,
+  }) async {
+    if (only != null && only.isEmpty) return const [];
+    const atOnce = 3;
+    final all = <Airing>[];
+    // A busy week has about four pages. The limit is for a server that never
+    // says that it is done.
+    for (var first = 1; first <= 12; first += atOnce) {
+      final (:airings, :more) = await _client.run(
+        airingQuery([
+          for (var i = 0; i < atOnce; i++) first + i,
+        ], only: only != null),
+        {
+          // Both ends are left out there.
+          'from': from.millisecondsSinceEpoch ~/ 1000 - 1,
+          'to': to.millisecondsSinceEpoch ~/ 1000,
+          'only': ?only,
+        },
+        (data) => parseAirings(data, withAdult: only != null),
+      );
+      all.addAll(airings);
+      if (!more) break;
+    }
+    return all..sort((a, b) => a.at.compareTo(b.at));
+  }
 
   Future<List<CatalogMedia>> _byNumber(
     String filter,

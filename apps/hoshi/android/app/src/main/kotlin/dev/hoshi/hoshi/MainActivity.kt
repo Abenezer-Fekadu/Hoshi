@@ -59,6 +59,7 @@ class MainActivity : FlutterFragmentActivity() {
         super.configureFlutterEngine(flutterEngine)
         flutterEngine.renderer.addIsDisplayingFlutterUiListener(onStarted)
         folders.listen(flutterEngine.dartExecutor.binaryMessenger)
+        CastKeeper(this).listen(flutterEngine.dartExecutor.binaryMessenger)
         // The other side is `UpdateService`.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "hoshi/updates")
             .setMethodCallHandler { call, result ->

@@ -227,6 +227,29 @@ class Releases extends Table {
   BoolColumn get seen => boolean().withDefault(const Constant(false))();
 }
 
+/// Announcements of the trackers, as far as the person wants them.
+@DataClassName('StoredNotice')
+class Notices extends Table {
+  /// Begins with the service, as in "anilist:12".
+  TextColumn get id => text()();
+
+  /// The name of a `NoticeKind`.
+  TextColumn get kind => text()();
+  TextColumn get title => text()();
+  TextColumn get body => text()();
+  TextColumn get picture => text().nullable()();
+  TextColumn get link => text().nullable()();
+
+  /// The title in the catalogue it is about.
+  TextColumn get mediaType => textEnum<MediaType>().nullable()();
+  IntColumn get mediaId => integer().nullable()();
+  DateTimeColumn get at => dateTime()();
+  BoolColumn get seen => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 class Preferences extends Table {
   TextColumn get key => text()();
   TextColumn get value => text()();
@@ -250,6 +273,7 @@ class Preferences extends Table {
     Follows,
     ReleaseMarks,
     Releases,
+    Notices,
     Preferences,
   ],
 )
@@ -258,7 +282,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// When a table changes, raise this and add a step to [migration].
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -293,6 +317,7 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(releaseMarks);
         await m.createTable(releases);
       }
+      if (from < 6) await m.createTable(notices);
     },
     beforeOpen: (_) async {
       // Off by default in SQLite. Deleting a category empties it.

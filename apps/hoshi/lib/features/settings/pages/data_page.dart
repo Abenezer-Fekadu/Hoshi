@@ -7,16 +7,18 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
 import '../../../core/backup/backup_service.dart';
+import '../../../core/backup/kept_backups.dart';
 import '../../../core/downloads/downloads.dart';
 import '../../../core/format.dart';
-import '../../../core/library_repository.dart';
 import '../../../core/local/local_library.dart';
 import '../../../core/preferences/preferences.dart';
 import '../../../core/widgets/floating_sheet.dart';
 import '../../../core/widgets/image_store.dart';
 import '../../../core/widgets/message_view.dart';
+import '../../history/clear_history.dart';
 import '../settings_topic.dart';
 import '../settings_widgets.dart';
+import '../transfer_sheet.dart' show countTitles;
 
 class DataPage extends ConsumerStatefulWidget {
   const DataPage({super.key});
@@ -42,8 +44,19 @@ class _DataPageState extends ConsumerState<DataPage> {
   }
 
   Future<String?> _backUp() async {
-    final text = await ref.read(backupServiceProvider).create();
-    final day = DateTime.now().toIso8601String().substring(0, 10);
+    final parts = await _chooseParts(
+      context,
+      title: 'Back up',
+      message: 'Choose what goes into the file',
+      action: 'Save to a file',
+      offered: BackupPart.all,
+    );
+    if (parts == null) return null;
+    return _save(await ref.read(backupServiceProvider).create(parts: parts));
+  }
+
+  Future<String?> _save(String text, [DateTime? made]) async {
+    final day = (made ?? DateTime.now()).toIso8601String().substring(0, 10);
     final saved = await FilePicker.saveFile(
       dialogTitle: 'Save the backup',
       fileName: 'hoshi-$day.json',
@@ -56,33 +69,85 @@ class _DataPageState extends ConsumerState<DataPage> {
   Future<String?> _restore() async {
     // Not limited to JSON: some phones do not know what kind of file it is.
     final file = await FilePicker.pickFile(dialogTitle: 'Choose a backup');
-    if (file == null) return null;
+    return file == null ? null : _restoreFrom(await file.readAsBytes());
+  }
+
+  Future<String?> _restoreFrom(List<int> bytes) async {
     final service = ref.read(backupServiceProvider);
-    final backup = service.read(await file.readAsBytes());
+    final backup = service.read(bytes);
     if (!mounted) return null;
     final when = MaterialLocalizations.of(context)
         .formatMediumDate(backup.createdAt);
-    final accepted = await confirm(
+    final parts = await _chooseParts(
       context,
       title: 'Restore this backup?',
       message:
-          'From $when, with ${backup.titles} saved titles, your place in '
-          '${backup.units} episodes and chapters, ${backup.categories} '
-          'lists and ${backup.extensions} extensions.\n\n'
-          'It is added to what is here. Extensions are programs, so only '
-          'restore a backup you made yourself.',
+          'From $when. It is added to what is here. Extensions are programs, '
+          'so only restore a backup you made yourself.',
       action: 'Restore',
-      icon: Icons.settings_backup_restore_rounded,
+      offered: backup.parts,
+      noteOf: (part) => switch (part) {
+        BackupPart.library =>
+          '${countTitles(backup.titles)}, ${backup.categories} '
+              '${backup.categories == 1 ? 'list' : 'lists'} of your own',
+        BackupPart.history => '${backup.units} episodes and chapters',
+        BackupPart.extensions => '${backup.extensions} extensions',
+        BackupPart.settings => null,
+      },
     );
-    if (!accepted) return null;
-    await service.restore(backup);
+    if (parts == null) return null;
+    await ref.read(keptBackupsProvider.notifier).make(beforeRestore: true);
+    await service.restore(backup.only(parts));
     await ref.read(preferencesProvider.notifier).reload();
-    return 'Backup restored';
+    return 'Backup restored. What was here before is under Kept backups';
+  }
+
+  Future<void> _openKept(KeptBackup backup) async {
+    final kept = ref.read(keptBackupsProvider.notifier);
+    final action = await showFloatingSheet<Future<String?> Function()>(
+      context,
+      title: formatMoment(context, backup.at),
+      subtitle: formatBytes(backup.bytes),
+      icon: Icons.settings_backup_restore_rounded,
+      builder: (context) => ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
+        children: [
+          ListTile(
+            leading: const Icon(Icons.settings_backup_restore_rounded),
+            title: const Text('Restore'),
+            onTap: () => Navigator.pop(
+              context,
+              () async => _restoreFrom(await kept.read(backup)),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.upload_file_rounded),
+            title: const Text('Save to a file'),
+            onTap: () => Navigator.pop(
+              context,
+              () async =>
+                  _save(utf8.decode(await kept.read(backup)), backup.at),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.delete_rounded),
+            title: const Text('Delete'),
+            onTap: () => Navigator.pop(context, () async {
+              await kept.remove(backup);
+              return 'Backup deleted';
+            }),
+          ),
+        ],
+      ),
+    );
+    if (action != null) await _run(action);
   }
 
   @override
   Widget build(BuildContext context) {
     final downloads = ref.watch(downloadsProvider).value ?? const [];
+    final kept = ref.watch(keptBackupsProvider).value ?? const [];
     final bytes = downloads.fold(0, (sum, item) => sum + item.row.bytes);
     return SettingsScaffold(
       title: 'Data and storage',
@@ -114,6 +179,37 @@ class _DataPageState extends ConsumerState<DataPage> {
               'settings. Not your sign-in, which would give anybody with '
               'the file your account, and not your downloads.',
         ),
+        SettingsSection(
+          'Kept backups',
+          [
+            PillRow(Settings.autoBackup, 'Automatically', {
+              for (final often in AutoBackup.values) often: often.label,
+            }),
+            LinkRow(
+              'Make one now',
+              icon: Icons.add_rounded,
+              onTap: _busy
+                  ? null
+                  : () => _run(() async {
+                      await ref.read(keptBackupsProvider.notifier).make();
+                      return 'Backup kept';
+                    }),
+            ),
+            for (final backup in kept)
+              LinkRow(
+                formatMoment(context, backup.at),
+                subtitle: [
+                  formatBytes(backup.bytes),
+                  if (backup.beforeRestore) 'before restoring',
+                ].join(', '),
+                onTap: _busy ? null : () => _openKept(backup),
+              ),
+          ],
+          note:
+              'The last ${KeptBackups.most} stay on this device. They are '
+              'removed together with Hoshi, so save one to a file before you '
+              'change phones.',
+        ),
         SettingsSection('Space', [
           LinkRow(
             'Downloads',
@@ -138,28 +234,62 @@ class _DataPageState extends ConsumerState<DataPage> {
         SettingsSection('History', [
           LinkRow(
             'Clear history',
-            subtitle: 'Forgets your place in every episode and chapter',
-            icon: null,
-            onTap: () => _run(() async {
-              final library = ref.read(libraryRepositoryProvider);
-              if (!await confirm(
-                context,
-                title: 'Clear history?',
-                message:
-                    'Your place in every episode and chapter is forgotten. '
-                    'Your lists are kept.',
-                action: 'Clear history',
-                icon: Icons.history_toggle_off_rounded,
-                danger: true,
-              )) {
-                return null;
-              }
-              await library.clearHistory();
-              return 'History cleared';
-            }),
+            subtitle: 'Anime or manga, the last hour or all of it',
+            icon: Icons.delete_sweep_rounded,
+            onTap: () => showClearHistory(context, ref),
           ),
         ]),
       ],
     );
   }
+}
+
+/// Null when the person changed their mind.
+Future<Set<BackupPart>?> _chooseParts(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String action,
+  required Set<BackupPart> offered,
+  String? Function(BackupPart part)? noteOf,
+}) {
+  final chosen = {...offered};
+  return showFloatingSheet<Set<BackupPart>>(
+    context,
+    title: title,
+    icon: Icons.inventory_2_rounded,
+    builder: (_) => StatefulBuilder(
+      builder: (context, setState) => ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.only(bottom: 20),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+            child: Text(message),
+          ),
+          for (final part in offered)
+            CheckboxListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+              title: Text(part.label),
+              subtitle: switch (noteOf?.call(part)) {
+                final note? => Text(note),
+                _ => null,
+              },
+              value: chosen.contains(part),
+              onChanged: (on) =>
+                  setState(() => on! ? chosen.add(part) : chosen.remove(part)),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+            child: FilledButton(
+              onPressed: chosen.isEmpty
+                  ? null
+                  : () => Navigator.pop(context, chosen),
+              child: Text(action),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }

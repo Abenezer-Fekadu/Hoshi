@@ -31,12 +31,14 @@ class LocalUnit {
     required this.title,
     required this.files,
     this.number,
+    this.volume,
   });
 
   factory LocalUnit.fromJson(Map<String, Object?> json) => LocalUnit(
     id: json['id']! as String,
     title: json['title']! as String,
     number: (json['number'] as num?)?.toDouble(),
+    volume: (json['volume'] as num?)?.toDouble(),
     files: [
       for (final file in json['files']! as List)
         FoundFile.fromJson(file as List),
@@ -50,6 +52,7 @@ class LocalUnit {
 
   /// The chapter. Null for a volume, which is many of them.
   final double? number;
+  final double? volume;
   final List<FoundFile> files;
 
   bool get isArchive => files.length == 1 && isArchiveName(files.single.path);
@@ -67,6 +70,7 @@ class LocalUnit {
     'id': id,
     'title': title,
     'number': number,
+    'volume': volume,
     'files': [for (final file in files) file.toJson()],
   };
 }
@@ -207,11 +211,12 @@ LocalUnit _unit(
 ) {
   final below = home.isEmpty ? path : path.substring(home.length + 1);
   final parts = [for (final part in below.split('/')) _tidy(part, manga)];
-  final chapter = numbersOf(path.split('/').last, manga).chapter;
+  final (:chapter, :volume) = numbersOf(path.split('/').last, manga);
   return LocalUnit(
     id: id,
     title: parts.where((part) => part.isNotEmpty).join(', '),
     number: chapter,
+    volume: volume,
     files: _sorted(files),
   );
 }

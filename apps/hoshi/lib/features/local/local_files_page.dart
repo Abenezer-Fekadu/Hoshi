@@ -7,6 +7,7 @@ import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../core/local/file_index.dart';
 import '../../core/local/folders.dart';
+import '../../core/local/list_match.dart';
 import '../../core/local/local_library.dart';
 import '../../core/local/local_source.dart';
 import '../../core/widgets/cover_flight.dart';
@@ -32,6 +33,8 @@ class LocalFilesPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final library = ref.watch(localLibraryProvider);
+    ref.watch(localMatcherProvider);
+    final read = ref.watch(localReadProvider);
     void add() => _add(context, ref).ignore();
     return Scaffold(
       body: SafeArea(
@@ -74,7 +77,7 @@ class LocalFilesPage extends ConsumerWidget {
                           child: const Text('Choose folder'),
                         ),
                       )
-                    : _content(context, ref, library, add),
+                    : _content(context, ref, library, read, add),
               ),
             ),
           ],
@@ -87,6 +90,7 @@ class LocalFilesPage extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     LocalLibrary library,
+    Map<String, int> read,
     VoidCallback add,
   ) => RefreshIndicator(
     onRefresh: () => ref.read(localLibraryProvider.notifier).scan(),
@@ -113,14 +117,19 @@ class LocalFilesPage extends ConsumerWidget {
           TitleGrid(
             count: library.titles.length,
             itemBuilder: (index) =>
-                _tile(context, library, library.titles[index]),
+                _tile(context, library, library.titles[index], read),
           ),
         const SliverToBoxAdapter(child: BottomClearance()),
       ],
     ),
   );
 
-  Widget _tile(BuildContext context, LocalLibrary library, LocalManga manga) {
+  Widget _tile(
+    BuildContext context,
+    LocalLibrary library,
+    LocalManga manga,
+    Map<String, int> read,
+  ) {
     final entry = localEntry(library, manga);
     final key = (
       sourceId: localSourceId,
@@ -136,7 +145,10 @@ class LocalFilesPage extends ConsumerWidget {
     final count = manga.units.length;
     return TitleTile(
       flight: flight,
-      badge: count == 1 ? null : '$count',
+      badge: switch (read[manga.name] ?? 0) {
+        0 => count == 1 ? null : '$count',
+        final read => read == count ? 'Read' : '$read of $count',
+      },
       onTap: () => context.push(Routes.title(key), extra: flight),
       onLongPress: () => showListPicker(context, key, entry),
     );

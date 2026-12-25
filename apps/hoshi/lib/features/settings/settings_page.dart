@@ -25,6 +25,7 @@ class SettingsPage extends ConsumerWidget {
     'The app': [SettingsTopic.appearance, SettingsTopic.library],
     'Watching and reading': [
       SettingsTopic.player,
+      SettingsTopic.servers,
       SettingsTopic.reader,
       SettingsTopic.extensions,
       SettingsTopic.downloads,

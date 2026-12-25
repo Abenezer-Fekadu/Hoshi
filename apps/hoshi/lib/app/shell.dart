@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/backup/kept_backups.dart';
+import '../core/downloads/download_notifier.dart';
 import '../core/downloads/downloads.dart';
 import '../core/preferences/preferences.dart';
 import '../core/releases/notifications.dart';
@@ -15,6 +17,7 @@ import '../core/tracking/sign_in_return.dart';
 import '../core/updates/updates.dart';
 import '../core/widgets/message_view.dart';
 import '../core/widgets/motion.dart';
+import '../features/cast/tv_bar.dart';
 import '../features/extensions/extension_providers.dart';
 import '../features/extensions/extension_updates.dart';
 import '../features/news/new_units_page.dart';
@@ -46,6 +49,7 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   void _resumed() {
     ref.read(progressSyncProvider).send().ignore();
+    ref.read(keptBackupsProvider.notifier).makeIfDue().ignore();
     ref.read(releasesProvider.notifier).resumed().ignore();
     announceUpdates(context, ref).ignore();
     announceExtensionUpdates(context, ref);
@@ -151,6 +155,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       })
       ..watch(releasesProvider.select((_) => null))
       ..watch(downloadResumerProvider)
+      ..watch(downloadNotifierProvider)
       ..watch(extensionUpdaterProvider);
     final updates = ref.watch(newUpdatesProvider).length;
     final media = MediaQuery.of(context);
@@ -197,6 +202,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                     children: [
                       if (ref.setting(Settings.incognito))
                         const _IncognitoPill(),
+                      const TvBar(),
                       Dock(
                         index: widget.shell.currentIndex,
                         onSelected: _select,

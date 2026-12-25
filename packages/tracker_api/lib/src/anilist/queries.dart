@@ -67,6 +67,14 @@ ${[for (final (i, ids) in pages.indexed) '  p$i: Page(perPage: 50) { media(type:
 }
 $_card''';
 
+/// Several pages at once, because AniList allows few requests.
+String airingQuery(Iterable<int> pages, {required bool only}) =>
+    '''
+query (\$from: Int, \$to: Int${only ? r', $only: [Int]' : ''}) {
+${[for (final page in pages) '  p$page: Page(page: $page, perPage: 50) { pageInfo { hasNextPage } airingSchedules(airingAt_greater: \$from, airingAt_lesser: \$to${only ? r', mediaId_in: $only' : ''}, sort: TIME) { episode airingAt media { ...card isAdult } } }'].join('\n')}
+}
+$_card''';
+
 String searchQuery(
   String arguments, {
   required bool hasWords,
@@ -143,6 +151,36 @@ String _statusCode(AiringStatus status) => switch (status) {
   AiringStatus.hiatus => 'HIATUS',
   AiringStatus.cancelled => 'CANCELLED',
 };
+
+/// Broadcasts are left out: Hoshi looks for those itself.
+const noticesQuery = '''
+query {
+  Page(perPage: 40) {
+    notifications(type_in: [RELATED_MEDIA_ADDITION, MEDIA_DATA_CHANGE, MEDIA_MERGE, MEDIA_DELETION, FOLLOWING, FOLLOW_REQUEST, FOLLOW_REQUEST_ACCEPTED, ACTIVITY_MESSAGE, ACTIVITY_MENTION, ACTIVITY_REPLY, ACTIVITY_REPLY_SUBSCRIBED, ACTIVITY_LIKE, ACTIVITY_REPLY_LIKE, THREAD_COMMENT_MENTION, THREAD_COMMENT_REPLY, THREAD_SUBSCRIBED, THREAD_COMMENT_LIKE, THREAD_LIKE]) {
+      __typename
+      ... on RelatedMediaAdditionNotification { id context createdAt media { ...card siteUrl } }
+      ... on MediaDataChangeNotification { id context reason createdAt media { ...card siteUrl } }
+      ... on MediaMergeNotification { id context reason createdAt deletedMediaTitles media { ...card siteUrl } }
+      ... on MediaDeletionNotification { id context reason createdAt deletedMediaTitle }
+      ... on FollowingNotification { id context createdAt user { ...by } }
+      ... on FollowRequestNotification { id context createdAt user { ...by } }
+      ... on FollowRequestAcceptedNotification { id context createdAt user { ...by } }
+      ... on ActivityMessageNotification { id context createdAt activityId user { ...by } }
+      ... on ActivityMentionNotification { id context createdAt activityId user { ...by } }
+      ... on ActivityReplyNotification { id context createdAt activityId user { ...by } }
+      ... on ActivityReplySubscribedNotification { id context createdAt activityId user { ...by } }
+      ... on ActivityLikeNotification { id context createdAt activityId user { ...by } }
+      ... on ActivityReplyLikeNotification { id context createdAt activityId user { ...by } }
+      ... on ThreadCommentMentionNotification { id context createdAt thread { title siteUrl } user { ...by } }
+      ... on ThreadCommentReplyNotification { id context createdAt thread { title siteUrl } user { ...by } }
+      ... on ThreadCommentSubscribedNotification { id context createdAt thread { title siteUrl } user { ...by } }
+      ... on ThreadCommentLikeNotification { id context createdAt thread { title siteUrl } user { ...by } }
+      ... on ThreadLikeNotification { id context createdAt thread { title siteUrl } user { ...by } }
+    }
+  }
+}
+fragment by on User { name siteUrl avatar { large } }
+$_card''';
 
 const tagsQuery =
     'query { MediaTagCollection { name category description isAdult } }';

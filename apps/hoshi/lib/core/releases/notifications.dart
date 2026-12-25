@@ -15,8 +15,31 @@ abstract interface class Notifications {
   /// Tells about new episodes and chapters.
   Future<void> show(List<NewUnit> units);
 
+  /// Tells what the trackers announced.
+  Future<void> showNotices(List<StoredNotice> notices);
+
+  /// Shows how far downloads are, in one notification that stays. Null takes
+  /// it away.
+  Future<void> showDownload(DownloadStatus? status);
+
+  Future<void> showDownloadsEnded(int done, int failed, String names);
+
   /// Takes back what was shown.
   Future<void> clear();
+}
+
+class DownloadStatus {
+  const DownloadStatus({
+    required this.title,
+    required this.text,
+    this.progress,
+  });
+
+  final String title;
+  final String text;
+
+  /// From 0 to 1, or null while that is not known.
+  final double? progress;
 }
 
 final notificationsProvider = Provider<Notifications>(
@@ -27,6 +50,9 @@ class SystemNotifications implements Notifications {
   /// More than this become one.
   static const _single = 6;
   static const _summary = 0;
+  static const _downloading = -1;
+  static const _downloaded = -2;
+  static const _announced = -3;
   static const _group = 'dev.hoshi.hoshi.new';
 
   final _plugin = FlutterLocalNotificationsPlugin();
@@ -158,6 +184,94 @@ class SystemNotifications implements Notifications {
   }
 
   @override
+  Future<void> showNotices(List<StoredNotice> notices) async {
+    if (notices.isEmpty) return;
+    await _start();
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        'announcements',
+        'Announcements',
+        styleInformation: BigTextStyleInformation(''),
+      ),
+    );
+    if (notices.length > _single ~/ 2) {
+      await _plugin.show(
+        id: _announced,
+        title: '${notices.length} announcements',
+        body: notices.map((notice) => notice.title).join('\n'),
+        notificationDetails: details,
+        payload: noticesPayload,
+      );
+      return;
+    }
+    for (final notice in notices) {
+      await _plugin.show(
+        // Below the ones that have a place of their own.
+        id: -10 - notice.id.hashCode.abs() % 100000000,
+        title: notice.title,
+        body: notice.body,
+        notificationDetails: details,
+        payload: notice.mediaId == null
+            ? noticesPayload
+            : 'media|${notice.mediaType!.name}|${notice.mediaId}',
+      );
+    }
+  }
+
+  @override
+  Future<void> showDownload(DownloadStatus? status) async {
+    await _start();
+    if (status == null) return _plugin.cancel(id: _downloading);
+    final progress = status.progress;
+    await _plugin.show(
+      id: _downloading,
+      title: status.title,
+      body: progress == null
+          ? status.text
+          : '${status.text}, ${(progress * 100).round()} %',
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(
+          'downloading',
+          'Downloads in progress',
+          importance: Importance.low,
+          priority: Priority.low,
+          ongoing: true,
+          autoCancel: false,
+          onlyAlertOnce: true,
+          showWhen: false,
+          showProgress: true,
+          maxProgress: 100,
+          progress: ((progress ?? 0) * 100).round(),
+          indeterminate: progress == null,
+        ),
+      ),
+      payload: downloadsPayload,
+    );
+  }
+
+  @override
+  Future<void> showDownloadsEnded(int done, int failed, String names) async {
+    await _start();
+    String count(int n) => '$n download${n == 1 ? '' : 's'}';
+    await _plugin.show(
+      id: _downloaded,
+      title: [
+        if (done > 0) '${count(done)} finished',
+        if (failed > 0) done > 0 ? '$failed failed' : '${count(failed)} failed',
+      ].join(', '),
+      body: names,
+      notificationDetails: const NotificationDetails(
+        android: AndroidNotificationDetails(
+          'downloads',
+          'Finished downloads',
+          styleInformation: BigTextStyleInformation(''),
+        ),
+      ),
+      payload: downloadsPayload,
+    );
+  }
+
+  @override
   Future<void> clear() async {
     // Linux cannot do this for notifications of an earlier run.
     if (_ready == null || !(Platform.isAndroid || Platform.isIOS)) return;
@@ -167,6 +281,11 @@ class SystemNotifications implements Notifications {
 
 /// Leads to everything that is new.
 const newPayload = 'new';
+
+/// Leads to what the trackers announced.
+const noticesPayload = 'notices';
+
+const downloadsPayload = 'downloads';
 
 /// Leads to one title: `media|anime|12` or `title|manga|source|entry`.
 String payloadOf(NewUnit unit) => unit.sourceId == catalogueId

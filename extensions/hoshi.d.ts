@@ -64,6 +64,8 @@ interface Unit {
   id: string;
   title: string;
   number?: number;
+  /** The volume it is, or is part of. Leave out `number` for a whole volume. */
+  volume?: number;
   /** ISO 8601, such as "2026-04-30". */
   publishedAt?: string;
 }
@@ -90,6 +92,8 @@ interface Server {
   /** Such as "Server 1". Keep it the same between episodes. */
   name: string;
   audio?: 'sub' | 'dub' | 'raw';
+  /** The code of what is spoken or, when subtitled, written, such as "en". */
+  language?: string;
 }
 
 interface Source {

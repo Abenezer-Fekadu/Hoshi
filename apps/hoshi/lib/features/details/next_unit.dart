@@ -1,12 +1,7 @@
 import 'package:source_api/source_api.dart';
 
 import '../../core/database/database.dart';
-
-/// Whether a unit is finished, on this device or according to the person's
-/// list, which has [tracked] episodes or chapters on it.
-bool isFinished(MediaUnit unit, UnitProgress? progress, int tracked) =>
-    (progress?.completed ?? false) ||
-    (unit.number != null && unit.number! <= tracked);
+import '../../core/tracking/tracked.dart';
 
 /// What to offer on the large button of a title: whatever was opened last or,
 /// when that is finished, the first one after it that is not.
@@ -14,7 +9,7 @@ bool isFinished(MediaUnit unit, UnitProgress? progress, int tracked) =>
   MediaType type,
   List<MediaUnit> units,
   Map<String, UnitProgress> progress, {
-  int tracked = 0,
+  Tracked tracked = nothingTracked,
 }) {
   if (units.isEmpty) return null;
   bool finished(MediaUnit unit) => isFinished(unit, progress[unit.id], tracked);
@@ -26,9 +21,7 @@ bool isFinished(MediaUnit unit, UnitProgress? progress, int tracked) =>
     return (unit: units[last], label: 'Continue');
   }
   // The list may be further along than this device.
-  final listed = units.lastIndexWhere(
-    (u) => (u.number ?? 0) <= tracked && u.number != null,
-  );
+  final listed = units.lastIndexWhere((u) => isFinished(u, null, tracked));
   final from = last > listed ? last : listed;
   if (from < 0) {
     final verb = type == MediaType.manga ? 'reading' : 'watching';

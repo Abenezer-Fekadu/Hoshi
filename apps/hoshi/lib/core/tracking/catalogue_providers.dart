@@ -51,7 +51,7 @@ final personProvider = FutureProvider.autoDispose
       return person;
     });
 
-extension on Ref {
+extension KeepFor on Ref {
   /// Going back and forth between pages should not ask the same thing again.
   void keepFor(Duration duration) {
     final link = keepAlive();

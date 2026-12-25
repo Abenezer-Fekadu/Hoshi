@@ -115,7 +115,8 @@ Cookies are kept between requests while the extension is in use.
   "items": ".servers button",
   "id": "@data-player",
   "name": "",
-  "audio": "@data-audio"
+  "audio": "@data-audio",
+  "language": "@data-lang"
 },
 "streams": {
   "url": "{server}",
@@ -131,6 +132,12 @@ for the next episode, passes over servers that do not answer, and uses the same
 order for downloads. So keep `name` the same between episodes, and leave picking
 a quality to the app. With an empty `"streams": {}`, every `.m3u8` and `.mp4`
 address on the page is taken.
+
+People can switch servers off, put them in an order and keep to some languages
+in **Settings > Servers**. The app knows a server by its `name` and lists it
+there once it was met. `language` is the code of what is spoken or, with
+subtitles, written. Leave it out when the site does not say; such servers are
+always offered.
 
 ### Languages
 

@@ -140,9 +140,9 @@ ${[for (var n = 1; n <= _pagesPerChapter; n++) '<img src="data:," data-src="/med
 /// Where an episode can be watched. The last one is always down, which happens
 /// on real sites too.
 const servers = [
-  (id: 'moon', name: 'Moon', audio: 'sub', heights: [720, 360]),
-  (id: 'star', name: 'Star', audio: 'dub', heights: [360]),
-  (id: 'comet', name: 'Comet', audio: 'sub', heights: <int>[]),
+  (id: 'moon', name: 'Moon', language: 'en', audio: 'sub', heights: [720, 360]),
+  (id: 'star', name: 'Star', language: 'en', audio: 'dub', heights: [360]),
+  (id: 'comet', name: 'Comet', language: 'fr', audio: 'sub', heights: <int>[]),
 ];
 
 /// The page of an episode has only buttons. Each opens a player of its own.
@@ -152,7 +152,7 @@ String watchView(Title t, int episode) {
 <h1>${_e(t.title)}, episode $episode</h1>
 <iframe id="player" src="${player(servers.first.id)}" width="100%" height="480" allowfullscreen></iframe>
 <div class="servers">
-${[for (final server in servers) '<button data-player="${player(server.id)}" data-audio="${server.audio}">${server.name}</button>'].join('\n')}
+${[for (final server in servers) '<button data-player="${player(server.id)}" data-audio="${server.audio}" data-lang="${server.language}">${server.name}</button>'].join('\n')}
 </div>
 <script>
   for (const button of document.querySelectorAll('.servers button')) {

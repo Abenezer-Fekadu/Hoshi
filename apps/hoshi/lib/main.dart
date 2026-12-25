@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'app/app.dart';
 import 'core/database/database.dart';
 import 'core/log/app_log.dart';
+import 'core/net/names.dart';
 import 'core/preferences/preferences.dart';
 import 'core/providers.dart';
 import 'features/player/desktop_engine.dart';
@@ -17,6 +18,7 @@ Future<void> main() async {
   log
     ..requests = preferences.get(Settings.logRequests)
     ..keep = preferences.get(Settings.keepLog);
+  SiteNames.instance.mode = preferences.get(Settings.nameLookup);
   runApp(
     ProviderScope(
       // Errors are shown with a retry button instead of being retried silently.

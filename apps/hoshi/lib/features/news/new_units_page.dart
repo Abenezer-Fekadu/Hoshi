@@ -8,6 +8,8 @@ import '../../app/theme.dart';
 import '../../core/database/database.dart';
 import '../../core/format.dart';
 import '../../core/preferences/preferences.dart';
+import '../../core/releases/notices.dart';
+import '../../core/releases/notifications.dart';
 import '../../core/releases/releases.dart';
 import '../../core/widgets/floating.dart';
 import '../../core/widgets/message_view.dart';
@@ -15,6 +17,7 @@ import '../../core/widgets/motion.dart';
 import '../../core/widgets/page_header.dart';
 import '../../core/widgets/remote_image.dart';
 import '../settings/settings_topic.dart';
+import 'notice_list.dart';
 
 /// Leads to the page below, with a mark while there is something unseen.
 class NewUnitsButton extends ConsumerWidget {
@@ -22,9 +25,13 @@ class NewUnitsButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final unseen = (ref.watch(newUnitsProvider).value ?? const [])
-        .where((unit) => !unit.seen)
-        .length;
+    final unseen =
+        (ref.watch(newUnitsProvider).value ?? const [])
+            .where((unit) => !unit.seen)
+            .length +
+        (ref.watch(noticesProvider).value ?? const [])
+            .where((notice) => !notice.seen)
+            .length;
     return Badge.count(
       count: unseen,
       isLabelVisible: unseen > 0,
@@ -39,7 +46,10 @@ class NewUnitsButton extends ConsumerWidget {
 
 /// Episodes and chapters that came out lately.
 class NewUnitsPage extends ConsumerStatefulWidget {
-  const NewUnitsPage({super.key});
+  const NewUnitsPage({super.key, this.notices = false});
+
+  /// Whether to begin with the announcements.
+  final bool notices;
 
   @override
   ConsumerState<NewUnitsPage> createState() => _NewUnitsPageState();
@@ -50,13 +60,16 @@ class _NewUnitsPageState extends ConsumerState<NewUnitsPage> {
   /// mark until it is closed.
   Set<int>? _fresh;
 
+  late var _notices = widget.notices;
+
   @override
   Widget build(BuildContext context) {
     final checking = ref.watch(releasesProvider);
     final on = MediaType.values.any((t) => ref.setting(Settings.notify(t)));
+    final checks = ref.watch(preferencesProvider.select(wantsChecks));
     final value = ref.watch(newUnitsProvider);
     final units = value.value;
-    if (units != null && units.any((unit) => !unit.seen)) {
+    if (!_notices && units != null && units.any((unit) => !unit.seen)) {
       _fresh = {
         ...?_fresh,
         for (final unit in units)
@@ -82,7 +95,7 @@ class _NewUnitsPageState extends ConsumerState<NewUnitsPage> {
                 mainAxisSize: MainAxisSize.min,
                 spacing: 10,
                 children: [
-                  if (on)
+                  if (checks)
                     checking
                         ? const Padding(
                             padding: EdgeInsets.all(11),
@@ -104,57 +117,72 @@ class _NewUnitsPageState extends ConsumerState<NewUnitsPage> {
                 ],
               ),
             ),
-            Expanded(
-              child: AsyncView(
-                value: value,
-                data: (units) => units.isEmpty
-                    ? MessageView(
-                        icon: Icons.notifications_rounded,
-                        title: on ? 'Nothing new yet' : 'Never miss one',
-                        message: on
-                            ? 'New episodes and chapters of what you follow '
-                                  'appear here.'
-                            : 'Hoshi can tell you when there is a new episode '
-                                  'or chapter of what you follow.',
-                        action: on
-                            ? null
-                            : FilledButton(
-                                onPressed: openSettings,
-                                child: const Text('Choose what for'),
-                              ),
-                      )
-                    : ListView.builder(
-                        padding: EdgeInsets.only(
-                          bottom: BottomClearance.of(context),
-                        ),
-                        itemCount: units.length,
-                        itemBuilder: (context, index) {
-                          final unit = units[index];
-                          final day = formatDay(context, unit.foundAt);
-                          return Column(
-                            key: ValueKey(unit.id),
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              if (index == 0 ||
-                                  day !=
-                                      formatDay(
-                                        context,
-                                        units[index - 1].foundAt,
-                                      ))
-                                SectionTitle(day),
-                              Entrance(
-                                index: index,
-                                child: _Row(
-                                  unit,
-                                  fresh: _fresh?.contains(unit.id) ?? false,
-                                ),
-                              ),
-                            ],
-                          );
-                        },
-                      ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(gutter, 0, gutter, 4),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: PillSwitch(
+                  options: const {false: 'Releases', true: 'Announcements'},
+                  optionWidth: 128,
+                  value: _notices,
+                  onChanged: (on) => setState(() => _notices = on),
+                ),
               ),
             ),
+            if (_notices)
+              const Expanded(child: NoticeList())
+            else
+              Expanded(
+                child: AsyncView(
+                  value: value,
+                  data: (units) => units.isEmpty
+                      ? MessageView(
+                          icon: Icons.notifications_rounded,
+                          title: on ? 'Nothing new yet' : 'Never miss one',
+                          message: on
+                              ? 'New episodes and chapters of what you follow '
+                                    'appear here.'
+                              : 'Hoshi can tell you when there is a new episode '
+                                    'or chapter of what you follow.',
+                          action: on
+                              ? null
+                              : FilledButton(
+                                  onPressed: openSettings,
+                                  child: const Text('Choose what for'),
+                                ),
+                        )
+                      : ListView.builder(
+                          padding: EdgeInsets.only(
+                            bottom: BottomClearance.of(context),
+                          ),
+                          itemCount: units.length,
+                          itemBuilder: (context, index) {
+                            final unit = units[index];
+                            final day = formatDay(context, unit.foundAt);
+                            return Column(
+                              key: ValueKey(unit.id),
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (index == 0 ||
+                                    day !=
+                                        formatDay(
+                                          context,
+                                          units[index - 1].foundAt,
+                                        ))
+                                  SectionTitle(day),
+                                Entrance(
+                                  index: index,
+                                  child: _Row(
+                                    unit,
+                                    fresh: _fresh?.contains(unit.id) ?? false,
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                ),
+              ),
           ],
         ),
       ),
@@ -273,6 +301,8 @@ String notificationRoute(String payload) {
         entryId: Uri.decodeComponent(entry),
         type: MediaType.parse(type),
       )),
+      [noticesPayload] => Routes.newsOf(notices: true),
+      [downloadsPayload] => Routes.downloads,
       _ => Routes.news,
     };
   } on FormatException {

@@ -5236,6 +5236,614 @@ class ReleasesCompanion extends UpdateCompanion<NewUnit> {
   }
 }
 
+class $NoticesTable extends Notices
+    with TableInfo<$NoticesTable, StoredNotice> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $NoticesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bodyMeta = const VerificationMeta('body');
+  @override
+  late final GeneratedColumn<String> body = GeneratedColumn<String>(
+    'body',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _pictureMeta = const VerificationMeta(
+    'picture',
+  );
+  @override
+  late final GeneratedColumn<String> picture = GeneratedColumn<String>(
+    'picture',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _linkMeta = const VerificationMeta('link');
+  @override
+  late final GeneratedColumn<String> link = GeneratedColumn<String>(
+    'link',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<MediaType?, String> mediaType =
+      GeneratedColumn<String>(
+        'media_type',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<MediaType?>($NoticesTable.$convertermediaTypen);
+  static const VerificationMeta _mediaIdMeta = const VerificationMeta(
+    'mediaId',
+  );
+  @override
+  late final GeneratedColumn<int> mediaId = GeneratedColumn<int>(
+    'media_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _atMeta = const VerificationMeta('at');
+  @override
+  late final GeneratedColumn<DateTime> at = GeneratedColumn<DateTime>(
+    'at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _seenMeta = const VerificationMeta('seen');
+  @override
+  late final GeneratedColumn<bool> seen = GeneratedColumn<bool>(
+    'seen',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("seen" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    kind,
+    title,
+    body,
+    picture,
+    link,
+    mediaType,
+    mediaId,
+    at,
+    seen,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'notices';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<StoredNotice> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('body')) {
+      context.handle(
+        _bodyMeta,
+        body.isAcceptableOrUnknown(data['body']!, _bodyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bodyMeta);
+    }
+    if (data.containsKey('picture')) {
+      context.handle(
+        _pictureMeta,
+        picture.isAcceptableOrUnknown(data['picture']!, _pictureMeta),
+      );
+    }
+    if (data.containsKey('link')) {
+      context.handle(
+        _linkMeta,
+        link.isAcceptableOrUnknown(data['link']!, _linkMeta),
+      );
+    }
+    if (data.containsKey('media_id')) {
+      context.handle(
+        _mediaIdMeta,
+        mediaId.isAcceptableOrUnknown(data['media_id']!, _mediaIdMeta),
+      );
+    }
+    if (data.containsKey('at')) {
+      context.handle(_atMeta, at.isAcceptableOrUnknown(data['at']!, _atMeta));
+    } else if (isInserting) {
+      context.missing(_atMeta);
+    }
+    if (data.containsKey('seen')) {
+      context.handle(
+        _seenMeta,
+        seen.isAcceptableOrUnknown(data['seen']!, _seenMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  StoredNotice map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return StoredNotice(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      body: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}body'],
+      )!,
+      picture: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}picture'],
+      ),
+      link: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}link'],
+      ),
+      mediaType: $NoticesTable.$convertermediaTypen.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}media_type'],
+        ),
+      ),
+      mediaId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}media_id'],
+      ),
+      at: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}at'],
+      )!,
+      seen: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}seen'],
+      )!,
+    );
+  }
+
+  @override
+  $NoticesTable createAlias(String alias) {
+    return $NoticesTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<MediaType, String, String> $convertermediaType =
+      const EnumNameConverter<MediaType>(MediaType.values);
+  static JsonTypeConverter2<MediaType?, String?, String?> $convertermediaTypen =
+      JsonTypeConverter2.asNullable($convertermediaType);
+}
+
+class StoredNotice extends DataClass implements Insertable<StoredNotice> {
+  /// Begins with the service, as in "anilist:12".
+  final String id;
+
+  /// The name of a `NoticeKind`.
+  final String kind;
+  final String title;
+  final String body;
+  final String? picture;
+  final String? link;
+
+  /// The title in the catalogue it is about.
+  final MediaType? mediaType;
+  final int? mediaId;
+  final DateTime at;
+  final bool seen;
+  const StoredNotice({
+    required this.id,
+    required this.kind,
+    required this.title,
+    required this.body,
+    this.picture,
+    this.link,
+    this.mediaType,
+    this.mediaId,
+    required this.at,
+    required this.seen,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['kind'] = Variable<String>(kind);
+    map['title'] = Variable<String>(title);
+    map['body'] = Variable<String>(body);
+    if (!nullToAbsent || picture != null) {
+      map['picture'] = Variable<String>(picture);
+    }
+    if (!nullToAbsent || link != null) {
+      map['link'] = Variable<String>(link);
+    }
+    if (!nullToAbsent || mediaType != null) {
+      map['media_type'] = Variable<String>(
+        $NoticesTable.$convertermediaTypen.toSql(mediaType),
+      );
+    }
+    if (!nullToAbsent || mediaId != null) {
+      map['media_id'] = Variable<int>(mediaId);
+    }
+    map['at'] = Variable<DateTime>(at);
+    map['seen'] = Variable<bool>(seen);
+    return map;
+  }
+
+  NoticesCompanion toCompanion(bool nullToAbsent) {
+    return NoticesCompanion(
+      id: Value(id),
+      kind: Value(kind),
+      title: Value(title),
+      body: Value(body),
+      picture: picture == null && nullToAbsent
+          ? const Value.absent()
+          : Value(picture),
+      link: link == null && nullToAbsent ? const Value.absent() : Value(link),
+      mediaType: mediaType == null && nullToAbsent
+          ? const Value.absent()
+          : Value(mediaType),
+      mediaId: mediaId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(mediaId),
+      at: Value(at),
+      seen: Value(seen),
+    );
+  }
+
+  factory StoredNotice.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return StoredNotice(
+      id: serializer.fromJson<String>(json['id']),
+      kind: serializer.fromJson<String>(json['kind']),
+      title: serializer.fromJson<String>(json['title']),
+      body: serializer.fromJson<String>(json['body']),
+      picture: serializer.fromJson<String?>(json['picture']),
+      link: serializer.fromJson<String?>(json['link']),
+      mediaType: $NoticesTable.$convertermediaTypen.fromJson(
+        serializer.fromJson<String?>(json['mediaType']),
+      ),
+      mediaId: serializer.fromJson<int?>(json['mediaId']),
+      at: serializer.fromJson<DateTime>(json['at']),
+      seen: serializer.fromJson<bool>(json['seen']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'kind': serializer.toJson<String>(kind),
+      'title': serializer.toJson<String>(title),
+      'body': serializer.toJson<String>(body),
+      'picture': serializer.toJson<String?>(picture),
+      'link': serializer.toJson<String?>(link),
+      'mediaType': serializer.toJson<String?>(
+        $NoticesTable.$convertermediaTypen.toJson(mediaType),
+      ),
+      'mediaId': serializer.toJson<int?>(mediaId),
+      'at': serializer.toJson<DateTime>(at),
+      'seen': serializer.toJson<bool>(seen),
+    };
+  }
+
+  StoredNotice copyWith({
+    String? id,
+    String? kind,
+    String? title,
+    String? body,
+    Value<String?> picture = const Value.absent(),
+    Value<String?> link = const Value.absent(),
+    Value<MediaType?> mediaType = const Value.absent(),
+    Value<int?> mediaId = const Value.absent(),
+    DateTime? at,
+    bool? seen,
+  }) => StoredNotice(
+    id: id ?? this.id,
+    kind: kind ?? this.kind,
+    title: title ?? this.title,
+    body: body ?? this.body,
+    picture: picture.present ? picture.value : this.picture,
+    link: link.present ? link.value : this.link,
+    mediaType: mediaType.present ? mediaType.value : this.mediaType,
+    mediaId: mediaId.present ? mediaId.value : this.mediaId,
+    at: at ?? this.at,
+    seen: seen ?? this.seen,
+  );
+  StoredNotice copyWithCompanion(NoticesCompanion data) {
+    return StoredNotice(
+      id: data.id.present ? data.id.value : this.id,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      title: data.title.present ? data.title.value : this.title,
+      body: data.body.present ? data.body.value : this.body,
+      picture: data.picture.present ? data.picture.value : this.picture,
+      link: data.link.present ? data.link.value : this.link,
+      mediaType: data.mediaType.present ? data.mediaType.value : this.mediaType,
+      mediaId: data.mediaId.present ? data.mediaId.value : this.mediaId,
+      at: data.at.present ? data.at.value : this.at,
+      seen: data.seen.present ? data.seen.value : this.seen,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('StoredNotice(')
+          ..write('id: $id, ')
+          ..write('kind: $kind, ')
+          ..write('title: $title, ')
+          ..write('body: $body, ')
+          ..write('picture: $picture, ')
+          ..write('link: $link, ')
+          ..write('mediaType: $mediaType, ')
+          ..write('mediaId: $mediaId, ')
+          ..write('at: $at, ')
+          ..write('seen: $seen')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    kind,
+    title,
+    body,
+    picture,
+    link,
+    mediaType,
+    mediaId,
+    at,
+    seen,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is StoredNotice &&
+          other.id == this.id &&
+          other.kind == this.kind &&
+          other.title == this.title &&
+          other.body == this.body &&
+          other.picture == this.picture &&
+          other.link == this.link &&
+          other.mediaType == this.mediaType &&
+          other.mediaId == this.mediaId &&
+          other.at == this.at &&
+          other.seen == this.seen);
+}
+
+class NoticesCompanion extends UpdateCompanion<StoredNotice> {
+  final Value<String> id;
+  final Value<String> kind;
+  final Value<String> title;
+  final Value<String> body;
+  final Value<String?> picture;
+  final Value<String?> link;
+  final Value<MediaType?> mediaType;
+  final Value<int?> mediaId;
+  final Value<DateTime> at;
+  final Value<bool> seen;
+  final Value<int> rowid;
+  const NoticesCompanion({
+    this.id = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.title = const Value.absent(),
+    this.body = const Value.absent(),
+    this.picture = const Value.absent(),
+    this.link = const Value.absent(),
+    this.mediaType = const Value.absent(),
+    this.mediaId = const Value.absent(),
+    this.at = const Value.absent(),
+    this.seen = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  NoticesCompanion.insert({
+    required String id,
+    required String kind,
+    required String title,
+    required String body,
+    this.picture = const Value.absent(),
+    this.link = const Value.absent(),
+    this.mediaType = const Value.absent(),
+    this.mediaId = const Value.absent(),
+    required DateTime at,
+    this.seen = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       kind = Value(kind),
+       title = Value(title),
+       body = Value(body),
+       at = Value(at);
+  static Insertable<StoredNotice> custom({
+    Expression<String>? id,
+    Expression<String>? kind,
+    Expression<String>? title,
+    Expression<String>? body,
+    Expression<String>? picture,
+    Expression<String>? link,
+    Expression<String>? mediaType,
+    Expression<int>? mediaId,
+    Expression<DateTime>? at,
+    Expression<bool>? seen,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (kind != null) 'kind': kind,
+      if (title != null) 'title': title,
+      if (body != null) 'body': body,
+      if (picture != null) 'picture': picture,
+      if (link != null) 'link': link,
+      if (mediaType != null) 'media_type': mediaType,
+      if (mediaId != null) 'media_id': mediaId,
+      if (at != null) 'at': at,
+      if (seen != null) 'seen': seen,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  NoticesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? kind,
+    Value<String>? title,
+    Value<String>? body,
+    Value<String?>? picture,
+    Value<String?>? link,
+    Value<MediaType?>? mediaType,
+    Value<int?>? mediaId,
+    Value<DateTime>? at,
+    Value<bool>? seen,
+    Value<int>? rowid,
+  }) {
+    return NoticesCompanion(
+      id: id ?? this.id,
+      kind: kind ?? this.kind,
+      title: title ?? this.title,
+      body: body ?? this.body,
+      picture: picture ?? this.picture,
+      link: link ?? this.link,
+      mediaType: mediaType ?? this.mediaType,
+      mediaId: mediaId ?? this.mediaId,
+      at: at ?? this.at,
+      seen: seen ?? this.seen,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (body.present) {
+      map['body'] = Variable<String>(body.value);
+    }
+    if (picture.present) {
+      map['picture'] = Variable<String>(picture.value);
+    }
+    if (link.present) {
+      map['link'] = Variable<String>(link.value);
+    }
+    if (mediaType.present) {
+      map['media_type'] = Variable<String>(
+        $NoticesTable.$convertermediaTypen.toSql(mediaType.value),
+      );
+    }
+    if (mediaId.present) {
+      map['media_id'] = Variable<int>(mediaId.value);
+    }
+    if (at.present) {
+      map['at'] = Variable<DateTime>(at.value);
+    }
+    if (seen.present) {
+      map['seen'] = Variable<bool>(seen.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NoticesCompanion(')
+          ..write('id: $id, ')
+          ..write('kind: $kind, ')
+          ..write('title: $title, ')
+          ..write('body: $body, ')
+          ..write('picture: $picture, ')
+          ..write('link: $link, ')
+          ..write('mediaType: $mediaType, ')
+          ..write('mediaId: $mediaId, ')
+          ..write('at: $at, ')
+          ..write('seen: $seen, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $PreferencesTable extends Preferences
     with TableInfo<$PreferencesTable, Preference> {
   @override
@@ -5462,6 +6070,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $FollowsTable follows = $FollowsTable(this);
   late final $ReleaseMarksTable releaseMarks = $ReleaseMarksTable(this);
   late final $ReleasesTable releases = $ReleasesTable(this);
+  late final $NoticesTable notices = $NoticesTable(this);
   late final $PreferencesTable preferences = $PreferencesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -5481,6 +6090,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     follows,
     releaseMarks,
     releases,
+    notices,
     preferences,
   ];
   @override
@@ -8547,6 +9157,309 @@ typedef $$ReleasesTableProcessedTableManager =
       NewUnit,
       PrefetchHooks Function()
     >;
+typedef $$NoticesTableCreateCompanionBuilder = NoticesCompanion Function({
+  required String id,
+  required String kind,
+  required String title,
+  required String body,
+  Value<String?> picture,
+  Value<String?> link,
+  Value<MediaType?> mediaType,
+  Value<int?> mediaId,
+  required DateTime at,
+  Value<bool> seen,
+  Value<int> rowid,
+});
+typedef $$NoticesTableUpdateCompanionBuilder = NoticesCompanion Function({
+  Value<String> id,
+  Value<String> kind,
+  Value<String> title,
+  Value<String> body,
+  Value<String?> picture,
+  Value<String?> link,
+  Value<MediaType?> mediaType,
+  Value<int?> mediaId,
+  Value<DateTime> at,
+  Value<bool> seen,
+  Value<int> rowid,
+});
+
+class $$NoticesTableFilterComposer
+    extends Composer<_$AppDatabase, $NoticesTable> {
+  $$NoticesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get picture => $composableBuilder(
+    column: $table.picture,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get link => $composableBuilder(
+    column: $table.link,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<MediaType?, MediaType, String> get mediaType =>
+      $composableBuilder(
+        column: $table.mediaType,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<int> get mediaId => $composableBuilder(
+    column: $table.mediaId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get at => $composableBuilder(
+    column: $table.at,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get seen => $composableBuilder(
+    column: $table.seen,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$NoticesTableOrderingComposer
+    extends Composer<_$AppDatabase, $NoticesTable> {
+  $$NoticesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get picture => $composableBuilder(
+    column: $table.picture,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get link => $composableBuilder(
+    column: $table.link,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get mediaType => $composableBuilder(
+    column: $table.mediaType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get mediaId => $composableBuilder(
+    column: $table.mediaId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get at => $composableBuilder(
+    column: $table.at,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get seen => $composableBuilder(
+    column: $table.seen,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$NoticesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $NoticesTable> {
+  $$NoticesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get body =>
+      $composableBuilder(column: $table.body, builder: (column) => column);
+
+  GeneratedColumn<String> get picture =>
+      $composableBuilder(column: $table.picture, builder: (column) => column);
+
+  GeneratedColumn<String> get link =>
+      $composableBuilder(column: $table.link, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<MediaType?, String> get mediaType =>
+      $composableBuilder(column: $table.mediaType, builder: (column) => column);
+
+  GeneratedColumn<int> get mediaId =>
+      $composableBuilder(column: $table.mediaId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get at =>
+      $composableBuilder(column: $table.at, builder: (column) => column);
+
+  GeneratedColumn<bool> get seen =>
+      $composableBuilder(column: $table.seen, builder: (column) => column);
+}
+
+class $$NoticesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $NoticesTable,
+          StoredNotice,
+          $$NoticesTableFilterComposer,
+          $$NoticesTableOrderingComposer,
+          $$NoticesTableAnnotationComposer,
+          $$NoticesTableCreateCompanionBuilder,
+          $$NoticesTableUpdateCompanionBuilder,
+          (
+            StoredNotice,
+            BaseReferences<_$AppDatabase, $NoticesTable, StoredNotice>,
+          ),
+          StoredNotice,
+          PrefetchHooks Function()
+        > {
+  $$NoticesTableTableManager(_$AppDatabase db, $NoticesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$NoticesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$NoticesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$NoticesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String> body = const Value.absent(),
+                Value<String?> picture = const Value.absent(),
+                Value<String?> link = const Value.absent(),
+                Value<MediaType?> mediaType = const Value.absent(),
+                Value<int?> mediaId = const Value.absent(),
+                Value<DateTime> at = const Value.absent(),
+                Value<bool> seen = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => NoticesCompanion(
+                id: id,
+                kind: kind,
+                title: title,
+                body: body,
+                picture: picture,
+                link: link,
+                mediaType: mediaType,
+                mediaId: mediaId,
+                at: at,
+                seen: seen,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String kind,
+                required String title,
+                required String body,
+                Value<String?> picture = const Value.absent(),
+                Value<String?> link = const Value.absent(),
+                Value<MediaType?> mediaType = const Value.absent(),
+                Value<int?> mediaId = const Value.absent(),
+                required DateTime at,
+                Value<bool> seen = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => NoticesCompanion.insert(
+                id: id,
+                kind: kind,
+                title: title,
+                body: body,
+                picture: picture,
+                link: link,
+                mediaType: mediaType,
+                mediaId: mediaId,
+                at: at,
+                seen: seen,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$NoticesTable, StoredNotice>(table),
+                  BaseReferences<_$AppDatabase, $NoticesTable, StoredNotice>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$NoticesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $NoticesTable,
+      StoredNotice,
+      $$NoticesTableFilterComposer,
+      $$NoticesTableOrderingComposer,
+      $$NoticesTableAnnotationComposer,
+      $$NoticesTableCreateCompanionBuilder,
+      $$NoticesTableUpdateCompanionBuilder,
+      (
+        StoredNotice,
+        BaseReferences<_$AppDatabase, $NoticesTable, StoredNotice>,
+      ),
+      StoredNotice,
+      PrefetchHooks Function()
+    >;
 typedef $$PreferencesTableCreateCompanionBuilder =
     PreferencesCompanion Function({
       required String key,
@@ -8724,6 +9637,8 @@ class $AppDatabaseManager {
       $$ReleaseMarksTableTableManager(_db, _db.releaseMarks);
   $$ReleasesTableTableManager get releases =>
       $$ReleasesTableTableManager(_db, _db.releases);
+  $$NoticesTableTableManager get notices =>
+      $$NoticesTableTableManager(_db, _db.notices);
   $$PreferencesTableTableManager get preferences =>
       $$PreferencesTableTableManager(_db, _db.preferences);
 }

@@ -56,6 +56,8 @@ class PreferencesNotifier extends Notifier<AppPreferences> {
   @override
   AppPreferences build() => ref.watch(initialPreferencesProvider);
 
+  AppPreferences get current => state;
+
   Future<void> set<T extends Object>(Setting<T> setting, T value) async {
     state = state.having(setting, value);
     final database = ref.read(databaseProvider);
@@ -67,6 +69,16 @@ class PreferencesNotifier extends Notifier<AppPreferences> {
             value: setting.encode(value),
           ),
         );
+  }
+
+  /// Goes back to asking all servers in the order of the list, also where
+  /// another one was chosen in the player.
+  Future<void> forgetServerChoices() async {
+    final database = ref.read(databaseProvider);
+    await (database.delete(
+      database.preferences,
+    )..where((t) => t.key.like('${Settings.server('').key}%'))).go();
+    await reload();
   }
 
   /// Everything back to how it was, but for what belongs to this device or to

@@ -14,12 +14,21 @@ import '../../core/widgets/message_view.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/page_header.dart';
 import '../../core/widgets/remote_image.dart';
+import 'clear_history.dart';
 
-class HistoryPage extends ConsumerWidget {
+class HistoryPage extends ConsumerStatefulWidget {
   const HistoryPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => PageColumn(
+  ConsumerState<HistoryPage> createState() => _HistoryPageState();
+}
+
+class _HistoryPageState extends ConsumerState<HistoryPage> {
+  /// Null for both.
+  MediaType? _type;
+
+  @override
+  Widget build(BuildContext context) => PageColumn(
     child: Column(
       children: [
         PageHeader(
@@ -28,6 +37,12 @@ class HistoryPage extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             spacing: 10,
             children: [
+              if (ref.watch(historyProvider).value?.isNotEmpty ?? false)
+                FloatingIconButton(
+                  icon: Icons.delete_sweep_rounded,
+                  label: 'Clear history',
+                  onTap: () => showClearHistory(context, ref, type: _type),
+                ),
               FloatingIconButton(
                 icon: Icons.insights_rounded,
                 label: 'Statistics',
@@ -41,9 +56,31 @@ class HistoryPage extends ConsumerWidget {
             ],
           ),
         ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(gutter, 0, gutter, 4),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: PillSwitch<MediaType?>(
+              options: const {
+                null: 'All',
+                MediaType.anime: 'Anime',
+                MediaType.manga: 'Manga',
+              },
+              value: _type,
+              onChanged: (type) => setState(() => _type = type),
+            ),
+          ),
+        ),
         Expanded(
           child: AsyncView(
-            value: ref.watch(historyProvider),
+            value: ref
+                .watch(historyProvider)
+                .whenData(
+                  (items) => [
+                    for (final item in items)
+                      if (_type == null || item.title.type == _type) item,
+                  ],
+                ),
             data: (items) => items.isEmpty
                 ? const MessageView(
                     icon: Icons.history,
@@ -150,9 +187,18 @@ class _HistoryRow extends ConsumerWidget {
                   tooltip: 'Remove from history',
                   icon: const Icon(Icons.close_rounded),
                   color: theme.colorScheme.onSurfaceVariant,
-                  onPressed: () => ref
-                      .read(libraryRepositoryProvider)
-                      .removeFromHistory(title.key),
+                  onPressed: () async {
+                    final library = ref.read(libraryRepositoryProvider);
+                    final rows = await library.removeFromHistory(title.key);
+                    if (context.mounted) {
+                      offerUndo(
+                        context,
+                        library,
+                        '${title.name} removed',
+                        rows,
+                      );
+                    }
+                  },
                 ),
                 const SizedBox(width: 6),
               ],

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/log/app_log.dart';
+import '../core/net/names.dart';
 import '../core/preferences/preferences.dart';
 import '../features/privacy/lock_gate.dart';
 import 'router.dart';
@@ -25,6 +26,12 @@ class HoshiApp extends ConsumerWidget {
         on,
       ) {
         AppLog.instance.requests = on;
+      })
+      ..listen(preferencesProvider.select((p) => p.get(Settings.nameLookup)), (
+        _,
+        mode,
+      ) {
+        SiteNames.instance.mode = mode;
       });
     final (mode, look, accent, black, still) = ref.watch(
       preferencesProvider.select(

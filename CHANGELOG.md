@@ -3,6 +3,31 @@
 Each version's part of this file becomes its release notes, in the app and on
 GitHub. Write for the people who use the app.
 
+## 0.9.0
+
+- **A calendar**, from the top of Home. See which episodes and chapters come in the
+  next seven days, or from Monday to Monday, with their numbers. Tap a day to see
+  only that one, and choose anime, manga or both. Nobody announces chapters, so
+  Hoshi works out those dates from when the last ones came.
+- **Play on a TV.** The new button in the player finds Chromecast and DLNA televisions
+  in your Wi-Fi. Your phone becomes the remote, the next episode follows, and your
+  place is kept. The video goes through your phone, so leave it on.
+- **Your files know your list.** Manga on your device are matched with your list.
+  Chapters you have read are greyed out, and reading goes on after them. If Hoshi
+  chose the wrong title, or there is none, say so on its page.
+- **Servers**, a new page in Settings. Switch servers on and off, choose which to try
+  first and which languages you want. DNS over HTTPS helps when your provider does
+  not let you find a site.
+- **More notifications, each with its own switch.** Announcements from AniList, such as
+  new seasons, replies and likes, news from MyAnimeList about your titles or all of
+  them, and downloads with their progress. Announcements are off until you choose
+  them, under Settings → Notifications.
+- **Better backups.** Choose what to back up and what to restore. Hoshi also makes a
+  backup every week and before each restore. See Settings → Data and storage.
+- **Clear your history** from the History page: anime, manga or both, of the last hour,
+  day, week or all of it. What you finished can stay marked, and you can undo it.
+  History also has a switch for anime and manga.
+
 ## 0.8.0
 
 - **A search page of its own**, from Home and Discover. Filter by genre, theme,

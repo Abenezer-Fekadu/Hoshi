@@ -12,6 +12,8 @@ export 'src/exceptions.dart';
 export 'src/list_file.dart';
 export 'src/media.dart';
 export 'src/myanimelist/myanimelist.dart';
+export 'src/myanimelist/news.dart' show MyAnimeListNews;
+export 'src/notices.dart';
 export 'src/progress_rules.dart';
 export 'src/search.dart';
 export 'src/tracker.dart';

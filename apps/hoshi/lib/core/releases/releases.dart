@@ -13,11 +13,13 @@ import 'package:workmanager/workmanager.dart';
 import '../database/database.dart';
 import '../downloads/downloads.dart' show networkCheckProvider;
 import '../log/app_log.dart';
+import '../net/names.dart';
 import '../preferences/preferences.dart';
 import '../providers.dart';
 import '../sources/source_providers.dart';
 import '../tracking/catalogue_providers.dart';
 import '../tracking/my_list.dart';
+import 'notices.dart';
 import 'notifications.dart';
 import 'release_check.dart';
 
@@ -119,6 +121,7 @@ void releaseWorker() => Workmanager().executeTask((_, _) async {
     ..requests = preferences.get(Settings.logRequests)
     ..keep = preferences.get(Settings.keepLog)
     ..listen();
+  SiteNames.instance.mode = preferences.get(Settings.nameLookup);
   final container = ProviderContainer(
     retry: (_, _) => null,
     overrides: [
@@ -151,13 +154,15 @@ Future<CheckResult> checkForReleases(
     preferences: read(preferencesProvider),
   );
   final found = await check.run();
+  final notices = await checkForNotices(read);
   final result = CheckResult(
     DateTime.now(),
-    found: found.length,
-    failed: check.failed,
+    found: found.length + notices.found.length,
+    failed: check.failed + notices.failed,
   );
   debugPrint(
-    'Checked for releases: ${found.length} new, ${check.failed} failed',
+    'Checked for releases: ${found.length} new, ${notices.found.length} '
+    'announced, ${result.failed} failed',
   );
   await read(preferencesProvider.notifier).set(Settings.lastCheck, '$result');
   await (database.delete(database.releases)..where(
@@ -168,11 +173,18 @@ Future<CheckResult> checkForReleases(
       .go();
   try {
     await read(notificationsProvider).show(found);
+    await read(notificationsProvider).showNotices(notices.found);
   } on Object catch (error) {
     debugPrint('The notification could not be shown: $error');
   }
   return result;
 }
+
+/// Whether the person wants to be told about anything that has to be looked
+/// for.
+bool wantsChecks(AppPreferences preferences) =>
+    MediaType.values.any((t) => preferences.get(Settings.notify(t))) ||
+    wantsNotices(preferences);
 
 /// Whether it is looking right now. Watched by the app's frame, which keeps
 /// everything about releases going.
@@ -192,6 +204,7 @@ class ReleaseKeeper extends Notifier<bool> {
         ))
           type,
     ];
+    final on = ref.watch(preferencesProvider.select(wantsChecks));
     final hours = ref.watch(
       preferencesProvider.select((p) => p.get(Settings.notifyEvery)),
     );
@@ -199,13 +212,13 @@ class ReleaseKeeper extends Notifier<bool> {
       preferencesProvider.select((p) => p.get(Settings.notifyWifiOnly)),
     );
     final work = ref.watch(backgroundWorkProvider);
-    (wanted.isEmpty
+    (!on
             ? work.cancel()
             : work.schedule(Duration(hours: hours.round()), wifiOnly: wifiOnly))
         .catchError(
           (Object error) => debugPrint('Checks are not planned: $error'),
         );
-    if (wanted.isEmpty) return false;
+    if (!on) return false;
     for (final type in wanted) {
       ref.listen(myListProvider(type), (_, list) {
         if (!list.isLoading && list.hasValue) _follow(type, list.value);
@@ -253,7 +266,7 @@ class ReleaseKeeper extends Notifier<bool> {
   /// found something that this side does not know of.
   Future<void> resumed() async {
     final db = ref.read(databaseProvider);
-    db.markTablesUpdated([db.releases]);
+    db.markTablesUpdated([db.releases, db.notices]);
     final stored = await (db.select(
       db.preferences,
     )..where((t) => t.key.equals(Settings.lastCheck.key))).getSingleOrNull();
@@ -269,9 +282,7 @@ class ReleaseKeeper extends Notifier<bool> {
 
   Future<void> checkIfDue() async {
     final preferences = ref.read(preferencesProvider);
-    if (!MediaType.values.any((t) => preferences.get(Settings.notify(t)))) {
-      return;
-    }
+    if (!wantsChecks(preferences)) return;
     final last = CheckResult.parse(preferences.get(Settings.lastCheck));
     final every = Duration(
       hours: preferences.get(Settings.notifyEvery).round(),
@@ -298,6 +309,14 @@ class ReleaseKeeper extends Notifier<bool> {
     final db = ref.read(databaseProvider);
     await (db.update(db.releases)..where((t) => t.seen.not())).write(
       const ReleasesCompanion(seen: Value(true)),
+    );
+    await ref.read(notificationsProvider).clear();
+  }
+
+  Future<void> markNoticesSeen() async {
+    final db = ref.read(databaseProvider);
+    await (db.update(db.notices)..where((t) => t.seen.not())).write(
+      const NoticesCompanion(seen: Value(true)),
     );
     await ref.read(notificationsProvider).clear();
   }

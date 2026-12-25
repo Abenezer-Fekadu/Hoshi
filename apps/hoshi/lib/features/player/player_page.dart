@@ -10,6 +10,7 @@ import 'package:media_kit_video/media_kit_video.dart'
 import 'package:source_api/source_api.dart';
 
 import '../../app/theme.dart';
+import '../../core/cast/tv.dart';
 import '../../core/downloads/downloads.dart';
 import '../../core/library_repository.dart';
 import '../../core/preferences/preferences.dart';
@@ -18,6 +19,9 @@ import '../../core/sources/open_unit.dart';
 import '../../core/sources/source_providers.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/page_shortcuts.dart';
+import '../cast/cast_controller.dart';
+import '../cast/tv_page.dart';
+import '../cast/tv_sheet.dart';
 import 'desktop_engine.dart';
 import 'episode_playlist.dart';
 
@@ -33,6 +37,9 @@ class PlayerPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final open = ref.watch(openUnitProvider((title: titleKey, unitId: unitId)));
+    final (onTv, lost) = ref.watch(
+      castProvider.select((cast) => (cast.tv != null, cast.lost)),
+    );
     return Theme(
       data: buildTheme(
         Brightness.dark,
@@ -44,7 +51,11 @@ class PlayerPage extends ConsumerWidget {
         appBar: open.hasValue ? null : AppBar(backgroundColor: Colors.black),
         body: AsyncView(
           value: open,
-          data: (open) => _Player(open: open),
+          data: (open) => onTv
+              ? TvPage(open: open)
+              : lost != null
+              ? _Lost(lost)
+              : _Player(open: open, index: _indexFrom(ref, open)),
           onRetry: () => ref
             ..invalidate(sourceProvider(titleKey.sourceId))
             ..invalidate(detailsProvider(titleKey)),
@@ -54,10 +65,53 @@ class PlayerPage extends ConsumerWidget {
   }
 }
 
+/// Asks before the sound begins on this device.
+class _Lost extends ConsumerWidget {
+  const _Lost(this.tv);
+
+  final Tv tv;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => SafeArea(
+    child: Stack(
+      children: [
+        const BackButton(),
+        MessageView(
+          icon: Icons.tv_off_rounded,
+          title: '${tv.name} is gone',
+          message: 'It was switched off, or the connection broke.',
+          action: Wrap(
+            spacing: 12,
+            children: [
+              FilledButton(
+                onPressed: ref.read(castProvider.notifier).acceptLoss,
+                child: const Text('Play here'),
+              ),
+              OutlinedButton(
+                onPressed: () => showTvSheet(context),
+                child: const Text('Find it again'),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// The TV may have gone on to a later episode in the meantime.
+int _indexFrom(WidgetRef ref, OpenUnit open) {
+  final last = ref.read(castProvider.notifier).takeLast();
+  return last != null && last.key == open.key ? last.index : open.index;
+}
+
 class _Player extends ConsumerStatefulWidget {
-  const _Player({required this.open});
+  const _Player({required this.open, required this.index});
 
   final OpenUnit open;
+
+  /// The episode to begin with.
+  final int index;
 
   @override
   ConsumerState<_Player> createState() => _PlayerState();
@@ -70,20 +124,10 @@ class _PlayerState extends ConsumerState<_Player> {
   late final _downloads = ref.read(downloadServiceProvider);
   late final _watchedAt = ref.read(preferencesProvider).get(Settings.watchedAt);
 
-  late final _playlist = EpisodePlaylist(
-    titleKey: widget.open.key,
-    details: widget.open.details,
-    source: () => ref.read(sourceProvider(widget.open.key.sourceId).future),
-    library: _library,
-    client: ref.read(httpClientProvider),
-    downloaded: (unitId) => _downloads.streams((
-      sourceId: widget.open.key.sourceId,
-      unitId: unitId,
-    )),
-    showSubtitles: ref.read(preferencesProvider).get(Settings.subtitles),
-    beginWith: ref.read(preferencesProvider).get(Settings.videoQuality),
-    audio: ref.read(preferencesProvider).get(Settings.audio),
-    serverLabel: ref.read(preferencesProvider).get(_serverSetting),
+  late final _playlist = EpisodePlaylist.forTitle(
+    ref.read,
+    widget.open.key,
+    widget.open.details,
   );
 
   late final _serverSetting = Settings.server(widget.open.key.sourceId);
@@ -105,7 +149,7 @@ class _PlayerState extends ConsumerState<_Player> {
     )..addListener(_noteStatus);
     final speed = ref.read(preferencesProvider).get(Settings.speed);
     if (speed != 1) unawaited(_lumen.setRate(speed));
-    unawaited(_lumen.openAll(_playlist.items, index: widget.open.index));
+    unawaited(_lumen.openAll(_playlist.items, index: widget.index));
   }
 
   @override
@@ -263,6 +307,24 @@ class _PlayerState extends ConsumerState<_Player> {
     _reopen();
   }
 
+  /// Goes on where the video is here. The page then becomes the remote.
+  Future<void> _cast() async {
+    if (_lumen.video?.value.isPlaying ?? false) _lumen.toggle();
+    final item = _playlist.items[_lumen.index];
+    final position = _lumen.video?.value.position ?? Duration.zero;
+    if (position > Duration.zero) _save(item, position, _lumen.duration);
+    if (_fullscreen) await _toggleFullscreen();
+    if (!mounted) return;
+    // This page is gone as soon as a TV is linked.
+    final cast = ref.read(castProvider.notifier)
+      ..pending = (
+        key: widget.open.key,
+        index: _lumen.index,
+        from: position > Duration.zero ? position : null,
+      );
+    if (await showTvSheet(context) == null) cast.pending = null;
+  }
+
   Future<void> _toggleFullscreen() async {
     setState(() => _fullscreen = !_fullscreen);
     await (_fullscreen
@@ -296,6 +358,12 @@ class _PlayerState extends ConsumerState<_Player> {
           fullPage: true,
           onClose: _leave,
           bottomActions: [
+            LumenButton(
+              _lumen,
+              icon: Icons.cast_rounded,
+              label: 'Play on a TV',
+              onPressed: _cast,
+            ),
             _VersionButton(
               controller: _lumen,
               playlist: _playlist,

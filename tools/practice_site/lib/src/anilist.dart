@@ -118,6 +118,74 @@ class PracticeAniList {
       return {'Media': media.details(v['id']! as int)};
     }
 
+    if (query.contains('notifications(')) {
+      int ago(int hours) =>
+          DateTime.now()
+              .subtract(Duration(hours: hours))
+              .millisecondsSinceEpoch ~/
+          1000;
+      return {
+        'Page': {
+          'notifications': [
+            {
+              '__typename': 'RelatedMediaAdditionNotification',
+              'id': 903,
+              'context': ' was recently added to the site.',
+              'createdAt': ago(3),
+              'media': {
+                ...media.card(8),
+                'siteUrl': 'https://anilist.co/anime/8',
+              },
+            },
+            {
+              '__typename': 'ActivityLikeNotification',
+              'id': 902,
+              'context': ' liked your activity.',
+              'createdAt': ago(20),
+              'activityId': 77,
+              'user': {
+                'name': 'Mika',
+                'siteUrl': 'https://anilist.co/user/Mika',
+                'avatar': {'large': null},
+              },
+            },
+          ],
+        },
+      };
+    }
+    if (query.contains('airingSchedules')) {
+      final only = v['only'] as List?;
+      final found = [
+        for (final MapEntry(key: id, value: (type, _)) in _titles.entries)
+          if (type == 'ANIME' && (only == null || only.contains(id)))
+            if (media.card(id) case {
+              'nextAiringEpisode': {
+                'episode': final int episode,
+                'airingAt': final int first,
+              },
+              'episodes': final int count,
+            })
+              // Every week another one, for as long as the title goes on.
+              for (var step = -1; step < 2; step++)
+                if (first + step * 7 * 86400 case final at
+                    when at > (v['from']! as int) &&
+                        at < (v['to']! as int) &&
+                        (step < 1 || episode < count))
+                  {
+                    'episode': episode + step,
+                    'airingAt': at,
+                    'media': {...media.card(id), 'isAdult': false},
+                  },
+      ];
+      return {
+        for (final page in RegExp(r'(p\d+): Page').allMatches(query))
+          page[1]!: {
+            'pageInfo': {'hasNextPage': false},
+            'airingSchedules': page[1] == 'p1' ? found : const <Object>[],
+          },
+      };
+    }
+
     final ids = [
       for (final MapEntry(:key, :value) in _titles.entries)
         if (value.$1 == v['type']) key,

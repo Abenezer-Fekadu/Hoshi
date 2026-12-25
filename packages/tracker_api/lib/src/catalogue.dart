@@ -37,6 +37,15 @@ class CreditPage {
   final bool hasNextPage;
 }
 
+/// One episode and the moment it is shown for the first time.
+class Airing {
+  const Airing(this.media, this.episode, this.at);
+
+  final CatalogMedia media;
+  final int episode;
+  final DateTime at;
+}
+
 /// A place to find anime and manga. Works without signing in. Every method
 /// throws [TrackerException] on failure, and nothing else.
 abstract interface class Catalogue {
@@ -63,6 +72,10 @@ abstract interface class Catalogue {
 
   /// Titles by their own numbers here. Unknown ones are left out.
   Future<List<CatalogMedia>> byIds(MediaType type, List<int> ids);
+
+  /// The episodes that come out from [from] until [to], first one first. With
+  /// [only], those of the titles with these numbers.
+  Future<List<Airing>> airing(DateTime from, DateTime to, {List<int>? only});
 
   Future<CatalogDetails> details(int id);
 

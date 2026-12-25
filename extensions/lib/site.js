@@ -427,6 +427,7 @@ const defineSite = (() => {
               id: server,
               name: text(read(node, section.name, context)) ?? `Server ${index + 1}`,
               audio: audio && (audio.match(/dub|raw|sub/) ?? [])[0],
+              language: text(read(node, section.language, context)),
             }] : [];
           });
         };

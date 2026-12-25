@@ -24,7 +24,8 @@
     "items": ".servers button",
     "id": "@data-player",
     "name": "",
-    "audio": "@data-audio"
+    "audio": "@data-audio",
+    "language": "@data-lang"
   },
   "streams": {
     "url": "{server}",

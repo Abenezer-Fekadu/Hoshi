@@ -8,7 +8,11 @@
 		<true/>
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Hoshi connects to sites on your local network only if you add one.</string>
+	<string>Hoshi looks for TVs when you ask it to, and connects to sites on your local network if you add one.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_googlecast._tcp</string>
+	</array>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

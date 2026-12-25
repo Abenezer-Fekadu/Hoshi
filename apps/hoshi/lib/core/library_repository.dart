@@ -94,18 +94,21 @@ class LibraryRepository {
           .map((rows) => {for (final row in rows) row.unitId: row});
 
   Stream<List<HistoryItem>> watchHistory() {
-    final query = _db.select(_db.progress).join([
-      innerJoin(
-        _db.titles,
-        _db.titles.sourceId.equalsExp(_db.progress.sourceId) &
-            _db.titles.entryId.equalsExp(_db.progress.entryId),
-      ),
-      leftOuterJoin(
-        _db.links,
-        _db.links.sourceId.equalsExp(_db.progress.sourceId) &
-            _db.links.entryId.equalsExp(_db.progress.entryId),
-      ),
-    ])..orderBy([OrderingTerm.desc(_db.progress.updatedAt)]);
+    final query =
+        _db.select(_db.progress).join([
+            innerJoin(
+              _db.titles,
+              _db.titles.sourceId.equalsExp(_db.progress.sourceId) &
+                  _db.titles.entryId.equalsExp(_db.progress.entryId),
+            ),
+            leftOuterJoin(
+              _db.links,
+              _db.links.sourceId.equalsExp(_db.progress.sourceId) &
+                  _db.links.entryId.equalsExp(_db.progress.entryId),
+            ),
+          ])
+          ..where(_db.progress.updatedAt.isBiggerThanValue(_longAgo))
+          ..orderBy([OrderingTerm.desc(_db.progress.updatedAt)]);
     return query.watch().map((rows) {
       final latest = <(String, String), HistoryItem>{};
       for (final row in rows) {
@@ -259,10 +262,54 @@ class LibraryRepository {
     _db.progress,
   )..where((t) => _isProgressOf(t, key) & t.unitId.equals(unitId))).go();
 
-  Future<void> removeFromHistory(TitleKey key) =>
-      (_db.delete(_db.progress)..where((t) => _isProgressOf(t, key))).go();
+  /// When something was finished that is not in the history any more.
+  static final _longAgo = DateTime.fromMillisecondsSinceEpoch(0);
 
-  Future<void> clearHistory() => _db.delete(_db.progress).go();
+  Future<List<UnitProgress>> removeFromHistory(TitleKey key) async {
+    final rows = await (_db.select(
+      _db.progress,
+    )..where((t) => _isProgressOf(t, key))).get();
+    await _forget(rows, keepFinished: false);
+    return rows;
+  }
+
+  /// Forgets what was opened [since] then, or all of it. With [keepFinished],
+  /// episodes and chapters stay marked as finished, without saying when that
+  /// was. Returns what [putBack] needs to undo it.
+  Future<List<UnitProgress>> clearHistory({
+    MediaType? type,
+    DateTime? since,
+    bool keepFinished = false,
+  }) async {
+    final query = _db.select(_db.progress).join([
+      leftOuterJoin(
+        _db.titles,
+        _db.titles.sourceId.equalsExp(_db.progress.sourceId) &
+            _db.titles.entryId.equalsExp(_db.progress.entryId),
+      ),
+    ]);
+    if (type != null) query.where(_db.titles.type.equalsValue(type));
+    if (since != null) {
+      query.where(_db.progress.updatedAt.isBiggerOrEqualValue(since));
+    }
+    final rows = await query.map((row) => row.readTable(_db.progress)).get();
+    await _forget(rows, keepFinished: keepFinished);
+    return rows;
+  }
+
+  Future<void> _forget(List<UnitProgress> rows, {required bool keepFinished}) =>
+      _db.batch((batch) {
+        for (final row in rows) {
+          if (keepFinished && row.completed) {
+            batch.replace(_db.progress, row.copyWith(updatedAt: _longAgo));
+          } else {
+            batch.delete(_db.progress, row);
+          }
+        }
+      });
+
+  Future<void> putBack(List<UnitProgress> rows) =>
+      _db.batch((batch) => batch.insertAllOnConflictUpdate(_db.progress, rows));
 
   Expression<bool> _isTitle($TitlesTable t, TitleKey key) =>
       t.sourceId.equals(key.sourceId) & t.entryId.equals(key.entryId);

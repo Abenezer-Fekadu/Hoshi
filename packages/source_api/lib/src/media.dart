@@ -79,6 +79,7 @@ class MediaUnit {
     required this.id,
     required this.title,
     this.number,
+    this.volume,
     this.publishedAt,
   });
 
@@ -89,6 +90,7 @@ class MediaUnit {
       id: json.string('id'),
       title: json.string('title'),
       number: json.numberOrNull('number'),
+      volume: json.numberOrNull('volume'),
       publishedAt: date == null ? null : DateTime.tryParse(date),
     );
   }
@@ -98,6 +100,9 @@ class MediaUnit {
 
   /// A double because "chapter 10.5" is common.
   final double? number;
+
+  /// The volume it is, or is part of.
+  final double? volume;
   final DateTime? publishedAt;
 }
 
@@ -170,7 +175,12 @@ enum VideoAudio {
 /// A place that hosts an episode. Its [VideoStream]s are asked for only once
 /// it is chosen, because each place usually costs a request or two.
 class VideoServer {
-  const VideoServer({required this.id, required this.name, this.audio});
+  const VideoServer({
+    required this.id,
+    required this.name,
+    this.audio,
+    this.language,
+  });
 
   factory VideoServer.fromJson(Object? value) {
     final json = asJson(value, 'server');
@@ -178,6 +188,7 @@ class VideoServer {
       id: json.string('id'),
       name: json.string('name'),
       audio: VideoAudio.values.asNameMap()[json['audio']],
+      language: json.stringOrNull('language')?.toLowerCase(),
     );
   }
 
@@ -185,6 +196,10 @@ class VideoServer {
   final String id;
   final String name;
   final VideoAudio? audio;
+
+  /// The code of what is spoken or, when subtitled, written. Null when the
+  /// site does not say.
+  final String? language;
 
   String get label => audio == null ? name : '$name, ${audio!.label}';
 }

@@ -92,6 +92,7 @@ class LocalSource implements MediaSource {
             id: unit.id,
             title: unit.title,
             number: unit.number,
+            volume: unit.volume,
             publishedAt: unit.modified.millisecondsSinceEpoch == 0
                 ? null
                 : unit.modified,

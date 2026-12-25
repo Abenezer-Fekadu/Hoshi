@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hoshi/core/database/database.dart';
+import 'package:hoshi/core/releases/next_chapter.dart';
 import 'package:hoshi/features/details/unit_outline.dart';
 import 'package:source_api/source_api.dart';
 
@@ -61,7 +62,7 @@ void main() {
         progress: progress,
         bookmarks: {'1', '2'},
         downloads: const {},
-        tracked: 1,
+        tracked: (units: 1, volumes: 0),
       ))
         unit.id,
     ];

@@ -6,13 +6,17 @@ import 'package:tracker_api/tracker_api.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/router.dart';
+import '../../app/theme.dart';
+import '../../core/database/database.dart';
 import '../../core/library_repository.dart';
+import '../../core/local/list_match.dart';
 import '../../core/local/local_library.dart';
 import '../../core/local/local_source.dart';
 import '../../core/sources/source_providers.dart';
 import '../../core/tracking/catalogue_providers.dart';
 import '../../core/tracking/links.dart';
 import '../../core/tracking/my_list.dart';
+import '../../core/tracking/tracked.dart';
 import '../../core/widgets/cover_flight.dart';
 import '../../core/widgets/expandable_text.dart';
 import '../../core/widgets/floating.dart';
@@ -36,14 +40,12 @@ class DetailsPage extends ConsumerWidget {
     final value = ref.watch(detailsProvider(titleKey));
     final details = value.value;
     final link = ref.watch(linkProvider(titleKey)).value;
-    final tracked = link == null
-        ? 0
-        : ref
-                  .watch(
-                    listEntryProvider((type: link.type, id: link.anilistId)),
-                  )
-                  ?.progress ??
-              0;
+    final local = titleKey.sourceId == localSourceId;
+    if (local) ref.watch(localMatcherProvider);
+    final entry = link == null
+        ? null
+        : ref.watch(listEntryProvider((type: link.type, id: link.anilistId)));
+    final tracked = trackedBy(entry);
     // Only a page with nothing at all to show is replaced by the error.
     final error = details == null && !value.isLoading ? value.error : null;
     final webUrl = details?.webUrl;
@@ -80,7 +82,7 @@ class DetailsPage extends ConsumerWidget {
         FloatingIconButton(
           icon: Icons.refresh_rounded,
           label: 'Refresh',
-          onTap: () => titleKey.sourceId == localSourceId
+          onTap: () => local
               ? ref.read(localLibraryProvider.notifier).scan().ignore()
               : ref.invalidate(detailsProvider(titleKey)),
         ),
@@ -108,6 +110,18 @@ class DetailsPage extends ConsumerWidget {
             ],
           ),
         ),
+        if (local && details != null)
+          SliverToBoxAdapter(
+            child: _OnList(
+              link: link,
+              entry: entry,
+              onChoose: () => _link(context, ref, details),
+              onRemove: () => ref
+                  .read(localMatchesProvider)
+                  .remove(titleKey.entryId)
+                  .ignore(),
+            ),
+          ),
         if (details == null)
           const UnitListSkeleton()
         else
@@ -132,7 +146,7 @@ class DetailsPage extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     MediaDetails details,
-    int tracked,
+    Tracked tracked,
   ) {
     final next = nextUnit(
       titleKey.type,
@@ -198,3 +212,91 @@ class DetailsPage extends ConsumerWidget {
 IconData unitIcon(MediaType type) => type == MediaType.manga
     ? Icons.menu_book_rounded
     : Icons.play_arrow_rounded;
+
+/// Which title of the person's list some files are, because that decides which
+/// chapters count as read.
+class _OnList extends ConsumerWidget {
+  const _OnList({
+    required this.link,
+    required this.entry,
+    required this.onChoose,
+    required this.onRemove,
+  });
+
+  final TitleLink? link;
+  final ListEntry? entry;
+  final VoidCallback onChoose;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final link = this.link, entry = this.entry;
+    final colors = Theme.of(context).colorScheme;
+    final name = link == null
+        ? null
+        : ref.watch(
+            myListProvider(link.type).select((list) {
+              final media = list.value
+                  ?.where((item) => item.media.ids.anilist == link.anilistId)
+                  .firstOrNull
+                  ?.media;
+              return media == null ? null : ref.read(titleOfProvider)(media);
+            }),
+          );
+    final String title;
+    final String subtitle;
+    if (link == null) {
+      title = 'Match with your list';
+      subtitle = 'Then chapters you have read there are grey here';
+    } else if (entry == null) {
+      title = 'Linked, but not on your list';
+      subtitle = 'Reading here adds nothing until it is';
+    } else {
+      title = 'On your list as ${name ?? 'this title'}';
+      subtitle = [
+        if (entry.progress > 0) 'Read up to chapter ${entry.progress}',
+        if (entry.volumes > 0)
+          '${entry.progress > 0 ? 'v' : 'Read up to v'}olume ${entry.volumes}',
+        if (entry.progress == 0 && entry.volumes == 0) 'Nothing read yet',
+      ].join(', ');
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(gutter, 22, gutter, 0),
+      child: Card(
+        child: ListTile(
+          contentPadding: const EdgeInsets.only(left: 20, right: 8),
+          leading: Icon(
+            link == null ? Icons.add_link_rounded : Icons.stars_rounded,
+            color: colors.primary,
+          ),
+          title: Text(
+            title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          subtitle: Text(subtitle),
+          onTap: link == null
+              ? onChoose
+              : () => context.push(Routes.media(link.type, link.anilistId)),
+          trailing: link == null
+              ? null
+              : PopupMenuButton<VoidCallback>(
+                  tooltip: 'Change the match',
+                  onSelected: (action) => action(),
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      value: onChoose,
+                      child: const Text('Choose another title'),
+                    ),
+                    PopupMenuItem(
+                      value: onRemove,
+                      child: const Text('It is none of them'),
+                    ),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+}

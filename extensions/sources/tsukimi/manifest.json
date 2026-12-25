@@ -1,9 +1,10 @@
 {
   "id": "tsukimi",
   "name": "Tsukimi",
-  "version": 2,
+  "version": 3,
   "changes": {
-    "2": "Now in English, French and Spanish, with a choice of servers. The quality is chosen in the player."
+    "2": "Now in English, French and Spanish, with a choice of servers. The quality is chosen in the player.",
+    "3": "Says which language a server is in."
   },
   "apiVersion": 1,
   "language": "all",

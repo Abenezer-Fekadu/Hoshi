@@ -4,6 +4,7 @@ import 'package:source_api/source_api.dart' show MediaType, RemoteFile;
 
 import '../catalogue.dart';
 import '../media.dart';
+import '../notices.dart';
 import '../search.dart';
 import '../tracker.dart';
 
@@ -14,6 +15,91 @@ CatalogPage parsePage(Object? value) {
     [for (final media in page.list('media')) parseMedia(media)],
     hasNextPage:
         info != null && asJson(info, 'pageInfo')['hasNextPage'] == true,
+  );
+}
+
+/// What is only for adults is left out, unless the person follows it.
+({List<Airing> airings, bool more}) parseAirings(
+  Map<String, Object?> data, {
+  required bool withAdult,
+}) {
+  final pages = [for (final page in data.values) asJson(page, 'page')];
+  return (
+    airings: [
+      for (final page in pages)
+        for (final value in page.list('airingSchedules'))
+          if (asJson(value, 'airing') case final json
+              when json['media'] != null &&
+                  (withAdult || (json['media'] as Map)['isAdult'] != true))
+            Airing(
+              parseMedia(json['media']),
+              _number(json, 'episode'),
+              DateTime.fromMillisecondsSinceEpoch(
+                _number(json, 'airingAt') * 1000,
+              ),
+            ),
+    ],
+    more:
+        pages.isNotEmpty &&
+        asJson(pages.last['pageInfo'], 'pageInfo')['hasNextPage'] == true,
+  );
+}
+
+List<Notice> parseNotices(Map<String, Object?> data) => [
+  for (final value in asJson(data['Page'], 'page').list('notifications'))
+    // Empty for a kind that did not exist when this was written.
+    if (value is Map && value['id'] != null)
+      ?_notice(asJson(value, 'notification')),
+];
+
+Notice? _notice(Json json) {
+  final id = 'anilist:${_number(json, 'id')}';
+  final at = DateTime.fromMillisecondsSinceEpoch(
+    _number(json, 'createdAt') * 1000,
+  );
+  // Such as " liked your activity." after somebody's name.
+  final context = (json.stringOrNull('context') ?? '').trim();
+  if (json['user'] case final user?) {
+    final by = asJson(user, 'user');
+    final thread = json['thread'] == null
+        ? null
+        : asJson(json['thread'], 'thread');
+    final activity = _int(json, 'activityId');
+    return Notice(
+      id: id,
+      kind: NoticeKind.people,
+      at: at,
+      title: '${by.stringOrNull('name') ?? 'Somebody'} $context',
+      text: thread?.stringOrNull('title') ?? '',
+      picture: _file(_object(by, 'avatar'), 'large'),
+      link: activity != null
+          ? Uri.parse('https://anilist.co/activity/$activity')
+          : (thread ?? by).httpUriOrNull('siteUrl'),
+    );
+  }
+  final media = json['media'] == null ? null : parseMedia(json['media']);
+  final gone = [
+    ?json.stringOrNull('deletedMediaTitle'),
+    ...json.strings('deletedMediaTitles'),
+  ].join(', ');
+  final title = media?.titles.of(TitleLanguage.english) ?? gone;
+  if (title.isEmpty) return null;
+  final reason = json.stringOrNull('reason')?.trim() ?? '';
+  final text = [if (gone.isNotEmpty && media != null) gone, context].join(' ');
+  return Notice(
+    id: id,
+    kind: NoticeKind.title,
+    at: at,
+    title: title,
+    text: [
+      if (text.isNotEmpty) '${text[0].toUpperCase()}${text.substring(1)}',
+      if (reason.isNotEmpty) reason,
+    ].join(' '),
+    picture: media?.cover,
+    link: json['media'] == null
+        ? null
+        : asJson(json['media'], 'media').httpUriOrNull('siteUrl'),
+    media: media,
   );
 }
 

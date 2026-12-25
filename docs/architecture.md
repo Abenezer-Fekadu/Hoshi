@@ -155,6 +155,26 @@ dependency_overrides:
 "Find subtitles online" is Lumen's. It sends the title to two public services of
 Stremio, and only when someone opens that search.
 
+## On a television
+
+`core/cast/tv.dart` is all that the rest of the app knows about televisions; behind it
+is `dart_cast`, which speaks Chromecast and DLNA. A television cannot send the headers
+that many sites ask for, so the video goes through this device, which has to stay on
+and in the same Wi-Fi. `CastController` finds the video as the player does, with the
+same order of servers, and saves progress. While a television is linked, `PlayerPage`
+shows `TvPage`, a remote control, instead of Lumen. On Android, `CastKeeper.kt` keeps
+the app running meanwhile.
+
+## Servers and names of sites
+
+`ServerChoice` in `core/sources/video_choice.dart` puts the servers of an episode in the
+person's order and leaves out what they switched off, by name, for every extension.
+Names are learned from episodes that were opened.
+
+`SiteNames` in `core/net/names.dart` finds the address of a site over HTTPS, always or
+only when the usual way fails. Everything that uses `newClient` goes through it. The
+players make connections of their own and do not.
+
 ## The person's own files
 
 `LocalSource` in `core/local` is a `MediaSource` like an extension, with the id
@@ -175,6 +195,10 @@ Stremio, and only when someone opens that search.
 A title is identified by the name of its folder and a chapter by its path below the
 chosen one, so progress survives moving the folder.
 
+`matchNames` in `list_match.dart` finds which title of the tracker's list a folder is,
+if only one has that name. Chapters and volumes that are read there are then shown as
+read (`isTracked`), without writing anything to the history.
+
 Solid RAR files larger than their dictionary (often 32 MB) and files with a
 password cannot be opened. On macOS, the folder has to be chosen again after a
 restart. On iPhones, files go into Hoshi's folder in the Files app.
@@ -190,6 +214,15 @@ restart. On iPhones, files go into Hoshi's folder in the Files app.
    `ReleaseMarks`. The first look at a title only takes note.
 3. What is new goes to `Releases`, which the bell on Home shows, and to
    `Notifications`.
+
+`NoticeBoard` in `tracker_api` is what a tracker has to tell; AniList has one.
+MyAnimeList does not offer notifications to apps, so `MyAnimeListNews` reads its public
+news. `checkForNotices` runs in the same round and keeps what it found in `Notices`.
+Something older than the setting is listed, but not announced.
+
+The calendar (`calendar.dart`) asks AniList for broadcasts. Nobody announces chapters,
+so `expectedNext` works out the next one from the dates of the last ones, which
+extensions are asked for once in some hours.
 
 On Android, WorkManager starts `releaseWorker` for this without a screen, in an
 isolate with a database connection of its own. Elsewhere, and while the app is open,
@@ -228,10 +261,18 @@ up after 15 seconds and tried again.
 tested. Totals come from the tracker's list; activity comes from the progress
 stored on this device, by the day each episode or chapter was last open.
 
+## The history
+
+The history is the `Progress` table, by when something was last open. Clearing it can
+keep what is finished: such rows get the time zero, which the history and the
+statistics by day leave out.
+
 ## Backup and privacy
 
 A backup (`core/backup`) is a file with the library, lists, history and
-settings. It leaves out accounts and downloads. While incognito is on, playing
+settings, or the `BackupPart`s that were chosen. It leaves out accounts and downloads.
+`KeptBackups` makes one by itself every week or day and before each restore, and keeps
+five in the app's own folder. While incognito is on, playing
 and reading leave nothing in the history or on the tracker; changes made by hand
 still count. Hiding the content and the lock are in
 `core/privacy` and, on Android, in `MainActivity`.
@@ -347,6 +388,8 @@ is the only store, and screens watch it, so a change appears everywhere.
   (`network_security_config.xml`).
 - Lumen cannot choose between audio languages inside a video on Linux and
   Windows.
+- Videos in the player do not use DNS over HTTPS.
+- Casting was only tried with a stand-in for a DLNA television.
 - Cookies are not kept between requests, so sites with a login do not work.
 - On desktops, the code of a tracker has to be pasted: the app cannot
   receive it by itself yet.

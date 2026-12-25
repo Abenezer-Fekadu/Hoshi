@@ -14,8 +14,13 @@ enum SettingsTopic {
   ),
   player(
     'Player',
-    'Skipping, speed, gestures, subtitles',
+    'Skipping, speed, TV, gestures, subtitles',
     Icons.play_circle_rounded,
+  ),
+  servers(
+    'Servers',
+    'Where episodes come from, languages, DNS',
+    Icons.dns_rounded,
   ),
   reader(
     'Reader',
@@ -35,7 +40,7 @@ enum SettingsTopic {
   tracking('Tracking', 'Your account and what it is told', Icons.sync_rounded),
   notifications(
     'Notifications',
-    'New episodes and chapters, how often',
+    'Releases, announcements, downloads',
     Icons.notifications_rounded,
   ),
   data(
