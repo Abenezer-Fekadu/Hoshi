@@ -107,7 +107,8 @@ Register the app once, as for AniList:
    secret, which an app cannot keep.
 3. Use `hoshi://myanimelist` as the **App Redirect URL**, and no other.
 4. Build with the client ID: set `MAL_CLIENT_ID` for `tools/build_apk.sh`, and
-   as a variable on GitHub for releases.
+   as a secret on GitHub for releases. MyAnimeList asks not to disclose it, so
+   keep it out of the project.
 
 On Windows, Linux and macOS, use a client of your own with
 `http://localhost/hoshi` as its redirect URL. The browser then ends on a page
@@ -164,7 +165,7 @@ Actions**:
 | `HOSHI_KEYSTORE_BASE64` | Secret | The signing key, as base64 |
 | `HOSHI_KEYSTORE_PASSWORD` | Secret | Its password |
 | `ANILIST_CLIENT_ID` | Variable | See [Connect AniList](#connect-anilist) |
-| `MAL_CLIENT_ID` | Variable | See [Connect MyAnimeList](#connect-myanimelist). Optional |
+| `MAL_CLIENT_ID` | Secret | See [Connect MyAnimeList](#connect-myanimelist). Optional |
 
 Keep a copy of the signing key somewhere safe and private. Android only installs
 an update signed with the same key, so without it nobody can update.
