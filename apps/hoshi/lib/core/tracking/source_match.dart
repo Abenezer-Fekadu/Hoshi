@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:source_api/source_api.dart';
 import 'package:tracker_api/tracker_api.dart';
 
+import '../local/local_library.dart';
+import '../local/local_source.dart';
 import '../preferences/preferences.dart';
 import '../sources/extension_service.dart';
 import '../sources/source_providers.dart';
@@ -9,7 +11,10 @@ import 'catalogue_providers.dart';
 import 'links.dart';
 import 'title_match.dart';
 
-/// The extensions that can be asked for anime or manga.
+final _localSource = InstalledExtension.builtIn(localManifest);
+
+/// The extensions that can be asked for anime or manga, and at the end the
+/// person's own files, if there are any.
 final sourcesForProvider = FutureProvider.autoDispose
     .family<List<InstalledExtension>, MediaType>((ref, type) async {
       final installed = await ref.watch(installedExtensionsProvider.future);
@@ -17,13 +22,19 @@ final sourcesForProvider = FutureProvider.autoDispose
         for (final extension in installed)
           if (extension.enabled && extension.manifest.types.contains(type))
             extension,
+        if (type == MediaType.manga &&
+            await ref.watch(
+              localLibraryProvider.selectAsync((l) => l.titles.isNotEmpty),
+            ))
+          _localSource,
       ];
     });
 
 typedef CatalogKey = ({MediaType type, int id});
 
 /// The extension to use for a title: the one chosen for it before, else the
-/// person's default, else the first. Null when none is installed.
+/// person's own files if it is there, else their default, else the first. Null
+/// when none is installed.
 final chosenSourceProvider = FutureProvider.autoDispose
     .family<InstalledExtension?, CatalogKey>((ref, key) async {
       final preferred = ref.watch(
@@ -31,12 +42,24 @@ final chosenSourceProvider = FutureProvider.autoDispose
       );
       final sources = await ref.watch(sourcesForProvider(key.type).future);
       final links = await ref.watch(linksOfProvider(key).future);
-      for (final id in [for (final link in links) link.sourceId, preferred]) {
-        for (final source in sources) {
-          if (source.id == id) return source;
+      InstalledExtension? find(String id) =>
+          sources.where((source) => source.id == id).firstOrNull;
+      for (final link in links) {
+        // The files may have been removed since.
+        if (link.sourceId == localSourceId &&
+            ref.watch(localLibraryProvider).value?.find(link.entryId) == null) {
+          continue;
+        }
+        if (find(link.sourceId) case final source?) return source;
+      }
+      if (find(localSourceId) case final local?) {
+        final match = (media: key, sourceId: localSourceId);
+        if (await ref.watch(sourceTitleProvider(match).future) != null) {
+          return local;
         }
       }
-      return sources.firstOrNull;
+      return find(preferred) ??
+          sources.where((source) => source.id != localSourceId).firstOrNull;
     });
 
 typedef MatchKey = ({CatalogKey media, String sourceId});

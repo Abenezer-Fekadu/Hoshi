@@ -36,6 +36,12 @@ class FakeTracker implements Tracker {
   final bool hasPrivateEntries;
 
   @override
+  Duration get pace => Duration.zero;
+
+  @override
+  bool listHasGaps = false;
+
+  @override
   String get name => 'Fake';
 
   @override

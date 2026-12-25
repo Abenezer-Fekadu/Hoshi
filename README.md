@@ -10,6 +10,9 @@ and Saikou.
 - **Extensions** supply the episodes and chapters. Each one is a small
   JavaScript file for one website, installed from inside the app. Hoshi comes
   with none, and offers three.
+- **Your own files**: CBZ, ZIP, CBR, RAR, CB7, 7Z, CBT, TAR and folders of pictures.
+- **MyAnimeList** as well, or instead. Copy a list from one to the other, or
+  export and import it as a file.
 - **Your list by hand**, too: status, progress, score, dates, notes and more.
 - **Lists of your own** on your device, for any title, with a Home you arrange.
 - **Characters, voices, staff, trailers and scores** on the page of a title.
@@ -131,11 +134,28 @@ Extensions made for Mihon, such as those of Keiyoushi, cannot be installed. They
 are Android programs written against Mihon's own code; Hoshi runs scripts, so
 that the same extension works on every platform.
 
-## Open AniList links in Hoshi
+## Read your own files
+
+Go to **Extensions → My files** and choose the folder you keep your manga in:
+
+```
+Manga/
+├── One Title/
+│   ├── cover.jpg            optional
+│   ├── One Title c001.cbz   an archive for each chapter or volume
+│   └── Chapter 2/           or a folder with pictures
+└── Another Title v01.cbz    loose files belong together by name
+```
+
+Hoshi looks for changes when it opens; **Scan again** does it right away. Files
+never leave your device. Link a title to AniList from its page, or open it from
+there, and finished chapters count on your list.
+
+## Open AniList and MyAnimeList links in Hoshi
 
 On Android, share a title's link to **Open in Hoshi**. To have links open by
-themselves, go to **Settings → Tracking → Links** and allow `anilist.co` there:
-Android leaves that choice to you.
+themselves, go to **Settings → Tracking → Links** and allow `anilist.co` and
+`myanimelist.net` there: Android leaves that choice to you.
 
 ## Install and update
 

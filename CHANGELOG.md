@@ -3,6 +3,21 @@
 Each version's part of this file becomes its release notes, in the app and on
 GitHub. Write for the people who use the app.
 
+## 0.6.0
+
+- **Read manga you already have.** Choose the folder you keep it in, under
+  Extensions → My files. Each folder in it is a manga, with a CBZ, ZIP, CBR, RAR,
+  CB7, 7Z, CBT or TAR file, or a folder with pictures, for each chapter. Hoshi
+  looks for changes by itself, and "Scan again" does it right away.
+- **Your own files come first.** Open a title you have on this device, and Hoshi
+  offers your files next to your extensions. Finished chapters count on your list.
+- **Copy your list between AniList and MyAnimeList**, in either direction. Hoshi
+  first says what will change. Nothing is removed or set back.
+- **Export and import lists as files**, in the format of MyAnimeList that AniList
+  and others also read. All of this is under Settings → Tracking.
+- **MyAnimeList links open in Hoshi**, like those of AniList. Share one, paste it
+  into the search on Discover, or allow it under Settings → Tracking → Links.
+
 ## 0.5.0
 
 - **MyAnimeList.** Connect it under Settings → Tracking, next to AniList or

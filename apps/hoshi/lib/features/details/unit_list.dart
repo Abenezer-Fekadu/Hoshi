@@ -8,6 +8,7 @@ import '../../app/theme.dart';
 import '../../core/database/database.dart';
 import '../../core/downloads/downloads.dart';
 import '../../core/library_repository.dart';
+import '../../core/local/local_source.dart';
 import '../../core/preferences/preferences.dart';
 import '../../core/sources/source_providers.dart';
 import '../../core/widgets/message_view.dart';
@@ -70,7 +71,7 @@ class UnitList extends ConsumerWidget {
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (units.isNotEmpty)
+                if (units.isNotEmpty && titleKey.sourceId != localSourceId)
                   PopupMenuButton<int?>(
                     tooltip: 'Download several',
                     icon: const Icon(Icons.download_rounded),
@@ -245,14 +246,15 @@ class _UnitCard extends ConsumerWidget {
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    DownloadButton(
-                      download,
-                      onStart: () => ref.read(downloadServiceProvider).add(
-                        titleKey,
-                        details.entry,
-                        [unit],
+                    if (titleKey.sourceId != localSourceId)
+                      DownloadButton(
+                        download,
+                        onStart: () => ref.read(downloadServiceProvider).add(
+                          titleKey,
+                          details.entry,
+                          [unit],
+                        ),
                       ),
-                    ),
                     IconButton(
                       tooltip: completed
                           ? 'Mark as not finished'

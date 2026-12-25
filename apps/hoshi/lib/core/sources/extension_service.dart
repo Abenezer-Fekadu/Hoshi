@@ -12,6 +12,17 @@ class InstalledExtension {
   InstalledExtension(this.row)
     : manifest = SourceManifest.fromJson(jsonDecode(row.manifest));
 
+  /// Part of the app, but shown and chosen like the others.
+  InstalledExtension.builtIn(this.manifest)
+    : row = Extension(
+        id: manifest.id,
+        manifest: '',
+        script: '',
+        repositoryUrl: '',
+        enabled: true,
+        settings: '{}',
+      );
+
   final Extension row;
   final SourceManifest manifest;
 

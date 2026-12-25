@@ -55,8 +55,15 @@ Settings, or the first that is connected. The others are kept in step:
 - A title that is private on AniList is not sent to MyAnimeList, which would
   show it to everybody.
 
-Two lists that differ to begin with are not merged. AniList identifies every
-title in the app, so titles it does not have are left out of a MyAnimeList list.
+AniList identifies every title in the app, so titles it does not have are left out
+of a MyAnimeList list.
+
+Two lists that differ to begin with are only brought together when the person asks
+for it. `ListTransfer` first compares them (`TransferPlan`), and then sends one
+title after the other at the tracker's `pace`. `catchUp` in `progress_rules.dart`
+decides about each: a list only gets what it does not have or moves forward. That
+is also why doing it again continues one that was cut short. `ListFile` reads and
+writes the same as MyAnimeList's XML.
 
 ## Adding another tracker
 
@@ -132,6 +139,28 @@ dependency_overrides:
 "Find subtitles online" is Lumen's. It sends the title to two public services of
 Stremio, and only when someone opens that search.
 
+## The person's own files
+
+`LocalSource` in `core/local` is a `MediaSource` like an extension, with the id
+`@files`, so the screens treat both alike. Behind it:
+
+1. `Folders` lists what is in the chosen folders. On Android, that is the system's
+   own folder dialog and `Folders.kt`, and the app can read nothing else.
+2. `indexFiles` makes manga and chapters out of the names. It touches no files, so
+   every naming habit it knows has a test. A file for a whole volume has no chapter
+   number, so that reading it does not count as one chapter.
+3. `LocalLibraryNotifier` stores that index, looks for changes when the app needs
+   it, and takes out covers.
+4. `Unpacker` takes pages out of an archive in an isolate, one after the other. The
+   reader starts with the first and waits for the rest through `ArrivingImage`.
+
+A title is identified by the name of its folder and a chapter by its path below the
+chosen one, so progress survives moving the folder.
+
+Solid RAR files larger than their dictionary (often 32 MB) and files with a
+password cannot be opened. On macOS, the folder has to be chosen again after a
+restart. On iPhones, files go into Hoshi's folder in the Files app.
+
 ## Downloads
 
 `core/downloads` keeps one row for each episode or chapter, and the queue is
@@ -162,7 +191,8 @@ still count. Hiding the content and the lock are in
 
 ## Links
 
-`app/links.dart` turns an anilist.co address into a page of the app. Android
+`app/links.dart` turns an address of anilist.co or myanimelist.net into a page of
+the app. `MalLinkPage` asks AniList which title a MyAnimeList number is. Android
 delivers shared text and opened links as the same kind of address.
 
 ## Updating the app

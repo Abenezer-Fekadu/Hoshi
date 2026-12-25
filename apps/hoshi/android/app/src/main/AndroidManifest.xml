@@ -46,6 +46,33 @@
                 <data android:pathPrefix="/character/"/>
                 <data android:pathPrefix="/staff/"/>
             </intent-filter>
+            <!-- The same for MyAnimeList. The digits keep pages such as
+                 /anime/season in the browser. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https"/>
+                <data android:host="myanimelist.net"/>
+                <data android:pathPrefix="/anime/1"/>
+                <data android:pathPrefix="/anime/2"/>
+                <data android:pathPrefix="/anime/3"/>
+                <data android:pathPrefix="/anime/4"/>
+                <data android:pathPrefix="/anime/5"/>
+                <data android:pathPrefix="/anime/6"/>
+                <data android:pathPrefix="/anime/7"/>
+                <data android:pathPrefix="/anime/8"/>
+                <data android:pathPrefix="/anime/9"/>
+                <data android:pathPrefix="/manga/1"/>
+                <data android:pathPrefix="/manga/2"/>
+                <data android:pathPrefix="/manga/3"/>
+                <data android:pathPrefix="/manga/4"/>
+                <data android:pathPrefix="/manga/5"/>
+                <data android:pathPrefix="/manga/6"/>
+                <data android:pathPrefix="/manga/7"/>
+                <data android:pathPrefix="/manga/8"/>
+                <data android:pathPrefix="/manga/9"/>
+            </intent-filter>
             <!-- Where the browser returns to after signing in; see
                  sign_in_return.dart. -->
             <intent-filter>

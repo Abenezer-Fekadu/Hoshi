@@ -6,9 +6,12 @@ import 'package:tracker_api/tracker_api.dart' show PersonKind;
 
 import 'router.dart';
 
-/// Where in the app a page of AniList leads, or null when there is no such
-/// place.
+/// Where in the app a page of AniList or MyAnimeList leads, or null when there
+/// is no such place.
 String? siteLink(Uri link) {
+  if (link.host.replaceFirst('www.', '') == 'myanimelist.net') {
+    return _malLink(link);
+  }
   final page = RegExp(r'^/(anime|manga|character|staff)/(\d{1,9})(/|$)')
       .firstMatch(link.path);
   if (link.host != 'anilist.co' || page == null) return null;
@@ -18,6 +21,27 @@ String? siteLink(Uri link) {
     'staff' => Routes.personOf(PersonKind.staff, id),
     final type => Routes.media(MediaType.parse(type), id),
   };
+}
+
+/// MyAnimeList's numbers for characters and people are its own, and nothing
+/// says who they are at AniList.
+String? _malLink(Uri link) {
+  final page =
+      RegExp(r'^/(anime|manga)/(\d{1,9})(/|$)').firstMatch(link.path) ??
+      // The form of older links, such as /anime.php?id=1.
+      RegExp(r'^/(anime|manga)\.php/id=(\d{1,9})$')
+          .firstMatch('${link.path}/id=${link.queryParameters['id']}');
+  return page == null
+      ? null
+      : Routes.malMedia(MediaType.parse(page[1]!), int.parse(page[2]!));
+}
+
+/// The same for what somebody typed or pasted.
+String? pastedLink(String text) {
+  final link = RegExp(r'^https?://\S+$').hasMatch(text.trim())
+      ? Uri.tryParse(text.trim())
+      : null;
+  return link == null ? null : siteLink(link);
 }
 
 /// Whether the system lets people choose the app that opens a link.

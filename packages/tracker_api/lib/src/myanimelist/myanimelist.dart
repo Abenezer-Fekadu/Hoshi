@@ -45,6 +45,13 @@ class MyAnimeList implements Tracker {
   @override
   bool get hasPrivateEntries => false;
 
+  /// It does not say how much it allows.
+  @override
+  Duration get pace => const Duration(milliseconds: 600);
+
+  @override
+  bool get listHasGaps => true;
+
   @override
   bool isClientId(String text) => RegExp(r'^[0-9a-f]{32}$').hasMatch(text);
 

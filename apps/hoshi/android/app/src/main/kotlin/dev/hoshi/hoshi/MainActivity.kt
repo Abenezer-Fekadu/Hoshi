@@ -14,6 +14,7 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
 class MainActivity : FlutterFragmentActivity() {
+    private val folders = Folders(this)
     private var started = false
 
     /**
@@ -43,11 +44,13 @@ class MainActivity : FlutterFragmentActivity() {
         override fun onFlutterUiNoLongerDisplayed() = Unit
     }
 
-    /** Turns text with an AniList link in it into opening that link. */
+    /** Turns text with a link to a title in it into opening that link. */
     private fun withSharedLink(intent: Intent): Intent {
         if (intent.action != Intent.ACTION_SEND) return intent
         val text = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
-        val link = Regex("https://anilist\\.co/(anime|manga|character|staff)/\\d+").find(text)
+        val link = Regex(
+            "https://(anilist\\.co/(anime|manga|character|staff)|(www\\.)?myanimelist\\.net/(anime|manga))/\\d+",
+        ).find(text)
         return Intent(Intent.ACTION_VIEW, Uri.parse(link?.value ?: "https://anilist.co/"))
             .setPackage(packageName)
     }
@@ -55,6 +58,7 @@ class MainActivity : FlutterFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         flutterEngine.renderer.addIsDisplayingFlutterUiListener(onStarted)
+        folders.listen(flutterEngine.dartExecutor.binaryMessenger)
         // The other side is `UpdateService`.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "hoshi/updates")
             .setMethodCallHandler { call, result ->

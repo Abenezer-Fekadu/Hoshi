@@ -199,6 +199,9 @@ abstract final class Settings {
     HideContent.values,
   );
 
+  /// Where the person keeps manga of their own, one folder on each line.
+  static const mangaFolders = TextSetting('mangaFolders');
+
   // The app itself
   static const checkForUpdates = Toggle('checkForUpdates', true);
 
@@ -216,6 +219,7 @@ abstract final class Settings {
       lastVersion,
       announcedVersion,
       announcedUpdates,
+      mangaFolders,
     ])
       setting.key,
   };

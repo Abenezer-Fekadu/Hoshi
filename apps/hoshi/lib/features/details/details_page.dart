@@ -7,6 +7,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/router.dart';
 import '../../core/library_repository.dart';
+import '../../core/local/local_library.dart';
+import '../../core/local/local_source.dart';
 import '../../core/sources/source_providers.dart';
 import '../../core/tracking/catalogue_providers.dart';
 import '../../core/tracking/links.dart';
@@ -78,7 +80,9 @@ class DetailsPage extends ConsumerWidget {
         FloatingIconButton(
           icon: Icons.refresh_rounded,
           label: 'Refresh',
-          onTap: () => ref.invalidate(detailsProvider(titleKey)),
+          onTap: () => titleKey.sourceId == localSourceId
+              ? ref.read(localLibraryProvider.notifier).scan().ignore()
+              : ref.invalidate(detailsProvider(titleKey)),
         ),
       ],
       slivers: [

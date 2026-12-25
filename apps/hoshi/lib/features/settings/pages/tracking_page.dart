@@ -11,6 +11,7 @@ import '../../../core/widgets/floating_sheet.dart';
 import '../../../core/widgets/message_view.dart';
 import '../../accounts/account_avatar.dart';
 import '../../accounts/sign_in_sheet.dart';
+import '../list_transfer_section.dart';
 import '../settings_widgets.dart';
 
 class TrackingPage extends ConsumerWidget {
@@ -79,13 +80,15 @@ class TrackingPage extends ConsumerWidget {
               'on a poster that names the next episode, by holding a poster, or on the page of a title. '
               'That needs no extension.',
         ),
+        const ListTransferSection(),
         if (canOpenLinks)
           SettingsSection(
             'Links',
             [
               LinkRow(
-                'Open AniList links in Hoshi',
-                subtitle: 'Add anilist.co under supported links',
+                'Open links in Hoshi',
+                subtitle:
+                    'Add anilist.co and myanimelist.net under supported links',
                 icon: Icons.open_in_new_rounded,
                 onTap: () => openLinkSettings().catchError((Object _) {
                   if (context.mounted) {
@@ -98,8 +101,8 @@ class TrackingPage extends ConsumerWidget {
               ),
             ],
             note:
-                'You can also share a link from your browser and choose '
-                'Hoshi.',
+                'You can also share a link to a title from your browser and '
+                'choose Hoshi, or paste it into the search on Discover.',
           ),
       ],
     );

@@ -49,20 +49,7 @@ ListChange? carryOver(
   required ListEntry after,
   required ListEntry? other,
 }) {
-  if (other == null) {
-    DateChange? date(DateTime? value) => value == null ? null : (date: value);
-    T? some<T>(T value, T none) => value == none ? null : value;
-    return ListChange(
-      status: after.status,
-      progress: after.progress,
-      volumes: some(after.volumes, 0),
-      score: some(after.score, 0),
-      repeats: some(after.repeats, 0),
-      startedOn: date(after.startedOn),
-      finishedOn: date(after.finishedOn),
-      notes: some(after.notes, ''),
-    );
-  }
+  if (other == null) return _all(after);
   final inStep = before != null && other.progress == before.progress;
   final catchesUp =
       after.progress > (before?.progress ?? 0) &&
@@ -84,3 +71,49 @@ ListChange? carryOver(
   );
   return carried.isEmpty ? null : carried;
 }
+
+/// What to change so that a list also has what [from] says about a title, or
+/// null for nothing. [to] is the title's place on that list.
+///
+/// This is for bringing whole lists together. Nothing on the other list is
+/// lost: it only moves forward, and gets what it does not have yet.
+ListChange? catchUp(ListEntry from, ListEntry? to) {
+  if (to == null) return _all(from);
+  final done = to.status == ListStatus.completed;
+  // Watching something again is not less than having finished it.
+  final again =
+      from.status == ListStatus.completed && to.status == ListStatus.repeating;
+  final further =
+      !done &&
+      !again &&
+      (from.progress > to.progress ||
+          (from.progress == to.progress &&
+              from.status == ListStatus.completed));
+  final change = ListChange(
+    status: further && from.status != to.status ? from.status : null,
+    progress: further && from.progress != to.progress ? from.progress : null,
+    volumes: from.volumes > to.volumes ? from.volumes : null,
+    score: to.score == 0 && from.score != 0 ? from.score : null,
+    repeats: from.repeats > to.repeats ? from.repeats : null,
+    startedOn: to.startedOn == null ? _date(from.startedOn) : null,
+    finishedOn: to.finishedOn == null ? _date(from.finishedOn) : null,
+    notes: to.notes.isEmpty && from.notes.isNotEmpty ? from.notes : null,
+  );
+  return change.isEmpty ? null : change;
+}
+
+ListChange _all(ListEntry entry) {
+  T? some<T>(T value, T none) => value == none ? null : value;
+  return ListChange(
+    status: entry.status,
+    progress: entry.progress,
+    volumes: some(entry.volumes, 0),
+    score: some(entry.score, 0),
+    repeats: some(entry.repeats, 0),
+    startedOn: _date(entry.startedOn),
+    finishedOn: _date(entry.finishedOn),
+    notes: some(entry.notes, ''),
+  );
+}
+
+DateChange? _date(DateTime? date) => date == null ? null : (date: date);

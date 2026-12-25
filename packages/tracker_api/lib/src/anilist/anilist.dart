@@ -40,6 +40,13 @@ class AniList implements Catalogue, Tracker {
   @override
   bool get hasPrivateEntries => true;
 
+  /// It allows 30 requests a minute. This leaves a few for looking around.
+  @override
+  Duration get pace => const Duration(milliseconds: 2400);
+
+  @override
+  bool get listHasGaps => false;
+
   @override
   bool isClientId(String text) => int.tryParse(text) != null;
 

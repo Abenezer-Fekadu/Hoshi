@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart' show MediaType;
 import 'package:tracker_api/tracker_api.dart';
 
+import '../../app/links.dart';
 import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../core/preferences/preferences.dart';
@@ -48,7 +49,12 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
 
   void _submit(String text) {
     _typing?.cancel();
-    setState(() => _query = text.trim());
+    final link = pastedLink(text);
+    if (link != null) {
+      _search.clear();
+      context.push(link);
+    }
+    setState(() => _query = link == null ? text.trim() : '');
   }
 
   @override

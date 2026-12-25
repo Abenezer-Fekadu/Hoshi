@@ -7,6 +7,7 @@ import 'package:source_api/source_api.dart';
 import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../core/database/database.dart';
+import '../../core/local/local_source.dart';
 import '../../core/sources/extension_service.dart';
 import '../../core/sources/source_providers.dart';
 import '../../core/widgets/floating.dart';
@@ -103,6 +104,7 @@ class _ExtensionsPageState extends ConsumerState<ExtensionsPage> {
       child: ListView(
         padding: EdgeInsets.only(bottom: BottomClearance.of(context)),
         children: [
+          const _MyFiles(),
           if (installed.isNotEmpty)
             SectionTitle(
               'Installed',
@@ -151,6 +153,25 @@ bool _speaks(SourceManifest manifest, String? language) =>
     language == null ||
     _languagesOf(manifest).isEmpty ||
     _languagesOf(manifest).contains(language);
+
+/// The way to manga that needs no extension.
+class _MyFiles extends StatelessWidget {
+  const _MyFiles();
+
+  @override
+  Widget build(BuildContext context) => Card(
+    margin: const EdgeInsets.fromLTRB(gutter, 0, gutter, 0),
+    child: ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      leading: const ExtensionBadge(localManifest),
+      title: const Text('My files'),
+      titleTextStyle: Theme.of(context).textTheme.titleMedium,
+      subtitle: const Text('Manga on this device, no extension needed'),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => context.push(Routes.files),
+    ),
+  );
+}
 
 class _UpdateAll extends ConsumerStatefulWidget {
   const _UpdateAll(this.installed, this.updates);

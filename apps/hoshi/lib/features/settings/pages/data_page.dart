@@ -10,10 +10,12 @@ import '../../../core/backup/backup_service.dart';
 import '../../../core/downloads/downloads.dart';
 import '../../../core/format.dart';
 import '../../../core/library_repository.dart';
+import '../../../core/local/local_library.dart';
 import '../../../core/preferences/preferences.dart';
 import '../../../core/widgets/floating_sheet.dart';
 import '../../../core/widgets/image_store.dart';
 import '../../../core/widgets/message_view.dart';
+import '../settings_topic.dart';
 import '../settings_widgets.dart';
 
 class DataPage extends ConsumerStatefulWidget {
@@ -100,6 +102,12 @@ class _DataPageState extends ConsumerState<DataPage> {
               icon: Icons.settings_backup_restore_rounded,
               onTap: _busy ? null : () => _run(_restore),
             ),
+            LinkRow(
+              'AniList and MyAnimeList lists',
+              subtitle: 'Export, import or copy them under Tracking',
+              onTap: () =>
+                  context.go(Routes.settingsOf(SettingsTopic.tracking)),
+            ),
           ],
           note:
               'It holds your saved titles, lists, history, extensions and '
@@ -121,6 +129,7 @@ class _DataPageState extends ConsumerState<DataPage> {
               await Future.wait([
                 coverStore.emptyCache(),
                 pageStore.emptyCache(),
+                ref.read(unpackerProvider).clear(),
               ]);
               return 'Images cleared';
             }),

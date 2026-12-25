@@ -21,6 +21,8 @@ import '../features/extensions/extensions_page.dart';
 import '../features/history/history_page.dart';
 import '../features/home/home_page.dart';
 import '../features/home/list_page.dart';
+import '../features/local/local_files_page.dart';
+import '../features/media/mal_link_page.dart';
 import '../features/media/media_page.dart';
 import '../features/people/characters_page.dart';
 import '../features/people/person_page.dart';
@@ -61,12 +63,18 @@ abstract final class Routes {
 
   static const statistics = '/statistics';
 
+  /// Manga in the person's own folders.
+  static const files = '/files';
+
   /// Browses the extensions themselves, without the catalogue.
   static const sources = '/sources';
 
   static String extension(String id) => '$extensions/$id';
 
   static String media(MediaType type, int id) => '/media/${type.name}/$id';
+
+  /// The same, by the number MyAnimeList has for the title.
+  static String malMedia(MediaType type, int id) => '/mal/${type.name}/$id';
 
   static String shelf(MediaType type, Shelf shelf) =>
       '/shelf/${type.name}/${shelf.name}';
@@ -187,6 +195,16 @@ final routerProvider = Provider<GoRouter>((ref) {
         },
       ),
       GoRoute(
+        path: '/mal/:type/:id',
+        pageBuilder: (context, state) => _page(
+          state,
+          MalLinkPage(
+            type: _typeOf(state),
+            id: int.parse(state.pathParameters['id']!),
+          ),
+        ),
+      ),
+      GoRoute(
         path: '/characters/:id',
         pageBuilder: (context, state) => _page(
           state,
@@ -240,6 +258,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.statistics,
         pageBuilder: (context, state) => _page(state, const StatisticsPage()),
+      ),
+      GoRoute(
+        path: Routes.files,
+        pageBuilder: (context, state) => _page(state, const LocalFilesPage()),
       ),
       GoRoute(
         path: Routes.sources,

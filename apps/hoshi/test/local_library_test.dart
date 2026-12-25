@@ -1,0 +1,143 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:drift/native.dart';
+import 'package:flutter/painting.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hoshi/core/database/database.dart';
+import 'package:hoshi/core/local/arriving_files.dart';
+import 'package:hoshi/core/local/folders.dart';
+import 'package:hoshi/core/local/local_library.dart';
+import 'package:hoshi/core/local/local_source.dart';
+import 'package:hoshi/core/providers.dart';
+import 'package:hoshi/core/sources/source_providers.dart';
+import 'package:koni_archive/io.dart';
+import 'package:source_api/source_api.dart';
+
+final _pixel = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGA'
+  'WjR9awAAAABJRU5ErkJggg==',
+);
+
+/// Chooses the next folder without a dialog.
+class _Folders extends PathFolders {
+  _Folders(this.next);
+
+  String next;
+
+  @override
+  Future<String?> pick() async => next;
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late Directory temp;
+  late Directory manga;
+  late AppDatabase database;
+
+  setUp(() async {
+    temp = await Directory.systemTemp.createTemp('hoshi_files');
+    manga = await Directory('${temp.path}/My Manga').create();
+    database = AppDatabase(NativeDatabase.memory());
+    addTearDown(() async {
+      await database.close();
+      await temp.delete(recursive: true);
+    });
+  });
+
+  ProviderContainer open() {
+    final container = ProviderContainer(
+      retry: (_, _) => null,
+      overrides: [
+        databaseProvider.overrideWithValue(database),
+        foldersProvider.overrideWithValue(_Folders(manga.path)),
+        localFoldersProvider.overrideWithValue((
+          kept: () async => Directory('${temp.path}/kept'),
+          passing: () async => Directory('${temp.path}/passing'),
+        )),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.listen(localLibraryProvider, (_, _) {});
+    return container;
+  }
+
+  Future<void> pack(String path, ArchiveWriteFormat format, int pages) async {
+    final file = File('${manga.path}/$path');
+    await file.parent.create(recursive: true);
+    final writer = await createArchiveFile(file.path, format: format);
+    await writer.addBytes(ArchiveEntrySpec(path: 'info.txt'), utf8.encode('x'));
+    for (var i = pages; i > 0; i--) {
+      await writer.addBytes(ArchiveEntrySpec(path: 'p/$i.png'), _pixel);
+    }
+    await writer.close();
+  }
+
+  Future<int> arrive(List<RemoteFile> pages) async {
+    for (final page in pages) {
+      final path = page.url.toFilePath();
+      // What the reader does, without needing a screen.
+      final stream = ArrivingImage(path).resolve(ImageConfiguration.empty);
+      stream.addListener(ImageStreamListener((_, _) {}, onError: (_, _) {}));
+      while (!await File(path).exists()) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+    }
+    return pages.length;
+  }
+
+  test('finds, opens and forgets files', () async {
+    await pack('A/A c1.cbz', const ZipWriteFormat(), 12);
+    await pack('A/A c2.cb7', const SevenZWriteFormat(), 2);
+    await pack('A/A c3.cbt', const TarWriteFormat(), 3);
+    await File('${manga.path}/A/A c4.cbz').writeAsString('not an archive');
+
+    final container = open();
+    final library = container.read(localLibraryProvider.notifier);
+    expect(await container.read(localLibraryProvider.future), isNotNull);
+    expect(await library.addFolder(), isTrue);
+
+    final source = await container.read(sourceProvider(localSourceId).future);
+    final entry = (await source.search('a', MediaType.manga, 1)).entries.single;
+    expect(entry.title, 'A');
+    expect(await File.fromUri(entry.cover!.url).readAsBytes(), _pixel);
+
+    final details = await source.details(entry.id, MediaType.manga);
+    final units = details.units;
+    expect([for (final unit in units) unit.number], [1, 2, 3, 4]);
+    final pages = await source.pages(units[0].id);
+    expect(await arrive(pages), 12);
+    expect(await arrive(await source.pages(units[1].id)), 2);
+    expect(await arrive(await source.pages(units[2].id)), 3);
+    // What was unpacked before is still there.
+    expect(
+      [for (final p in await source.pages(units[0].id)) p.url],
+      [for (final p in pages) p.url],
+    );
+    await expectLater(
+      source.pages(units[3].id),
+      throwsA(isA<SourceException>()),
+    );
+
+    await File('${manga.path}/A/A c4.cbz').delete();
+    await pack('B/1.cbz', const ZipWriteFormat(), 1);
+    await library.scan();
+    final now = container.read(localLibraryProvider).requireValue;
+    expect([for (final m in now.titles) m.name], ['A', 'B']);
+    expect(now.titles.first.units, hasLength(3));
+  });
+
+  test('remembers the index, also while the folder is away', () async {
+    await pack('A/1.cbz', const ZipWriteFormat(), 1);
+    await open().read(localLibraryProvider.notifier).addFolder();
+
+    await manga.rename('${temp.path}/away');
+    final library = open();
+    // The folders are read from the database when the app starts.
+    final notifier = library.read(localLibraryProvider.notifier);
+    await notifier.addFolder();
+    final now = library.read(localLibraryProvider).requireValue;
+    expect(now.problem, contains('My Manga'));
+  });
+}

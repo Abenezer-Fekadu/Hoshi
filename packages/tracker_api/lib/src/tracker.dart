@@ -49,6 +49,10 @@ abstract interface class Tracker {
   /// Whether a title can be hidden from everybody else.
   bool get hasPrivateEntries;
 
+  /// How long to wait between two requests when there are many to send, so that
+  /// the service does not turn the app away.
+  Duration get pace;
+
   /// Whether [text] looks like the ID this service gives to an app.
   bool isClientId(String text);
 
@@ -70,7 +74,10 @@ abstract interface class Tracker {
 
   Future<Account> account(String token);
 
-  /// Leaves out titles that the catalogue does not have.
+  /// Whether [list] leaves out titles that the catalogue does not have. If so,
+  /// only [state] says for certain that a title is not on it.
+  bool get listHasGaps;
+
   Future<List<ListItem>> list(String token, Account account, MediaType type);
 
   Future<TrackedState> state(String token, MediaType type, int mediaId);

@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart' show MediaType;
 
+import '../../../app/router.dart';
 import '../../../core/category_repository.dart';
 import '../../../core/preferences/preferences.dart';
 import '../../home/arrange_sheet.dart';
@@ -59,6 +61,13 @@ class LibraryPage extends ConsumerWidget {
               'no account. Fill them with the folder button on the page of a '
               'title, or by holding a poster.',
         ),
+        SettingsSection('My files', [
+          LinkRow(
+            'Manga on this device',
+            subtitle: 'Read CBZ, ZIP, CBR and other files from a folder',
+            onTap: () => context.push(Routes.files),
+          ),
+        ]),
         SettingsSection('Episodes and chapters', [
           for (final media in MediaType.values)
             PillRow(

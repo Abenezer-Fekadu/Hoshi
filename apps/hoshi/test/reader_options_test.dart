@@ -20,6 +20,15 @@ void main() {
     expect(to('https://anilist.co/manga/30002'), '/media/manga/30002');
     expect(to('https://anilist.co/character/40/Luffy'), '/person/character/40');
     expect(to('https://anilist.co/user/someone'), isNull);
+    expect(
+      to('https://myanimelist.net/anime/5114/Fullmetal'),
+      '/mal/anime/5114',
+    );
+    expect(to('https://www.myanimelist.net/manga/2'), '/mal/manga/2');
+    expect(to('https://myanimelist.net/anime.php?id=1'), '/mal/anime/1');
+    expect(to('https://myanimelist.net/anime/season/2024/fall'), isNull);
+    expect(pastedLink(' https://anilist.co/anime/1 '), '/media/anime/1');
+    expect(pastedLink('one piece'), isNull);
     expect(to('https://example.com/anime/1'), isNull);
   });
 

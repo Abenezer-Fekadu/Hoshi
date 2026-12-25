@@ -9,6 +9,7 @@ import '../../core/feed.dart';
 import '../../core/preferences/preferences.dart';
 import '../../core/sources/extension_service.dart';
 import '../../core/sources/source_providers.dart';
+import '../../core/tracking/source_match.dart';
 import '../../core/widgets/cover_flight.dart';
 import '../../core/widgets/floating.dart';
 import '../../core/widgets/load_more.dart';
@@ -60,12 +61,8 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
               child: AsyncView(
                 value: ref.watch(installedExtensionsProvider),
                 data: (installed) {
-                  final sources = [
-                    for (final extension in installed)
-                      if (extension.enabled &&
-                          extension.manifest.types.contains(type))
-                        extension,
-                  ];
+                  final sources =
+                      ref.watch(sourcesForProvider(type)).value ?? const [];
                   return sources.isEmpty
                       ? _noSources(context, type, installed.isNotEmpty)
                       : _content(context, type, sources);

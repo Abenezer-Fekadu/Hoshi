@@ -5,6 +5,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart';
 
+import '../local/arriving_files.dart';
 import 'image_store.dart';
 import 'motion.dart';
 
@@ -19,7 +20,7 @@ ImageProvider remoteImageProvider(RemoteFile file) => file.url.isScheme('file')
 
 /// The same for a page of a chapter.
 ImageProvider pageImageProvider(RemoteFile file) => file.url.isScheme('file')
-    ? FileImage(File.fromUri(file.url))
+    ? ArrivingImage(file.url.toFilePath())
     : CachedNetworkImageProvider(
         '${file.url}',
         headers: file.headers,
@@ -61,6 +62,19 @@ class CoverImage extends StatelessWidget {
       borderRadius: BorderRadius.circular(radius),
       child: file == null
           ? placeholder
+          : file.url.isScheme('file')
+          ? Image(
+              // Pages are much larger than a cover has to be.
+              image: ResizeImage(
+                FileImage(File.fromUri(file.url)),
+                width: 480,
+                policy: ResizeImagePolicy.fit,
+              ),
+              fit: BoxFit.cover,
+              frameBuilder: (_, child, frame, _) =>
+                  frame == null ? placeholder : child,
+              errorBuilder: (_, _, _) => placeholder,
+            )
           : CachedNetworkImage(
               imageUrl: '${file.url}',
               cacheManager: coverStore,
