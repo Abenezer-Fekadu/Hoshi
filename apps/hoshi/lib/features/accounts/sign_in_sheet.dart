@@ -6,7 +6,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/preferences/preferences.dart';
 import '../../core/tracking/accounts.dart';
-import '../../core/tracking/progress_sync.dart';
 import '../../core/tracking/sign_in_return.dart';
 import '../../core/widgets/floating_sheet.dart';
 import '../../core/widgets/message_view.dart';
@@ -46,17 +45,27 @@ class _SignInState extends ConsumerState<_SignIn> {
     super.dispose();
   }
 
-  Future<void> _open(String clientId) async {
-    await ref.read(signInReturnProvider.notifier).expect();
-    final opened = await launchUrl(
-      widget.tracker.signInUrl(clientId),
-      mode: LaunchMode.externalApplication,
-    );
+  Future<void> _open() async {
+    final Uri page;
+    try {
+      page = await ref
+          .read(signInReturnProvider.notifier)
+          .begin(widget.tracker);
+    } on TrackerException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+      return;
+    }
+    final opened = await launchUrl(page, mode: LaunchMode.externalApplication);
     if (!mounted) return;
     setState(() {
       _sent = opened;
       _error = opened ? null : 'No browser could be opened.';
     });
+  }
+
+  void _switchTo(Tracker other) {
+    final navigator = Navigator.of(context)..pop();
+    showSignIn(navigator.context, other).ignore();
   }
 
   Future<void> _paste() async {
@@ -78,9 +87,8 @@ class _SignInState extends ConsumerState<_SignIn> {
     });
     try {
       await ref
-          .read(signInProvider(widget.tracker.id).notifier)
-          .signIn(_code.text);
-      ref.read(progressSyncProvider).send().ignore();
+          .read(signInReturnProvider.notifier)
+          .bring(widget.tracker, _code.text);
     } on TrackerException catch (error) {
       if (mounted) {
         setState(() {
@@ -98,8 +106,8 @@ class _SignInState extends ConsumerState<_SignIn> {
       HapticFeedback.mediumImpact().ignore();
       Navigator.pop(context);
     });
-    final clientId = ref.watch(clientIdProvider);
-    if (clientId.isEmpty) return const _ClientIdForm();
+    final clientId = ref.watch(clientIdProvider(widget.tracker.id));
+    if (clientId.isEmpty) return _ClientIdForm(widget.tracker);
     final name = widget.tracker.name;
     final returned = ref.watch(signInReturnProvider);
     final busy = _busy || returned.isLoading;
@@ -135,7 +143,7 @@ class _SignInState extends ConsumerState<_SignIn> {
             ),
           const SizedBox(height: 6),
           FilledButton.icon(
-            onPressed: busy ? null : () => _open(clientId),
+            onPressed: busy ? null : _open,
             icon: busy
                 ? const SizedBox.square(
                     dimension: 18,
@@ -173,11 +181,22 @@ class _SignInState extends ConsumerState<_SignIn> {
             curve: Motion.settle,
             child: _byCode ? _codeField(name, busy, error) : null,
           ),
-          if (!_byCode)
+          // MyAnimeList never shows a code where the browser can come back.
+          if (!_byCode && widget.tracker.id == 'anilist')
             TextButton(
               onPressed: () => setState(() => _byCode = true),
               child: Text('$name showed me a code'),
             ),
+          if (ref.watch(connectedTrackersProvider).isEmpty)
+            for (final other in ref.watch(trackersProvider))
+              if (other.id != widget.tracker.id)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: TextButton(
+                    onPressed: busy ? null : () => _switchTo(other),
+                    child: Text('Use ${other.name} instead'),
+                  ),
+                ),
         ],
       ),
     );
@@ -188,7 +207,12 @@ class _SignInState extends ConsumerState<_SignIn> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('$name shows a code after you say yes. Bring it here.'),
+        Text(
+          widget.tracker.id == 'anilist'
+              ? '$name shows a code after you say yes. Bring it here.'
+              : 'After you say yes, the browser ends on a page that does not '
+                    'open. Copy its whole address and bring it here.',
+        ),
         const SizedBox(height: 12),
         TextField(
           controller: _code,
@@ -198,7 +222,7 @@ class _SignInState extends ConsumerState<_SignIn> {
           enableSuggestions: false,
           onSubmitted: (_) => _connect(),
           decoration: InputDecoration(
-            hintText: 'Code',
+            hintText: widget.tracker.id == 'anilist' ? 'Code' : 'Address',
             errorText: error,
             errorMaxLines: 3,
           ),
@@ -248,17 +272,35 @@ class _Step extends StatelessWidget {
 
 /// Shown when the app was built without a client ID; see the README.
 class _ClientIdForm extends ConsumerStatefulWidget {
-  const _ClientIdForm();
+  const _ClientIdForm(this.tracker);
+
+  final Tracker tracker;
 
   @override
   ConsumerState<_ClientIdForm> createState() => _ClientIdFormState();
 }
 
 class _ClientIdFormState extends ConsumerState<_ClientIdForm> {
-  /// The second one makes AniList show a code instead of coming back.
-  static final _redirect = canReturnFromBrowser
-      ? '$signInAddress'
-      : 'https://anilist.co/api/v2/oauth/pin';
+  /// How to register an app there, and where that leads without a way back
+  /// into the app: AniList shows a code, and at MyAnimeList the code is in the
+  /// address of a page that does not exist.
+  late final _steps = widget.tracker.id == 'anilist'
+      ? (
+          page: 'https://anilist.co/settings/developer',
+          create: 'Choose “Create New Client” at AniList and name it Hoshi.',
+          redirect: 'https://anilist.co/api/v2/oauth/pin',
+        )
+      : (
+          page: 'https://myanimelist.net/apiconfig',
+          create:
+              'Choose “Create ID” at MyAnimeList and name it Hoshi. As App '
+              'Type choose “other”: “web” does not work here.',
+          redirect: 'http://localhost/hoshi',
+        );
+
+  late final _redirect = canReturnFromBrowser
+      ? '${signInAddress(widget.tracker)}'
+      : _steps.redirect;
 
   final _id = TextEditingController();
   String? _error;
@@ -271,11 +313,15 @@ class _ClientIdFormState extends ConsumerState<_ClientIdForm> {
 
   void _save() {
     final id = _id.text.trim();
-    if (int.tryParse(id) == null) {
-      setState(() => _error = 'The client ID is a number.');
+    if (!widget.tracker.isClientId(id)) {
+      setState(
+        () => _error = widget.tracker.id == 'anilist'
+            ? 'The client ID is a number.'
+            : 'The client ID has 32 letters and digits.',
+      );
       return;
     }
-    ref.change(Settings.anilistClientId, id);
+    ref.change(Settings.clientId(widget.tracker.id), id);
   }
 
   @override
@@ -284,18 +330,15 @@ class _ClientIdFormState extends ConsumerState<_ClientIdForm> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'Whoever made this copy of Hoshi has not registered it with AniList '
-          'yet. You can do that yourself. It is free and needed only once.',
+        Text(
+          'Whoever made this copy of Hoshi has not registered it with '
+          '${widget.tracker.name} yet. You can do that yourself. It is free and needed only once.',
         ),
         const SizedBox(height: 18),
-        const _Step(
-          1,
-          'Choose “Create New Client” at AniList and name it Hoshi.',
-        ),
+        _Step(1, _steps.create),
         FilledButton.icon(
           onPressed: () => launchUrl(
-            Uri.parse('https://anilist.co/settings/developer'),
+            Uri.parse(_steps.page),
             mode: LaunchMode.externalApplication,
           ),
           icon: const Icon(Icons.open_in_new_rounded, size: 20),
@@ -315,7 +358,8 @@ class _ClientIdFormState extends ConsumerState<_ClientIdForm> {
         const _Step(3, 'Enter the client ID it gives you.'),
         TextField(
           controller: _id,
-          keyboardType: TextInputType.number,
+          autocorrect: false,
+          enableSuggestions: false,
           onSubmitted: (_) => _save(),
           decoration: InputDecoration(hintText: 'Client ID', errorText: _error),
         ),

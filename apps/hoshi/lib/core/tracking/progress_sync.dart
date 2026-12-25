@@ -44,37 +44,48 @@ class ProgressSync {
     }
     final link = await _ref.read(linkRepositoryProvider).watchLink(key).first;
     if (link == null) return;
-    final ids = MediaIds(anilist: link.anilistId, mal: link.malId);
     for (final tracker in _ref.read(trackersProvider)) {
       final signIn = await _ref.read(signInProvider(tracker.id).future);
-      final id = tracker.idOf(ids);
+      final id = tracker.idOf(link.ids);
       // Chapter 10.5 comes after 10 but does not count as one more.
       if (signIn != null && id != null) {
-        await _write(tracker.id, id, number.floor());
+        await note(tracker, key.type, id, number.floor());
       }
     }
     await send();
   }
 
-  Future<void> _write(String trackerId, int mediaId, int progress) =>
-      _db.transaction(() async {
-        final waiting = await _row(trackerId, mediaId).getSingleOrNull();
-        await _db
-            .into(_db.pendingUpdates)
-            .insertOnConflictUpdate(
-              PendingUpdatesCompanion.insert(
-                trackerId: trackerId,
-                mediaId: mediaId,
-                progress: math.max(progress, waiting?.progress ?? 0),
-              ),
-            );
-      });
-
-  SimpleSelectStatement<$PendingUpdatesTable, PendingUpdate> _row(
-    String trackerId,
+  /// Writes down that somebody got to [progress], to be sent by [send].
+  Future<void> note(
+    Tracker tracker,
+    MediaType type,
     int mediaId,
-  ) => _db.select(_db.pendingUpdates)
-    ..where((t) => t.trackerId.equals(trackerId) & t.mediaId.equals(mediaId));
+    int progress,
+  ) => _db.transaction(() async {
+    final waiting = await (_db.select(
+      _db.pendingUpdates,
+    )..where((t) => _is(t, tracker.id, type, mediaId))).getSingleOrNull();
+    await _db
+        .into(_db.pendingUpdates)
+        .insertOnConflictUpdate(
+          PendingUpdatesCompanion.insert(
+            trackerId: tracker.id,
+            type: type,
+            mediaId: mediaId,
+            progress: math.max(progress, waiting?.progress ?? 0),
+          ),
+        );
+  });
+
+  Expression<bool> _is(
+    $PendingUpdatesTable t,
+    String trackerId,
+    MediaType type,
+    int mediaId,
+  ) =>
+      t.trackerId.equals(trackerId) &
+      t.type.equalsValue(type) &
+      t.mediaId.equals(mediaId);
 
   /// Sends whatever is waiting. Called when the app opens or comes back, when
   /// somebody signs in, and after every finished episode or chapter.
@@ -105,8 +116,7 @@ class ProgressSync {
           // Unless more was finished in the meantime.
           await (_db.delete(_db.pendingUpdates)..where(
                 (t) =>
-                    t.trackerId.equals(update.trackerId) &
-                    t.mediaId.equals(update.mediaId) &
+                    _is(t, update.trackerId, update.type, update.mediaId) &
                     t.progress.equals(update.progress),
               ))
               .go();
@@ -116,26 +126,50 @@ class ProgressSync {
   }
 
   Future<void> _send(Tracker tracker, PendingUpdate update) async {
+    final link = await _linkOf(tracker, update);
+    if (await _isPrivate(tracker, link)) return;
     final accounts = _ref.read(signInProvider(tracker.id).notifier);
     final entry = await accounts.withToken((signIn) async {
       // Ask first: the list may have moved on from another device.
-      final state = await tracker.state(signIn.token, update.mediaId);
+      final state = await tracker.state(
+        signIn.token,
+        update.type,
+        update.mediaId,
+      );
       final change = advance(state, update.progress, today: DateTime.now());
       return change == null
           ? null
-          : tracker.save(signIn.token, update.mediaId, change);
+          : tracker.save(signIn.token, update.type, update.mediaId, change);
     });
     if (entry == null || tracker.id != _ref.read(mainTrackerProvider).id) {
       return;
     }
-    final link =
-        await (_db.select(_db.links)
-              ..where((t) => t.anilistId.equals(update.mediaId))
-              ..limit(1))
-            .getSingleOrNull();
-    _ref
-        .read(myListProvider(link?.type ?? MediaType.anime).notifier)
-        .show(update.mediaId, entry);
+    if (link == null) return;
+    _ref.read(myListProvider(update.type).notifier).show(link.anilistId, entry);
+  }
+
+  Future<TitleLink?> _linkOf(Tracker tracker, PendingUpdate update) async {
+    final links = await (_db.select(
+      _db.links,
+    )..where((t) => t.type.equalsValue(update.type))).get();
+    return links
+        .where((link) => tracker.idOf(link.ids) == update.mediaId)
+        .firstOrNull;
+  }
+
+  /// Whether the person hides the title at another service while [tracker]
+  /// would show it to everybody.
+  Future<bool> _isPrivate(Tracker tracker, TitleLink? link) async {
+    if (tracker.hasPrivateEntries || link == null) return false;
+    for (final other in _ref.read(connectedTrackersProvider)) {
+      final id = other.idOf(link.ids);
+      if (!other.hasPrivateEntries || id == null) continue;
+      final state = await _ref
+          .read(signInProvider(other.id).notifier)
+          .withToken((s) => other.state(s.token, link.type, id));
+      if (state.entry?.isPrivate ?? false) return true;
+    }
+    return false;
   }
 
   Future<void> forget(String trackerId) => (_db.delete(

@@ -3,6 +3,7 @@ import 'package:source_api/source_api.dart' show MediaType;
 import 'package:tracker_api/tracker_api.dart';
 
 import 'accounts.dart';
+import 'other_lists.dart';
 
 /// The person's anime or manga list, last changed first. Null while nobody is
 /// signed in.
@@ -33,7 +34,11 @@ class MyListNotifier extends AsyncNotifier<List<ListItem>?> {
   Future<List<ListItem>?> build() async {
     final tracker = ref.watch(mainTrackerProvider);
     final provider = signInProvider(tracker.id);
-    if (await ref.watch(provider.future) == null) return null;
+    // Not again when only the token is renewed.
+    final account = await ref.watch(
+      provider.selectAsync((signIn) => signIn?.account.id),
+    );
+    if (account == null) return null;
     return ref
         .read(provider.notifier)
         .withToken((s) => tracker.list(s.token, s.account, type));
@@ -41,17 +46,26 @@ class MyListNotifier extends AsyncNotifier<List<ListItem>?> {
 
   Future<void> save(CatalogMedia media, ListChange change) async {
     final tracker = ref.read(mainTrackerProvider);
+    final id = tracker.idOf(media.ids);
+    if (id == null) {
+      throw TrackerException('${tracker.name} does not have this title.');
+    }
+    final before = _entryOf(media.ids.anilist);
     final entry = await ref
         .read(signInProvider(tracker.id).notifier)
-        .withToken((s) => tracker.save(s.token, media.ids.anilist, change));
+        .withToken((s) => tracker.save(s.token, type, id, change));
     show(media.ids.anilist, entry, media: media);
+    ref
+        .read(otherListsProvider)
+        .changed(media, change, before: before, after: entry);
   }
 
   Future<void> remove(ListItem item) async {
     final tracker = ref.read(mainTrackerProvider);
     await ref
         .read(signInProvider(tracker.id).notifier)
-        .withToken((s) => tracker.remove(s.token, item.entry.id));
+        .withToken((s) => tracker.remove(s.token, type, item.entry.id));
+    ref.read(otherListsProvider).removed(item);
     final list = state.value;
     if (list == null) return;
     state = AsyncData([
@@ -59,6 +73,11 @@ class MyListNotifier extends AsyncNotifier<List<ListItem>?> {
         if (other.entry.id != item.entry.id) other,
     ]);
   }
+
+  ListEntry? _entryOf(int id) => state.value
+      ?.where((item) => item.media.ids.anilist == id)
+      .firstOrNull
+      ?.entry;
 
   /// Shows a change that the tracker has accepted.
   void show(int id, ListEntry entry, {CatalogMedia? media}) {

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/downloads/downloads.dart';
 import '../core/preferences/preferences.dart';
 import '../core/tracking/accounts.dart';
+import '../core/tracking/other_lists.dart';
 import '../core/tracking/progress_sync.dart';
 import '../core/tracking/sign_in_return.dart';
 import '../core/updates/updates.dart';
@@ -119,8 +120,13 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   @override
   Widget build(BuildContext context) {
+    for (final tracker in ref.watch(trackersProvider)) {
+      ref.listen(signInProvider(tracker.id), _greet);
+    }
     ref
-      ..listen(signInProvider(ref.watch(mainTrackerProvider).id), _greet)
+      ..listen(trackingNoticeProvider, (_, notice) {
+        if (notice != null) showMessage(context, notice.text);
+      })
       ..listen(newUpdatesProvider, (_, _) {
         announceExtensionUpdates(context, ref);
       })

@@ -46,6 +46,9 @@ abstract interface class Catalogue {
 
   Future<CatalogPage> search(String query, MediaType type, int page);
 
+  /// Titles by their numbers at MyAnimeList. Unknown ones are left out.
+  Future<List<CatalogMedia>> byMalIds(MediaType type, List<int> ids);
+
   Future<CatalogDetails> details(int id);
 
   /// The characters of a title, the main ones first.

@@ -53,6 +53,7 @@
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="hoshi" android:host="anilist"/>
+                <data android:scheme="hoshi" android:host="myanimelist"/>
             </intent-filter>
             <!-- The same links from the share menu of a browser. -->
             <intent-filter android:label="Open in Hoshi">

@@ -6,6 +6,7 @@ import '../../../app/links.dart';
 import '../../../core/preferences/preferences.dart';
 import '../../../core/tracking/accounts.dart';
 import '../../../core/tracking/progress_sync.dart';
+import '../../../core/widgets/floating.dart';
 import '../../../core/widgets/floating_sheet.dart';
 import '../../../core/widgets/message_view.dart';
 import '../../accounts/account_avatar.dart';
@@ -18,13 +19,25 @@ class TrackingPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final waiting = ref.watch(pendingCountProvider).value ?? 0;
+    final connected = ref.watch(connectedTrackersProvider);
     final incognito = ref.setting(Settings.incognito);
     return SettingsScaffold(
       title: 'Tracking',
       children: [
-        SettingsSection('Accounts', [
-          for (final tracker in ref.watch(trackersProvider)) _Account(tracker),
-        ]),
+        SettingsSection(
+          'Accounts',
+          [
+            for (final tracker in ref.watch(trackersProvider))
+              _Account(tracker),
+            if (connected.length > 1) const _MainTracker(),
+          ],
+          note: connected.length > 1
+              ? 'What you change in Hoshi goes to '
+                    '${connected.map((t) => t.name).join(' and ')}. A list '
+                    'that is further along is never set back.'
+              : 'You can connect both. Hoshi then keeps them up to date '
+                    'together.',
+        ),
         SettingsSection(
           'Keeping your list up to date',
           [
@@ -91,6 +104,25 @@ class TrackingPage extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// Which of several lists is the one on Home.
+class _MainTracker extends ConsumerWidget {
+  const _MainTracker();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => ControlRow(
+    title: 'Show my lists from',
+    child: PillSwitch(
+      options: {
+        for (final tracker in ref.watch(connectedTrackersProvider))
+          tracker.id: tracker.name,
+      },
+      optionWidth: 120,
+      value: ref.watch(mainTrackerProvider).id,
+      onChanged: (id) => ref.change(Settings.mainTracker, id),
+    ),
+  );
 }
 
 class _Account extends ConsumerWidget {

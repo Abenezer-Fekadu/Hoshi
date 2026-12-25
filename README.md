@@ -93,6 +93,26 @@ Windows, Linux and macOS cannot be led back into the app yet. There, use a
 client of your own with `https://anilist.co/api/v2/oauth/pin` as its Redirect
 URL. AniList then shows a code to paste.
 
+## Connect MyAnimeList
+
+People can connect MyAnimeList as well as AniList, or instead of it, under
+**Settings → Tracking**. With both, Hoshi keeps them up to date together and
+shows the list they choose.
+
+Register the app once, as for AniList:
+
+1. Open [MyAnimeList's API page](https://myanimelist.net/apiconfig) and choose
+   **Create ID**.
+2. Choose **Android** as the **App Type**. "Web" does not work: it needs a
+   secret, which an app cannot keep.
+3. Use `hoshi://myanimelist` as the **App Redirect URL**, and no other.
+4. Build with the client ID: set `MAL_CLIENT_ID` for `tools/build_apk.sh`, and
+   as a variable on GitHub for releases.
+
+On Windows, Linux and macOS, use a client of your own with
+`http://localhost/hoshi` as its redirect URL. The browser then ends on a page
+that does not open; copy its address into Hoshi.
+
 ## Extensions
 
 | Extension | What it brings |
@@ -144,6 +164,7 @@ Actions**:
 | `HOSHI_KEYSTORE_BASE64` | Secret | The signing key, as base64 |
 | `HOSHI_KEYSTORE_PASSWORD` | Secret | Its password |
 | `ANILIST_CLIENT_ID` | Variable | See [Connect AniList](#connect-anilist) |
+| `MAL_CLIENT_ID` | Variable | See [Connect MyAnimeList](#connect-myanimelist). Optional |
 
 Keep a copy of the signing key somewhere safe and private. Android only installs
 an update signed with the same key, so without it nobody can update.
@@ -153,11 +174,11 @@ an update signed with the same key, so without it nobody can update.
 | Folder | What it is |
 | --- | --- |
 | `apps/hoshi` | The app: screens, lists, history, settings, extension manager |
-| `packages/tracker_api` | What a catalogue and a tracker are, and the AniList one. Pure Dart |
+| `packages/tracker_api` | What a catalogue and a tracker are, and the ones for AniList and MyAnimeList. Pure Dart |
 | `packages/source_api` | The contract every source fulfils. Pure Dart |
 | `packages/extension_engine` | Runs extensions in a sandbox, and installs them |
 | `extensions` | The extensions in `sources`, what they share in `lib` and `templates`, and what the app downloads: `index.json` and `built` |
-| `tools/practice_site` | The website the Tsukimi extension scrapes, and a stand-in for AniList |
+| `tools/practice_site` | The website the Tsukimi extension scrapes, and a stand-in for AniList and MyAnimeList |
 | `tools/extension_cli` | Starts extensions, checks them and builds the index |
 
 - [How it fits together](docs/architecture.md)

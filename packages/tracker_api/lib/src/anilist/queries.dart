@@ -51,6 +51,15 @@ query (\$type: MediaType, \$page: Int) {
 }
 $_card''';
 
+/// Titles by their numbers at MyAnimeList, in pages of up to 50. Includes what
+/// is only for adults: these are titles somebody has on their list.
+String byMalIdsQuery(List<List<int>> pages) =>
+    '''
+query (\$type: MediaType) {
+${[for (final (i, ids) in pages.indexed) '  p$i: Page(perPage: 50) { media(type: \$type, idMal_in: $ids) { ...card } }'].join('\n')}
+}
+$_card''';
+
 const searchQuery = '''
 query (\$type: MediaType, \$page: Int, \$search: String) {
   Page(page: \$page, perPage: 30) {

@@ -373,6 +373,17 @@ class ListChange {
   final DateChange? finishedOn;
   final String? notes;
   final bool? isPrivate;
+
+  bool get isEmpty =>
+      status == null &&
+      progress == null &&
+      volumes == null &&
+      score == null &&
+      repeats == null &&
+      startedOn == null &&
+      finishedOn == null &&
+      notes == null &&
+      isPrivate == null;
 }
 
 class ListItem {

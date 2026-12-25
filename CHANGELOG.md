@@ -3,6 +3,15 @@
 Each version's part of this file becomes its release notes, in the app and on
 GitHub. Write for the people who use the app.
 
+## 0.5.0
+
+- **MyAnimeList.** Connect it under Settings → Tracking, next to AniList or
+  instead of it.
+- **Both lists at once.** What you watch, read or change in Hoshi goes to both.
+  A list that is further along is never set back, and titles you keep private on
+  AniList are not sent to MyAnimeList.
+- **Choose whose lists you see** on Home when both are connected.
+
 ## 0.4.0
 
 - **Marking an episode is clear now.** The plus on a poster is gone. In its place

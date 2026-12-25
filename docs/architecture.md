@@ -16,7 +16,7 @@ can change without touching the contract.
 - `Catalogue` knows about titles: shelves, search, details. No account needed.
 - `Tracker` keeps somebody's list: status, progress and score.
 
-`AniList` is both. The app reaches them through `catalogueProvider` and
+`AniList` is both; `MyAnimeList` is only a `Tracker`. The app reaches them through `catalogueProvider` and
 `trackersProvider`, in `core/tracking`.
 
 An extension has never heard of AniList, so opening a title goes like this:
@@ -39,31 +39,49 @@ An extension has never heard of AniList, so opening a title goes like this:
    rewatching an old episode does not undo anything.
 
 Sign-ins are kept in the system's keychain, not in the database. An AniList
-sign-in lasts a year and cannot be renewed; after that Hoshi asks again.
+sign-in lasts a year and cannot be renewed; after that Hoshi asks again. One at
+MyAnimeList lasts up to a month, and `SignInNotifier.withToken` renews it when
+it is over. Requests at the same time share one renewal.
+
+## More than one tracker
+
+`mainTrackerProvider` is the one whose lists are shown: the one chosen in
+Settings, or the first that is connected. The others are kept in step:
+
+- `ProgressSync` tells every connected tracker what was watched and read.
+- `OtherLists` carries over what the person changes by hand. `carryOver` in
+  `progress_rules.dart` decides what: a list that is further along is never set
+  back.
+- A title that is private on AniList is not sent to MyAnimeList, which would
+  show it to everybody.
+
+Two lists that differ to begin with are not merged. AniList identifies every
+title in the app, so titles it does not have are left out of a MyAnimeList list.
 
 ## Adding another tracker
 
-1. Implement `Tracker` in `packages/tracker_api`, next to `src/anilist`. Pass
-   the token along with each request; the app stores it.
+1. Implement `Tracker` in `packages/tracker_api`, next to `src/anilist` and
+   `src/myanimelist`. Pass the token along with each request; the app stores it.
 2. `idOf` returns the tracker's own number for a title. AniList supplies
    MyAnimeList numbers too, in `MediaIds.mal`. For others, add a field there and
-   to the `Links` table.
-3. Add it to `trackersProvider`. It then appears in Settings and receives
-   progress. The first tracker in that list is the one whose lists Home shows.
-
-`clientIdProvider`, `sign_in_return.dart` and the sign-in sheet are written for
-AniList's way of signing in. A tracker that signs in differently, as MyAnimeList
-does, needs its own version of those.
+   to the `Links` table. Numbers always go with a `MediaType`, as some trackers
+   count anime and manga separately.
+3. Add it to `trackersProvider`. It then appears in Settings.
+4. Add its client ID to `_builtInClientIds`, `hoshi://<id>` to
+   `AndroidManifest.xml`, and how to register to `_ClientIdForm`.
 
 ## Signing in
 
-1. The sheet notes the time and opens AniList in the browser.
-2. AniList sends the browser to `hoshi://anilist#access_token=…`. Android and
-   iOS open the app with that link, and `router.dart` hands it to
-   `SignInReturn` without keeping it.
-3. `SignInReturn` only accepts it if the person asked to sign in shortly before.
-   Any web page can open such a link, and would otherwise sign people in to an
-   account that is not theirs.
+1. `SignInReturn.begin` stores which tracker was asked, when, and a secret made
+   up for this sign-in, and opens the tracker in the browser.
+2. The browser is sent to `hoshi://anilist#access_token=…` or
+   `hoshi://myanimelist?code=…`. Android and iOS open the app with that link,
+   and `router.dart` hands it to `SignInReturn` without keeping it.
+3. `SignInReturn` only accepts it if the person asked to sign in to that tracker
+   shortly before. Any web page can open such a link, and would otherwise sign
+   people in to an account that is not theirs.
+4. `Tracker.signIn` turns it into credentials. MyAnimeList only does so for
+   whoever knows the secret (PKCE).
 
 ## Home and lists
 
@@ -253,6 +271,6 @@ is the only store, and screens watch it, so a change appears everywhere.
 - Lumen cannot choose between audio languages inside a video on Linux and
   Windows.
 - Cookies are not kept between requests, so sites with a login do not work.
-- AniList is the only tracker, and its code has to be pasted: the app cannot
+- On desktops, the code of a tracker has to be pasted: the app cannot
   receive it by itself yet.
 - No notifications for new episodes, and no downloads while the app is closed.

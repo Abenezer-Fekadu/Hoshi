@@ -97,11 +97,14 @@ class Links extends Table {
 @DataClassName('PendingUpdate')
 class PendingUpdates extends Table {
   TextColumn get trackerId => text()();
+
+  /// Some trackers count anime and manga separately.
+  TextColumn get type => textEnum<MediaType>()();
   IntColumn get mediaId => integer()();
   IntColumn get progress => integer()();
 
   @override
-  Set<Column> get primaryKey => {trackerId, mediaId};
+  Set<Column> get primaryKey => {trackerId, type, mediaId};
 }
 
 /// The person's own groups of titles.
@@ -184,7 +187,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// When a table changes, raise this and add a step to [migration].
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -197,6 +200,21 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(categories);
         await m.createTable(categoryEntries);
         await m.createTable(downloads);
+      }
+      if (from >= 2 && from < 4) {
+        // Everything waiting was for AniList, whose numbers are in the links.
+        await m.alterTable(
+          TableMigration(
+            pendingUpdates,
+            newColumns: [pendingUpdates.type],
+            columnTransformer: {
+              pendingUpdates.type: const CustomExpression<String>(
+                'COALESCE((SELECT l.type FROM links l '
+                "WHERE l.anilist_id = media_id LIMIT 1), 'anime')",
+              ),
+            },
+          ),
+        );
       }
     },
     beforeOpen: (_) async {

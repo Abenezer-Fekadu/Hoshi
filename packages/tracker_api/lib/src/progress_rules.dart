@@ -36,3 +36,51 @@ ListChange? advance(
     finishedOn: done && entry?.finishedOn == null ? (date: today) : null,
   );
 }
+
+/// What to change at a second service after a list was changed by hand from
+/// [before] to [after], or null for nothing. [other] is the title's place at
+/// that service.
+///
+/// The two lists may have been apart to begin with. What the person just did
+/// is carried over, but a list that is further along is never set back.
+ListChange? carryOver(
+  ListChange change, {
+  required ListEntry? before,
+  required ListEntry after,
+  required ListEntry? other,
+}) {
+  if (other == null) {
+    DateChange? date(DateTime? value) => value == null ? null : (date: value);
+    T? some<T>(T value, T none) => value == none ? null : value;
+    return ListChange(
+      status: after.status,
+      progress: after.progress,
+      volumes: some(after.volumes, 0),
+      score: some(after.score, 0),
+      repeats: some(after.repeats, 0),
+      startedOn: date(after.startedOn),
+      finishedOn: date(after.finishedOn),
+      notes: some(after.notes, ''),
+    );
+  }
+  final inStep = before != null && other.progress == before.progress;
+  final catchesUp =
+      after.progress > (before?.progress ?? 0) &&
+      after.progress > other.progress;
+  final place = inStep || catchesUp;
+  final carried = ListChange(
+    status: !place
+        ? null
+        : change.status ??
+              (catchesUp && after.status != other.status ? after.status : null),
+    progress: place ? change.progress : null,
+    volumes: place ? change.volumes : null,
+    repeats: place ? change.repeats : null,
+    startedOn: place ? change.startedOn : null,
+    finishedOn: place ? change.finishedOn : null,
+    score: change.score,
+    // Somebody may have written something else there.
+    notes: other.notes == (before?.notes ?? '') ? change.notes : null,
+  );
+  return carried.isEmpty ? null : carried;
+}

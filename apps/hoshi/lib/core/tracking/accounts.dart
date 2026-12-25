@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,10 +13,14 @@ import 'progress_sync.dart';
 
 /// Given when building the app: `--dart-define=ANILIST_CLIENT_ID=1234`. It
 /// says which app is asking and is not a secret.
-const _builtInClientId = String.fromEnvironment('ANILIST_CLIENT_ID');
+const _builtInClientIds = {
+  'anilist': String.fromEnvironment('ANILIST_CLIENT_ID'),
+  'myanimelist': String.fromEnvironment('MAL_CLIENT_ID'),
+};
 
-/// For trying the app against the practice site instead of the real AniList.
+/// For trying the app against the practice site instead of the real services.
 const _practiceUrl = String.fromEnvironment('ANILIST_URL');
+const _practiceMalUrl = String.fromEnvironment('MAL_URL');
 
 final anilistProvider = Provider<AniList>((ref) {
   final client = ref.watch(httpClientProvider);
@@ -28,26 +33,78 @@ final anilistProvider = Provider<AniList>((ref) {
         );
 });
 
+final myAnimeListProvider = Provider<MyAnimeList>((ref) {
+  final client = ref.watch(httpClientProvider);
+  final catalogue = ref.watch(anilistProvider);
+  return _practiceMalUrl.isEmpty
+      ? MyAnimeList(client, catalogue)
+      : MyAnimeList(
+          client,
+          catalogue,
+          api: Uri.parse('$_practiceMalUrl/v2'),
+          signInPage: Uri.parse('$_practiceMalUrl/oauth2'),
+        );
+});
+
 /// Every service the app can keep a list at. To add one, implement [Tracker]
 /// and put it here.
 final trackersProvider = Provider<List<Tracker>>(
-  (ref) => [ref.watch(anilistProvider)],
+  (ref) => [ref.watch(anilistProvider), ref.watch(myAnimeListProvider)],
 );
 
-/// The one whose lists are shown. Others are kept up to date with it.
-final mainTrackerProvider = Provider<Tracker>(
-  (ref) => ref.watch(trackersProvider).first,
+/// The ones somebody is signed in to.
+final connectedTrackersProvider = Provider<List<Tracker>>(
+  (ref) => [
+    for (final tracker in ref.watch(trackersProvider))
+      if (ref.watch(signInProvider(tracker.id).select((s) => s.value != null)))
+        tracker,
+  ],
 );
 
-/// AniList's number for this app, or empty when there is none yet.
-final clientIdProvider = Provider<String>((ref) {
-  if (_practiceUrl.isNotEmpty) return 'practice';
-  return _builtInClientId.isNotEmpty
-      ? _builtInClientId
+/// The one whose lists are shown: the one the person chose, or else the first
+/// they are signed in to. Others are kept up to date with it.
+final mainTrackerProvider = Provider<Tracker>((ref) {
+  final all = ref.watch(trackersProvider);
+  final chosen = ref.watch(
+    preferencesProvider.select((p) => p.get(Settings.mainTracker)),
+  );
+  return [
+            for (final tracker in all)
+              if (tracker.id == chosen) tracker,
+            ...all,
+          ]
+          // While it is not known yet who is signed in, assume that somebody is.
+          .where(
+            (tracker) => ref.watch(
+              signInProvider(tracker.id)
+                  .select((s) => s.value != null || !s.hasValue),
+            ),
+          )
+          .firstOrNull ??
+      all.first;
+});
+
+/// A tracker's ID for this app, or empty when there is none yet.
+final clientIdProvider = Provider.family<String, String>((ref, trackerId) {
+  final practice = trackerId == 'anilist' ? _practiceUrl : _practiceMalUrl;
+  if (practice.isNotEmpty) return 'practice';
+  final builtIn = _builtInClientIds[trackerId] ?? '';
+  return builtIn.isNotEmpty
+      ? builtIn
       : ref.watch(
-          preferencesProvider.select((p) => p.get(Settings.anilistClientId)),
+          preferencesProvider.select(
+            (p) => p.get(Settings.clientId(trackerId)),
+          ),
         );
 });
+
+/// Made up for one sign-in, so that nobody else can finish it.
+String newSignInSecret() {
+  final random = Random.secure();
+  return base64Url
+      .encode([for (var i = 0; i < 64; i++) random.nextInt(256)])
+      .replaceAll('=', '');
+}
 
 /// Where sign-ins are kept: the keychain or keystore of the device.
 abstract interface class SecretStore {
@@ -79,12 +136,17 @@ final secretStoreProvider = Provider<SecretStore>(
 );
 
 class SignIn {
-  const SignIn(this.token, this.account);
+  const SignIn(this.credentials, this.account);
 
   factory SignIn.fromJson(Map<String, Object?> json) {
     final avatar = json['avatar'] as String?;
+    final expires = json['expires'] as String?;
     return SignIn(
-      json['token']! as String,
+      Credentials(
+        json['token']! as String,
+        refreshToken: json['refresh'] as String?,
+        expiresAt: expires == null ? null : DateTime.parse(expires),
+      ),
       Account(
         id: json['id']! as int,
         name: json['name']! as String,
@@ -93,12 +155,16 @@ class SignIn {
     );
   }
 
-  final String token;
+  final Credentials credentials;
   final Account account;
+
+  String get token => credentials.token;
 
   /// Kept together, so that the app knows who is signed in without asking.
   Map<String, Object?> toJson() => {
     'token': token,
+    'refresh': credentials.refreshToken,
+    'expires': credentials.expiresAt?.toIso8601String(),
     'id': account.id,
     'name': account.name,
     'avatar': account.avatar?.url.toString(),
@@ -135,15 +201,21 @@ class SignInNotifier extends AsyncNotifier<SignIn?> {
     }
   }
 
-  /// [code] is what the person brought back from the tracker's page.
-  Future<void> signIn(String code) async {
-    final token = code.trim();
-    if (token.isEmpty) {
+  /// [answer] is what the person brought back from the tracker's page, and
+  /// [secret] what they were sent there with.
+  Future<void> signIn(String answer, {String secret = ''}) async {
+    final text = answer.trim();
+    if (text.isEmpty) {
       throw const TrackerException('Paste the code first.');
     }
-    final Account account;
+    final SignIn signIn;
     try {
-      account = await _tracker.account(token);
+      final credentials = await _tracker.signIn(
+        ref.read(clientIdProvider(trackerId)),
+        text,
+        secret,
+      );
+      signIn = SignIn(credentials, await _tracker.account(credentials.token));
     } on TrackerException catch (error) {
       if (!error.signedOut) rethrow;
       throw TrackerException(
@@ -151,11 +223,8 @@ class SignInNotifier extends AsyncNotifier<SignIn?> {
         cause: error,
       );
     }
-    final signIn = SignIn(token, account);
     try {
-      await ref
-          .read(secretStoreProvider)
-          .write(_key, jsonEncode(signIn.toJson()));
+      await _store(signIn);
     } on Object catch (error) {
       throw TrackerException(
         'This device did not let Hoshi store the sign-in safely.',
@@ -164,6 +233,9 @@ class SignInNotifier extends AsyncNotifier<SignIn?> {
     }
     state = AsyncData(signIn);
   }
+
+  Future<void> _store(SignIn signIn) =>
+      ref.read(secretStoreProvider).write(_key, jsonEncode(signIn.toJson()));
 
   /// Also forgets what was still waiting to be sent: the next person to sign
   /// in may be somebody else.
@@ -179,19 +251,58 @@ class SignInNotifier extends AsyncNotifier<SignIn?> {
 
   /// Runs [action] with the token, and signs out when it is refused.
   Future<T> withToken<T>(Future<T> Function(SignIn signIn) action) async {
-    final signIn = await future;
+    var signIn = await future;
     if (signIn == null) {
       throw const TrackerException('Sign in first.', signedOut: true);
     }
     try {
+      if (signIn.credentials.isOver(DateTime.now())) {
+        signIn = await _renewed(signIn);
+      }
+      try {
+        return await action(signIn);
+      } on TrackerException catch (error) {
+        if (!error.signedOut || signIn.credentials.refreshToken == null) {
+          rethrow;
+        }
+      }
+      // It may have ended early. If a new one is refused too, that is that.
+      signIn = await _renewed(signIn);
       return await action(signIn);
     } on TrackerException catch (error) {
       // What was waiting is kept, for when the same person returns.
-      if (error.signedOut && state.value?.token == signIn.token) {
+      if (error.signedOut && state.value?.token == signIn!.token) {
         state = const AsyncData(null);
         await ref.read(secretStoreProvider).write(_key, null);
       }
       rethrow;
     }
+  }
+
+  Future<SignIn>? _renewing;
+
+  /// A renewal works once, so requests at the same time have to share it.
+  Future<SignIn> _renewed(SignIn old) async {
+    final now = state.value;
+    if (now != null && now.token != old.token) return now;
+    return _renewing ??= _renew(old).whenComplete(() => _renewing = null);
+  }
+
+  Future<SignIn> _renew(SignIn old) async {
+    final credentials = await _tracker.renew(
+      ref.read(clientIdProvider(trackerId)),
+      old.credentials,
+    );
+    final signIn = SignIn(credentials, old.account);
+    // Unless the person signed out in the meantime.
+    if (state.value?.token == old.token) {
+      state = AsyncData(signIn);
+      try {
+        await _store(signIn);
+      } on Object catch (error) {
+        debugPrint('The renewed sign-in could not be stored: $error');
+      }
+    }
+    return signIn;
   }
 }

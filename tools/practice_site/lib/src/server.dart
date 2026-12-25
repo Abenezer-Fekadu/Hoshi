@@ -7,6 +7,7 @@ import 'package:shelf/shelf_io.dart' as shelf_io;
 import 'package:shelf_static/shelf_static.dart';
 
 import 'anilist.dart';
+import 'myanimelist.dart';
 import 'views.dart';
 
 /// Serves the site from [contentDir] and, when [extensionsDir] is given, the
@@ -29,6 +30,8 @@ Handler practiceSite({required String contentDir, String? extensionsDir}) {
     anime: catalog('anime'),
     manga: catalog('manga'),
   );
+
+  final myAnimeList = PracticeMyAnimeList();
 
   Response page(String? html) => html == null
       ? Response.notFound(notFoundView(), headers: _html)
@@ -56,6 +59,9 @@ Handler practiceSite({required String contentDir, String? extensionsDir}) {
 
       case ['anilist'] when request.method == 'POST':
         return anilist(request);
+
+      case ['myanimelist', ...]:
+        return myAnimeList(request.change(path: 'myanimelist'));
 
       case ['search']:
         final type = query['type'] == 'anime' ? 'anime' : 'manga';

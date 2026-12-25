@@ -1,0 +1,174 @@
+import 'dart:convert';
+
+import 'package:shelf/shelf.dart';
+
+import 'views.dart';
+
+/// A stand-in for MyAnimeList, for the requests Hoshi makes. Its numbers are
+/// those of `malIdOf`, and its list differs from the one at the stand-in for
+/// AniList. Kept in memory, so it starts over with the server.
+///
+/// Sign-ins last an hour, and are then renewed like the real ones.
+class PracticeMyAnimeList {
+  static const _lifetime = Duration(hours: 1);
+
+  PracticeMyAnimeList() {
+    _change('anime', 1, {'status': 'watching', 'num_watched_episodes': '1'});
+    _change('anime', 2, {'status': 'watching', 'num_watched_episodes': '2'});
+    _change('anime', 5, {'status': 'completed', 'num_watched_episodes': '3'});
+    _change('manga', 1, {'status': 'reading', 'num_chapters_read': '2'});
+    _change('manga', 7, {'status': 'on_hold', 'num_chapters_read': '1'});
+  }
+
+  final _entries = <(String type, int id), Map<String, Object?>>{};
+  final _challenges = <String, String>{};
+  var _issued = 0;
+  DateTime? _endsAt;
+  var _clock = DateTime.now().toUtc().subtract(const Duration(days: 1));
+
+  Future<Response> call(Request request) async {
+    final query = request.url.queryParameters;
+    final form = request.method == 'GET'
+        ? const <String, String>{}
+        : Uri.splitQueryString(await request.readAsString());
+    switch (request.url.pathSegments) {
+      case ['oauth2', 'authorize']:
+        return _ask(query);
+      case ['oauth2', 'token']:
+        return _token(form);
+    }
+    if (request.headers['authorization'] != 'Bearer mal-token-$_issued' ||
+        DateTime.now().isAfter(_endsAt!)) {
+      return _json({'error': 'invalid_token'}, 401);
+    }
+    switch (request.url.pathSegments) {
+      case ['v2', 'users', '@me']:
+        return _json({'id': 7, 'name': 'Practice MAL'});
+
+      case ['v2', 'users', '@me', 'animelist']:
+        return _list('anime', query);
+      case ['v2', 'users', '@me', 'mangalist']:
+        return _list('manga', query);
+
+      case ['v2', final type && ('anime' || 'manga'), final number, ...]:
+        final id = int.tryParse(number) ?? 0;
+        if (id < 1 || id > 11) return _json({'error': 'not_found'}, 404);
+        if (request.url.pathSegments.last != 'my_list_status') {
+          return _json({
+            'id': id,
+            type == 'anime' ? 'num_episodes' : 'num_chapters': unitCount,
+            'my_list_status': ?_entries[(type, id)],
+          });
+        }
+        if (request.method == 'DELETE') {
+          return _entries.remove((type, id)) == null
+              ? _json({'error': 'not_found'}, 404)
+              : _json(const <Object>[]);
+        }
+        _change(type, id, form);
+        return _json(
+          {..._entries[(type, id)]!}
+            ..remove('start_date')
+            ..remove('finish_date'),
+        );
+    }
+    return _json({'error': 'not_found'}, 404);
+  }
+
+  Response _ask(Map<String, String> query) {
+    final secret = query['code_challenge'] ?? '';
+    if (secret.length < 43 || query['response_type'] != 'code') {
+      return _json({'error': 'invalid_request'}, 400);
+    }
+    final code = 'mal-code-${_challenges.length + 1}';
+    _challenges[code] = secret;
+    final link = 'hoshi://myanimelist?code=$code';
+    return Response.ok(
+      '<!doctype html><title>Practice sign-in</title>'
+      '<body style="font:18px sans-serif;max-width:32em;margin:15vh auto">'
+      '<h1>Allow Hoshi to use your MyAnimeList?</h1>'
+      '<p><a href="$link">Allow</a></p>'
+      '<p>Or copy this address into Hoshi: <code>$link</code></p>',
+      headers: {'content-type': 'text/html; charset=utf-8'},
+    );
+  }
+
+  Response _token(Map<String, String> form) {
+    final allowed = switch (form['grant_type']) {
+      // Every code works once.
+      'authorization_code' =>
+        form['code_verifier'] != null &&
+            _challenges.remove(form['code']) == form['code_verifier'],
+      'refresh_token' => form['refresh_token'] == 'mal-refresh-$_issued',
+      _ => false,
+    };
+    if (!allowed) return _json({'error': 'invalid_grant'}, 400);
+    _issued++;
+    _endsAt = DateTime.now().add(_lifetime);
+    return _json({
+      'token_type': 'Bearer',
+      'expires_in': _lifetime.inSeconds,
+      'access_token': 'mal-token-$_issued',
+      'refresh_token': 'mal-refresh-$_issued',
+    });
+  }
+
+  Response _list(String type, Map<String, String> query) {
+    final limit = int.parse(query['limit'] ?? '100');
+    final offset = int.parse(query['offset'] ?? '0');
+    final all = [
+      for (final MapEntry(key: (kind, id), :value) in _entries.entries)
+        if (kind == type)
+          {
+            'node': {'id': id, 'title': '$type $id'},
+            'list_status': value,
+          },
+    ];
+    return _json({
+      'data': all.skip(offset).take(limit).toList(),
+      'paging': {
+        if (all.length > offset + limit)
+          'next': 'https://api.myanimelist.net/v2/users/@me/${type}list',
+      },
+    });
+  }
+
+  void _change(String type, int id, Map<String, String> form) {
+    final anime = type == 'anime';
+    final entry = _entries[(type, id)] ??= {
+      'status': anime ? 'watching' : 'reading',
+      'score': 0,
+      if (anime) ...{
+        'num_episodes_watched': 0,
+        'is_rewatching': false,
+        'num_times_rewatched': 0,
+      } else ...{
+        'num_chapters_read': 0,
+        'num_volumes_read': 0,
+        'is_rereading': false,
+        'num_times_reread': 0,
+      },
+      'comments': '',
+    };
+    for (final MapEntry(:key, :value) in form.entries) {
+      final name = key == 'num_watched_episodes' ? 'num_episodes_watched' : key;
+      if (name.endsWith('_date')) {
+        value.isEmpty ? entry.remove(name) : entry[name] = value;
+      } else {
+        entry[name] = switch (name) {
+          'status' || 'comments' => value,
+          'is_rewatching' || 'is_rereading' => value == 'true',
+          _ => int.parse(value),
+        };
+      }
+    }
+    _clock = _clock.add(const Duration(minutes: 1));
+    entry['updated_at'] = _clock.toIso8601String();
+  }
+}
+
+Response _json(Object? body, [int status = 200]) => Response(
+  status,
+  body: jsonEncode(body),
+  headers: {'content-type': 'application/json'},
+);

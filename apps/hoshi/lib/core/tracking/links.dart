@@ -72,4 +72,6 @@ class LinkRepository {
 
 extension TitleLinkX on TitleLink {
   TitleKey get key => (sourceId: sourceId, entryId: entryId, type: type);
+
+  MediaIds get ids => MediaIds(anilist: anilistId, mal: malId);
 }

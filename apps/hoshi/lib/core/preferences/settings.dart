@@ -78,12 +78,12 @@ abstract final class Settings {
   // Tracking
   static const updateLists = Toggle('updateLists', true);
 
-  /// Only used when the app was built without one; see `accounts.dart`.
-  static const anilistClientId = TextSetting('anilistClientId');
+  /// The tracker whose lists are shown. Empty means the first one connected.
+  static const mainTracker = TextSetting('mainTracker');
 
-  /// When the person was last sent to the tracker to sign in, in milliseconds.
-  /// Kept because the app can be closed while the browser is open.
-  static const signInAsked = TextSetting('signInAsked');
+  /// Only used when the app was built without one; see `accounts.dart`.
+  static TextSetting clientId(String tracker) =>
+      TextSetting('${tracker}ClientId');
 
   // Player
   static const autoplayNext = Toggle('autoplayNext', true);
@@ -216,7 +216,6 @@ abstract final class Settings {
       lastVersion,
       announcedVersion,
       announcedUpdates,
-      signInAsked,
     ])
       setting.key,
   };

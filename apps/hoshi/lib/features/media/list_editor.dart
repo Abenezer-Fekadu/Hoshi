@@ -162,6 +162,11 @@ class _EditorState extends ConsumerState<_Editor> {
     final fonts = Theme.of(context).textTheme;
     final colors = Theme.of(context).colorScheme;
     final entry = _entry;
+    final tracker = ref.watch(mainTrackerProvider);
+    final others = [
+      for (final other in ref.watch(connectedTrackersProvider))
+        if (other.id != tracker.id && !other.hasPrivateEntries) other.name,
+    ];
     final anime = _type == MediaType.anime;
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -221,7 +226,7 @@ class _EditorState extends ConsumerState<_Editor> {
                 Slider(
                   value: _score.toDouble(),
                   max: 100,
-                  divisions: 20,
+                  divisions: tracker.scoreSteps,
                   label: _score == 0
                       ? 'None'
                       : (_score / 10).toStringAsFixed(1),
@@ -261,13 +266,19 @@ class _EditorState extends ConsumerState<_Editor> {
                   textCapitalization: TextCapitalization.sentences,
                   decoration: const InputDecoration(labelText: 'Notes'),
                 ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Private'),
-                  subtitle: const Text('Only you see this on your list'),
-                  value: _private,
-                  onChanged: (value) => setState(() => _private = value),
-                ),
+                if (tracker.hasPrivateEntries)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Private'),
+                    subtitle: Text(
+                      others.isEmpty
+                          ? 'Only you see this on your list'
+                          : 'Only you see this on your list. Hoshi does not '
+                                'send it to ${others.join(' or ')}',
+                    ),
+                    value: _private,
+                    onChanged: (value) => setState(() => _private = value),
+                  ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Your own lists'),

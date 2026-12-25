@@ -109,7 +109,7 @@ abstract final class Routes {
 final routerProvider = Provider<GoRouter>((ref) {
   late final GoRouter router;
   void openLink(Uri link) {
-    if (link.scheme == signInAddress.scheme) {
+    if (link.scheme == signInScheme) {
       ref.read(signInReturnProvider.notifier).receive(link).ignore();
     } else if (siteLink(link) case final location?) {
       router.push(location).ignore();

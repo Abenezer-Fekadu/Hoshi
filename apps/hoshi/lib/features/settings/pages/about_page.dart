@@ -89,8 +89,8 @@ class AboutPage extends ConsumerWidget {
           ],
           note:
               'Facts about titles come from AniList. Hoshi hosts nothing and '
-              'is not affiliated with AniList or any site an extension '
-              'contacts.',
+              'is not affiliated with AniList, MyAnimeList or any site an '
+              'extension contacts.',
         ),
       ],
     );
@@ -107,8 +107,8 @@ class AboutPage extends ConsumerWidget {
         spacing: 14,
         children: [
           Text(
-            'AniList knows about anime and manga, and keeps your list. '
-            'Extensions bring the episodes and chapters from other sites.',
+            'AniList knows about anime and manga. It keeps your list too, or '
+            'MyAnimeList does. Extensions bring the episodes and chapters from other sites.',
           ),
           Text(
             'When you open a title, Hoshi looks for it with your extension. '

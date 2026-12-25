@@ -152,19 +152,23 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await arrive('hoshi://anilist#access_token=stranger');
+    await arrive('hoshi://fake#access_token=stranger');
     expect(secrets.values, isEmpty);
     expect(find.byType(HomePage).hitTestable(), findsOneWidget);
 
+    final tracker = container.read(mainTrackerProvider);
     final signIn = container.read(signInReturnProvider.notifier);
-    await signIn.expect();
-    await arrive('hoshi://anilist#error=access_denied');
+    await signIn.begin(tracker);
+    // Another service was not asked.
+    await arrive('hoshi://other?code=stranger');
+    expect(find.textContaining('did not let Hoshi in'), findsNothing);
+    await arrive('hoshi://fake#error=access_denied');
     expect(find.textContaining('did not let Hoshi in'), findsOneWidget);
     expect(secrets.values, isEmpty);
 
-    await signIn.expect();
-    await arrive('hoshi://anilist#access_token=mine&token_type=Bearer');
-    expect(secrets.values.values.single, contains('"token":"mine"'));
+    await signIn.begin(tracker);
+    await arrive('hoshi://fake#access_token=mine&token_type=Bearer');
+    expect(secrets.values.values.single, contains('access_token=mine'));
     expect(find.text('Welcome, Tester'), findsOneWidget);
   });
 }

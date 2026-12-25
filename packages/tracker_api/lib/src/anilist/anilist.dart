@@ -33,10 +33,37 @@ class AniList implements Catalogue, Tracker {
   @override
   String get name => 'AniList';
 
+  /// Half points can be given in every one of AniList's ways to score.
   @override
-  Uri signInUrl(String clientId) => _signInPage.replace(
+  int get scoreSteps => 20;
+
+  @override
+  bool get hasPrivateEntries => true;
+
+  @override
+  bool isClientId(String text) => int.tryParse(text) != null;
+
+  /// AniList hands out the token directly, so it has no use for a secret.
+  @override
+  Uri signInUrl(String clientId, String secret) => _signInPage.replace(
     queryParameters: {'client_id': clientId, 'response_type': 'token'},
   );
+
+  @override
+  Future<Credentials> signIn(
+    String clientId,
+    String answer,
+    String secret,
+  ) async => Credentials(
+    Uri.splitQueryString(
+          Uri.tryParse(answer)?.fragment ?? '',
+        )['access_token'] ??
+        answer,
+  );
+
+  @override
+  Future<Credentials> renew(String clientId, Credentials old) async =>
+      throw signInEnded(this);
 
   @override
   int? idOf(MediaIds ids) => ids.anilist;
@@ -69,6 +96,23 @@ class AniList implements Catalogue, Tracker {
         'page': page,
         'search': query,
       }, (data) => parsePage(data['Page']));
+
+  @override
+  Future<List<CatalogMedia>> byMalIds(MediaType type, List<int> ids) async {
+    // AniList returns up to 50 titles in one page, and allows few requests.
+    final pages = [
+      for (var i = 0; i < ids.length; i += 50)
+        ids.sublist(i, i + 50 > ids.length ? ids.length : i + 50),
+    ];
+    return [
+      for (var i = 0; i < pages.length; i += 5)
+        ...await _client.run(
+          byMalIdsQuery(pages.skip(i).take(5).toList()),
+          {'type': type.name.toUpperCase()},
+          (data) => [for (final page in data.values) ...parsePage(page).media],
+        ),
+    ];
+  }
 
   @override
   Future<CatalogDetails> details(int id) => _client.run(detailsQuery, {
@@ -146,33 +190,38 @@ class AniList implements Catalogue, Tracker {
   }
 
   @override
-  Future<TrackedState> state(String token, int mediaId) => _client.run(
-    stateQuery,
-    {'id': mediaId},
-    (data) => parseState(data['Media']),
-    token: token,
-  );
-
-  @override
-  Future<ListEntry> save(String token, int mediaId, ListChange change) =>
+  Future<TrackedState> state(String token, MediaType type, int mediaId) =>
       _client.run(
-        saveMutation,
-        {
-          'mediaId': mediaId,
-          // Leaving a value out keeps it. Sending null could clear it.
-          'status': ?change.status?.name.toUpperCase(),
-          'progress': ?change.progress,
-          'progressVolumes': ?change.volumes,
-          'score': ?change.score,
-          'repeat': ?change.repeats,
-          'startedAt': ?_fuzzy(change.startedOn),
-          'completedAt': ?_fuzzy(change.finishedOn),
-          'notes': ?change.notes,
-          'private': ?change.isPrivate,
-        },
-        (data) => parseEntry(data['SaveMediaListEntry']),
+        stateQuery,
+        {'id': mediaId},
+        (data) => parseState(data['Media']),
         token: token,
       );
+
+  @override
+  Future<ListEntry> save(
+    String token,
+    MediaType type,
+    int mediaId,
+    ListChange change,
+  ) => _client.run(
+    saveMutation,
+    {
+      'mediaId': mediaId,
+      // Leaving a value out keeps it. Sending null could clear it.
+      'status': ?change.status?.name.toUpperCase(),
+      'progress': ?change.progress,
+      'progressVolumes': ?change.volumes,
+      'score': ?change.score,
+      'repeat': ?change.repeats,
+      'startedAt': ?_fuzzy(change.startedOn),
+      'completedAt': ?_fuzzy(change.finishedOn),
+      'notes': ?change.notes,
+      'private': ?change.isPrivate,
+    },
+    (data) => parseEntry(data['SaveMediaListEntry']),
+    token: token,
+  );
 
   static Map<String, int?>? _fuzzy(DateChange? change) => change == null
       ? null
@@ -183,6 +232,6 @@ class AniList implements Catalogue, Tracker {
         };
 
   @override
-  Future<void> remove(String token, int entryId) =>
+  Future<void> remove(String token, MediaType type, int entryId) =>
       _client.run(removeMutation, {'id': entryId}, (_) {}, token: token);
 }

@@ -135,6 +135,20 @@ class PracticeAniList {
           },
       };
     }
+    if (query.contains('idMal_in:')) {
+      return {
+        for (final page in RegExp(
+          r'(p\d+): Page.*?idMal_in: \[([^\]]*)\]',
+        ).allMatches(query))
+          page[1]!: {
+            'media': [
+              for (final id in ids)
+                if (page[2]!.split(', ').contains('${malIdOf(id)}'))
+                  media.card(id),
+            ],
+          },
+      };
+    }
     final words = '${v['search'] ?? ''}'.toLowerCase();
     return {
       'Page': {
@@ -168,6 +182,10 @@ class PracticeAniList {
   }
 }
 
+/// The number at the stand-in for MyAnimeList, which counts anime and manga
+/// separately. The last title of each kind is missing there.
+int? malIdOf(int id) => id % 100 == 12 ? null : id % 100;
+
 class _Media {
   const _Media(this.site, this.origin);
 
@@ -180,7 +198,7 @@ class _Media {
     final ongoing = title.status == 'ongoing';
     return {
       'id': id,
-      'idMal': null,
+      'idMal': malIdOf(id),
       'type': type,
       'title': {'english': title.title, 'romaji': title.title, 'native': null},
       'coverImage': {'extraLarge': '$origin/media/covers/${title.slug}.jpg'},

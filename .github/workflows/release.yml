@@ -54,7 +54,10 @@ jobs:
           HOSHI_KEYSTORE: ${{ runner.temp }}/hoshi.keystore
           # Not a secret, but it works if it was saved as one.
           ANILIST_CLIENT_ID: ${{ vars.ANILIST_CLIENT_ID || secrets.ANILIST_CLIENT_ID }}
+          # Without it, people have to enter one of their own.
+          MAL_CLIENT_ID: ${{ vars.MAL_CLIENT_ID || secrets.MAL_CLIENT_ID }}
         run: |
+          [ -n "$MAL_CLIENT_ID" ] || echo "::warning::MAL_CLIENT_ID is missing. See Connect MyAnimeList in the README"
           [[ "$ANILIST_CLIENT_ID" =~ ^[0-9]+$ ]] || {
             echo "ANILIST_CLIENT_ID is missing or not a number. See Connect AniList in the README"; exit 1; }
           [ -n "$KEYSTORE_BASE64" ] || { echo "Add the HOSHI_KEYSTORE_BASE64 secret first"; exit 1; }

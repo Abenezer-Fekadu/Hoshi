@@ -15,10 +15,14 @@ class MemorySecrets implements SecretStore {
 
 /// Keeps progress by title number. Every call throws [failure] if it is set.
 class FakeTracker implements Tracker {
+  FakeTracker({this.id = 'fake', this.hasPrivateEntries = true});
+
   final progress = <int, int>{};
   List<ListItem> items = const [];
   TrackerException? failure;
   var saves = 0;
+  var isPrivate = false;
+  final tokens = <String>{};
   ListChange? lastChange;
 
   void _check() {
@@ -26,13 +30,42 @@ class FakeTracker implements Tracker {
   }
 
   @override
-  String get id => 'fake';
+  final String id;
+
+  @override
+  final bool hasPrivateEntries;
 
   @override
   String get name => 'Fake';
 
   @override
-  Uri signInUrl(String clientId) => Uri.parse('https://example.com');
+  int get scoreSteps => 20;
+
+  @override
+  bool isClientId(String text) => true;
+
+  @override
+  Uri signInUrl(String clientId, String secret) =>
+      Uri.parse('https://example.com');
+
+  /// The next sign-ins, instead of ones that never end.
+  final credentials = <Credentials>[];
+  var renewals = 0;
+
+  @override
+  Future<Credentials> signIn(
+    String clientId,
+    String answer,
+    String secret,
+  ) async =>
+      credentials.isEmpty ? Credentials(answer) : credentials.removeAt(0);
+
+  @override
+  Future<Credentials> renew(String clientId, Credentials old) async {
+    renewals++;
+    if (credentials.isEmpty) throw signInEnded(this);
+    return credentials.removeAt(0);
+  }
 
   @override
   int? idOf(MediaIds ids) => ids.anilist;
@@ -55,19 +88,30 @@ class FakeTracker implements Tracker {
   }
 
   @override
-  Future<TrackedState> state(String token, int mediaId) async {
+  Future<TrackedState> state(String token, MediaType type, int mediaId) async {
     _check();
+    tokens.add(token);
     final known = progress[mediaId];
     return (
       entry: known == null
           ? null
-          : ListEntry(id: 1, status: ListStatus.current, progress: known),
+          : ListEntry(
+              id: 1,
+              status: ListStatus.current,
+              progress: known,
+              isPrivate: isPrivate,
+            ),
       unitCount: 12,
     );
   }
 
   @override
-  Future<ListEntry> save(String token, int mediaId, ListChange change) async {
+  Future<ListEntry> save(
+    String token,
+    MediaType type,
+    int mediaId,
+    ListChange change,
+  ) async {
     _check();
     saves++;
     lastChange = change;
@@ -76,9 +120,13 @@ class FakeTracker implements Tracker {
       id: 1,
       status: change.status ?? ListStatus.current,
       progress: progress[mediaId] ?? 0,
+      isPrivate: isPrivate,
     );
   }
 
   @override
-  Future<void> remove(String token, int entryId) async => _check();
+  Future<void> remove(String token, MediaType type, int entryId) async {
+    _check();
+    progress.clear();
+  }
 }

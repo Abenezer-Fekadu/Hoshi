@@ -18,6 +18,7 @@ Future<void> main(List<String> args) async {
 Practice site         http://localhost:$port
 Extension repository  http://localhost:$port/extensions/index.json
 AniList stand-in      http://localhost:$port/anilist
+MyAnimeList stand-in  http://localhost:$port/myanimelist
 
 For an Android phone or emulator, run this so localhost works there too:
   adb reverse tcp:$port tcp:$port

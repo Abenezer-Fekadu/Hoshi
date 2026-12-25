@@ -82,6 +82,7 @@ void main() {
       final day = DateTime(2026, 4, 9);
       await anilist.save(
         token,
+        MediaType.anime,
         id,
         ListChange(
           score: 80,
@@ -98,15 +99,16 @@ void main() {
 
       await anilist.save(
         token,
+        MediaType.anime,
         id,
         const ListChange(startedOn: (date: null), notes: ''),
       );
       final cleared = (await entry())!;
       expect((cleared.startedOn, cleared.notes), (null, ''));
       expect((cleared.score, cleared.repeats), (80, 2));
-      await anilist.remove(token, after.id);
+      await anilist.remove(token, MediaType.anime, after.id);
       expect(await entry(), isNull);
-      expect((await anilist.state(token, id)).entry, isNull);
+      expect((await anilist.state(token, MediaType.anime, id)).entry, isNull);
     });
 
     test('knows the characters and who is behind them', () async {

@@ -82,4 +82,105 @@ void main() {
     expect(change.repeats, 2);
     expect((change.startedOn, change.finishedOn), (null, null));
   });
+
+  group('carrying a change over to a second list', () {
+    ListEntry at(int progress, [ListStatus status = ListStatus.current]) =>
+        ListEntry(id: 1, status: status, progress: progress);
+
+    test('counts there too when both are in step', () {
+      final change = carryOver(
+        const ListChange(progress: 6),
+        before: at(5),
+        after: at(6),
+        other: at(5),
+      );
+      expect(change?.progress, 6);
+      expect(change?.status, isNull);
+    });
+
+    test('catches up a list that is behind', () {
+      final change = carryOver(
+        const ListChange(progress: 6),
+        before: at(5),
+        after: at(6),
+        other: at(0, ListStatus.planning),
+      );
+      expect(change?.progress, 6);
+      expect(change?.status, ListStatus.current);
+    });
+
+    test('never sets back a list that is further along, nor when undone', () {
+      expect(
+        carryOver(
+          const ListChange(progress: 6),
+          before: at(5),
+          after: at(6),
+          other: at(9),
+        ),
+        isNull,
+      );
+      expect(
+        carryOver(
+          const ListChange(progress: 5, status: ListStatus.current),
+          before: at(6),
+          after: at(5),
+          other: at(9),
+        ),
+        isNull,
+      );
+      expect(
+        carryOver(
+          const ListChange(status: ListStatus.planning),
+          before: null,
+          after: at(0, ListStatus.planning),
+          other: at(12, ListStatus.completed),
+        ),
+        isNull,
+      );
+    });
+
+    test('undoes what it did', () {
+      final change = carryOver(
+        const ListChange(progress: 5),
+        before: at(6),
+        after: at(5),
+        other: at(6),
+      );
+      expect(change?.progress, 5);
+    });
+
+    test('adds the whole entry where there is none', () {
+      final change = carryOver(
+        const ListChange(score: 80),
+        before: at(5),
+        after: const ListEntry(
+          id: 1,
+          status: ListStatus.paused,
+          progress: 5,
+          score: 80,
+        ),
+        other: null,
+      );
+      expect(change?.status, ListStatus.paused);
+      expect(change?.progress, 5);
+      expect(change?.score, 80);
+      expect(change?.volumes, isNull);
+    });
+
+    test('leaves other notes alone, but always takes a score', () {
+      final change = carryOver(
+        const ListChange(score: 70, notes: 'Mine'),
+        before: at(5),
+        after: at(5),
+        other: const ListEntry(
+          id: 1,
+          status: ListStatus.current,
+          progress: 2,
+          notes: 'Written there',
+        ),
+      );
+      expect(change?.score, 70);
+      expect(change?.notes, isNull);
+    });
+  });
 }

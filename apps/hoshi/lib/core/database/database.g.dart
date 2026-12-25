@@ -2054,6 +2054,15 @@ class $PendingUpdatesTable extends PendingUpdates
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  @override
+  late final GeneratedColumnWithTypeConverter<MediaType, String> type =
+      GeneratedColumn<String>(
+        'type',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<MediaType>($PendingUpdatesTable.$convertertype);
   static const VerificationMeta _mediaIdMeta = const VerificationMeta(
     'mediaId',
   );
@@ -2077,7 +2086,7 @@ class $PendingUpdatesTable extends PendingUpdates
     requiredDuringInsert: true,
   );
   @override
-  List<GeneratedColumn> get $columns => [trackerId, mediaId, progress];
+  List<GeneratedColumn> get $columns => [trackerId, type, mediaId, progress];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -2118,7 +2127,7 @@ class $PendingUpdatesTable extends PendingUpdates
   }
 
   @override
-  Set<GeneratedColumn> get $primaryKey => {trackerId, mediaId};
+  Set<GeneratedColumn> get $primaryKey => {trackerId, type, mediaId};
   @override
   PendingUpdate map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
@@ -2127,6 +2136,12 @@ class $PendingUpdatesTable extends PendingUpdates
         DriftSqlType.string,
         data['${effectivePrefix}tracker_id'],
       )!,
+      type: $PendingUpdatesTable.$convertertype.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}type'],
+        )!,
+      ),
       mediaId: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}media_id'],
@@ -2142,14 +2157,21 @@ class $PendingUpdatesTable extends PendingUpdates
   $PendingUpdatesTable createAlias(String alias) {
     return $PendingUpdatesTable(attachedDatabase, alias);
   }
+
+  static JsonTypeConverter2<MediaType, String, String> $convertertype =
+      const EnumNameConverter<MediaType>(MediaType.values);
 }
 
 class PendingUpdate extends DataClass implements Insertable<PendingUpdate> {
   final String trackerId;
+
+  /// Some trackers count anime and manga separately.
+  final MediaType type;
   final int mediaId;
   final int progress;
   const PendingUpdate({
     required this.trackerId,
+    required this.type,
     required this.mediaId,
     required this.progress,
   });
@@ -2157,6 +2179,11 @@ class PendingUpdate extends DataClass implements Insertable<PendingUpdate> {
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['tracker_id'] = Variable<String>(trackerId);
+    {
+      map['type'] = Variable<String>(
+        $PendingUpdatesTable.$convertertype.toSql(type),
+      );
+    }
     map['media_id'] = Variable<int>(mediaId);
     map['progress'] = Variable<int>(progress);
     return map;
@@ -2165,6 +2192,7 @@ class PendingUpdate extends DataClass implements Insertable<PendingUpdate> {
   PendingUpdatesCompanion toCompanion(bool nullToAbsent) {
     return PendingUpdatesCompanion(
       trackerId: Value(trackerId),
+      type: Value(type),
       mediaId: Value(mediaId),
       progress: Value(progress),
     );
@@ -2177,6 +2205,9 @@ class PendingUpdate extends DataClass implements Insertable<PendingUpdate> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return PendingUpdate(
       trackerId: serializer.fromJson<String>(json['trackerId']),
+      type: $PendingUpdatesTable.$convertertype.fromJson(
+        serializer.fromJson<String>(json['type']),
+      ),
       mediaId: serializer.fromJson<int>(json['mediaId']),
       progress: serializer.fromJson<int>(json['progress']),
     );
@@ -2186,20 +2217,29 @@ class PendingUpdate extends DataClass implements Insertable<PendingUpdate> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'trackerId': serializer.toJson<String>(trackerId),
+      'type': serializer.toJson<String>(
+        $PendingUpdatesTable.$convertertype.toJson(type),
+      ),
       'mediaId': serializer.toJson<int>(mediaId),
       'progress': serializer.toJson<int>(progress),
     };
   }
 
-  PendingUpdate copyWith({String? trackerId, int? mediaId, int? progress}) =>
-      PendingUpdate(
-        trackerId: trackerId ?? this.trackerId,
-        mediaId: mediaId ?? this.mediaId,
-        progress: progress ?? this.progress,
-      );
+  PendingUpdate copyWith({
+    String? trackerId,
+    MediaType? type,
+    int? mediaId,
+    int? progress,
+  }) => PendingUpdate(
+    trackerId: trackerId ?? this.trackerId,
+    type: type ?? this.type,
+    mediaId: mediaId ?? this.mediaId,
+    progress: progress ?? this.progress,
+  );
   PendingUpdate copyWithCompanion(PendingUpdatesCompanion data) {
     return PendingUpdate(
       trackerId: data.trackerId.present ? data.trackerId.value : this.trackerId,
+      type: data.type.present ? data.type.value : this.type,
       mediaId: data.mediaId.present ? data.mediaId.value : this.mediaId,
       progress: data.progress.present ? data.progress.value : this.progress,
     );
@@ -2209,6 +2249,7 @@ class PendingUpdate extends DataClass implements Insertable<PendingUpdate> {
   String toString() {
     return (StringBuffer('PendingUpdate(')
           ..write('trackerId: $trackerId, ')
+          ..write('type: $type, ')
           ..write('mediaId: $mediaId, ')
           ..write('progress: $progress')
           ..write(')'))
@@ -2216,43 +2257,50 @@ class PendingUpdate extends DataClass implements Insertable<PendingUpdate> {
   }
 
   @override
-  int get hashCode => Object.hash(trackerId, mediaId, progress);
+  int get hashCode => Object.hash(trackerId, type, mediaId, progress);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is PendingUpdate &&
           other.trackerId == this.trackerId &&
+          other.type == this.type &&
           other.mediaId == this.mediaId &&
           other.progress == this.progress);
 }
 
 class PendingUpdatesCompanion extends UpdateCompanion<PendingUpdate> {
   final Value<String> trackerId;
+  final Value<MediaType> type;
   final Value<int> mediaId;
   final Value<int> progress;
   final Value<int> rowid;
   const PendingUpdatesCompanion({
     this.trackerId = const Value.absent(),
+    this.type = const Value.absent(),
     this.mediaId = const Value.absent(),
     this.progress = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   PendingUpdatesCompanion.insert({
     required String trackerId,
+    required MediaType type,
     required int mediaId,
     required int progress,
     this.rowid = const Value.absent(),
   }) : trackerId = Value(trackerId),
+       type = Value(type),
        mediaId = Value(mediaId),
        progress = Value(progress);
   static Insertable<PendingUpdate> custom({
     Expression<String>? trackerId,
+    Expression<String>? type,
     Expression<int>? mediaId,
     Expression<int>? progress,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (trackerId != null) 'tracker_id': trackerId,
+      if (type != null) 'type': type,
       if (mediaId != null) 'media_id': mediaId,
       if (progress != null) 'progress': progress,
       if (rowid != null) 'rowid': rowid,
@@ -2261,12 +2309,14 @@ class PendingUpdatesCompanion extends UpdateCompanion<PendingUpdate> {
 
   PendingUpdatesCompanion copyWith({
     Value<String>? trackerId,
+    Value<MediaType>? type,
     Value<int>? mediaId,
     Value<int>? progress,
     Value<int>? rowid,
   }) {
     return PendingUpdatesCompanion(
       trackerId: trackerId ?? this.trackerId,
+      type: type ?? this.type,
       mediaId: mediaId ?? this.mediaId,
       progress: progress ?? this.progress,
       rowid: rowid ?? this.rowid,
@@ -2278,6 +2328,11 @@ class PendingUpdatesCompanion extends UpdateCompanion<PendingUpdate> {
     final map = <String, Expression>{};
     if (trackerId.present) {
       map['tracker_id'] = Variable<String>(trackerId.value);
+    }
+    if (type.present) {
+      map['type'] = Variable<String>(
+        $PendingUpdatesTable.$convertertype.toSql(type.value),
+      );
     }
     if (mediaId.present) {
       map['media_id'] = Variable<int>(mediaId.value);
@@ -2295,6 +2350,7 @@ class PendingUpdatesCompanion extends UpdateCompanion<PendingUpdate> {
   String toString() {
     return (StringBuffer('PendingUpdatesCompanion(')
           ..write('trackerId: $trackerId, ')
+          ..write('type: $type, ')
           ..write('mediaId: $mediaId, ')
           ..write('progress: $progress, ')
           ..write('rowid: $rowid')
@@ -4931,6 +4987,7 @@ typedef $$LinksTableProcessedTableManager =
 typedef $$PendingUpdatesTableCreateCompanionBuilder =
     PendingUpdatesCompanion Function({
       required String trackerId,
+      required MediaType type,
       required int mediaId,
       required int progress,
       Value<int> rowid,
@@ -4938,6 +4995,7 @@ typedef $$PendingUpdatesTableCreateCompanionBuilder =
 typedef $$PendingUpdatesTableUpdateCompanionBuilder =
     PendingUpdatesCompanion Function({
       Value<String> trackerId,
+      Value<MediaType> type,
       Value<int> mediaId,
       Value<int> progress,
       Value<int> rowid,
@@ -4956,6 +5014,12 @@ class $$PendingUpdatesTableFilterComposer
     column: $table.trackerId,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnWithTypeConverterFilters<MediaType, MediaType, String> get type =>
+      $composableBuilder(
+        column: $table.type,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
 
   ColumnFilters<int> get mediaId => $composableBuilder(
     column: $table.mediaId,
@@ -4982,6 +5046,11 @@ class $$PendingUpdatesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get mediaId => $composableBuilder(
     column: $table.mediaId,
     builder: (column) => ColumnOrderings(column),
@@ -5004,6 +5073,9 @@ class $$PendingUpdatesTableAnnotationComposer
   });
   GeneratedColumn<String> get trackerId =>
       $composableBuilder(column: $table.trackerId, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<MediaType, String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
 
   GeneratedColumn<int> get mediaId =>
       $composableBuilder(column: $table.mediaId, builder: (column) => column);
@@ -5046,11 +5118,13 @@ class $$PendingUpdatesTableTableManager
           updateCompanionCallback:
               ({
                 Value<String> trackerId = const Value.absent(),
+                Value<MediaType> type = const Value.absent(),
                 Value<int> mediaId = const Value.absent(),
                 Value<int> progress = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PendingUpdatesCompanion(
                 trackerId: trackerId,
+                type: type,
                 mediaId: mediaId,
                 progress: progress,
                 rowid: rowid,
@@ -5058,11 +5132,13 @@ class $$PendingUpdatesTableTableManager
           createCompanionCallback:
               ({
                 required String trackerId,
+                required MediaType type,
                 required int mediaId,
                 required int progress,
                 Value<int> rowid = const Value.absent(),
               }) => PendingUpdatesCompanion.insert(
                 trackerId: trackerId,
+                type: type,
                 mediaId: mediaId,
                 progress: progress,
                 rowid: rowid,
