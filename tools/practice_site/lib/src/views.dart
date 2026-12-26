@@ -64,19 +64,28 @@ String listView(
   String type,
   String heading,
   List<Title> all,
-  Map<String, String> query,
-) {
-  final page = max(1, int.tryParse(query['page'] ?? '') ?? 1);
+  Map<String, List<String>> query, {
+  required List<String> genres,
+}) {
+  final page = max(1, int.tryParse(query['page']?.last ?? '') ?? 1);
   final shown = all.skip((page - 1) * _perPage).take(_perPage);
   final path = query.containsKey('q') ? '/search' : '/$type';
   final next = Uri(
     path: path,
-    queryParameters: {...query, 'page': '${page + 1}'},
+    queryParameters: {
+      ...query,
+      'page': ['${page + 1}'],
+    },
   );
   return _layout(
     heading,
     '''
 <h1>${_e(heading)}</h1>
+<form class="narrow" action="/search">
+<input type="hidden" name="type" value="${_e(type)}">
+<fieldset><legend>Genres</legend>${[for (final genre in genres) '<label><input type="checkbox" name="genre" value="${_e(genre)}">${_e(genre)}</label>'].join(' ')}</fieldset>
+<select name="status"><option value="">Any status</option><option value="ongoing">Ongoing</option><option value="completed">Completed</option></select>
+<button>Narrow down</button></form>
 ${shown.isEmpty ? '<p class="empty">No titles found.</p>' : _grid(type, shown)}
 <div class="pagination">Page $page
 ${all.length > page * _perPage ? '<a class="next" rel="next" href="${_e('$next')}">Next</a>' : ''}</div>''',

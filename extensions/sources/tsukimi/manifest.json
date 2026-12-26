@@ -1,8 +1,9 @@
 {
   "id": "tsukimi",
   "name": "Tsukimi",
-  "version": 3,
+  "version": 4,
   "changes": {
+    "4": "Genres and status to filter by, and links open from the search.",
     "2": "Now in English, French and Spanish, with a choice of servers. The quality is chosen in the player.",
     "3": "Says which language a server is in."
   },

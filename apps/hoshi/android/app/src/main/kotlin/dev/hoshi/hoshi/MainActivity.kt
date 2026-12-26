@@ -51,6 +51,8 @@ class MainActivity : FlutterFragmentActivity() {
         val link = Regex(
             "https://(anilist\\.co/(anime|manga|character|staff)|(www\\.)?myanimelist\\.net/(anime|manga))/\\d+",
         ).find(text)
+            // Maybe one that an extension knows.
+            ?: Regex("https?://\\S+").find(text)
         return Intent(Intent.ACTION_VIEW, Uri.parse(link?.value ?: "https://anilist.co/"))
             .setPackage(packageName)
     }

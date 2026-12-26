@@ -8,14 +8,18 @@ class _Source implements MediaSource {
   final List<String> titles;
 
   @override
-  Future<MediaPage> search(String query, MediaType type, int page) async =>
-      MediaPage(
-        entries: [
-          for (final title in titles)
-            MediaEntry(id: title, type: type, title: title),
-        ],
-        hasNextPage: false,
-      );
+  Future<MediaPage> search(
+    String query,
+    MediaType type,
+    int page, {
+    FilterChoices filters = const FilterChoices.none(),
+  }) async => MediaPage(
+    entries: [
+      for (final title in titles)
+        MediaEntry(id: title, type: type, title: title),
+    ],
+    hasNextPage: false,
+  );
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

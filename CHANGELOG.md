@@ -3,6 +3,21 @@
 Each version's part of this file becomes its release notes, in the app and on
 GitHub. Write for the people who use the app.
 
+## 0.12.0
+
+- **Filters for each source.** Browse a source on its own and tap **Filters**: genres,
+  status, order and whatever else the site offers. Tap a genre twice to leave it out.
+  An extension has to offer them; Komga is the first.
+- **Komga.** Read the comics on your own Komga server. Get the extension under
+  Extensions, then enter the address of your server and an API key.
+- **Paste a link to a title** into the search, or share it to Hoshi from your browser,
+  and it opens, if one of your extensions knows the site.
+- **Keys and passwords of extensions** are hidden while you type and stay out of
+  backups. After restoring one on another device, enter them again.
+- **Extensions for adults** are marked, and hidden unless you switch them on under
+  Settings → Extensions.
+- One extension that cannot be read no longer hides the others of its repository.
+
 ## 0.11.0
 
 - **What you have seen is no longer new.** Opening the bell clears its number and the

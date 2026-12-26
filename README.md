@@ -138,6 +138,7 @@ that does not open; copy its address into Hoshi.
 | --- | --- |
 | Internet Archive | Early cartoons and comics |
 | Pepper&Carrot | A free comic by David Revoy (CC BY) |
+| Komga | The comics on your own [Komga](https://komga.org) server |
 | Tsukimi | The practice site, for development |
 
 Most sites need no code: an extension describes where things are in a

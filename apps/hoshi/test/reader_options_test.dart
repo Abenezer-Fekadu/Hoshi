@@ -5,6 +5,7 @@ import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hoshi/app/links.dart';
 import 'package:hoshi/core/preferences/preferences.dart';
+import 'package:hoshi/core/sources/link_finder.dart';
 import 'package:hoshi/core/sources/open_unit.dart';
 import 'package:hoshi/core/widgets/image_store.dart';
 import 'package:hoshi/features/reader/cropped_image.dart';
@@ -28,8 +29,8 @@ void main() {
     expect(to('https://www.myanimelist.net/manga/2'), '/mal/manga/2');
     expect(to('https://myanimelist.net/anime.php?id=1'), '/mal/anime/1');
     expect(to('https://myanimelist.net/anime/season/2024/fall'), isNull);
-    expect(pastedLink(' https://anilist.co/anime/1 '), '/media/anime/1');
-    expect(pastedLink('one piece'), isNull);
+    expect(_pasted(' https://anilist.co/anime/1 '), '/media/anime/1');
+    expect(_pasted('one piece'), isNull);
     expect(to('https://example.com/anime/1'), isNull);
   });
 
@@ -161,3 +162,8 @@ void main() {
     expect(asked, -7);
   });
 }
+
+String? _pasted(String text) => switch (webAddress(text)) {
+  final link? => siteLink(link),
+  _ => null,
+};

@@ -260,7 +260,7 @@ const defineSite = (() => {
       const all = { base, language, ...vars };
       const template = typeof section.url === 'object' ? section.url[vars.listing] : section.url;
       const url = resolveUrl(base || 'http://invalid.invalid', fill(template ?? '{id}', all, (value, name) =>
-        name === 'query' ? encodeURIComponent(value) : value));
+        name === 'query' ? encodeURIComponent(value) : value) + (vars.chosen ?? ''));
       const options = { headers: { ...headers, ...fillAll(section.headers, all) } };
       if (section.form) options.form = fillAll(section.form, all);
       if (section.json) options.json = fillAll(section.json, all);
@@ -377,12 +377,26 @@ const defineSite = (() => {
       subtitles,
     });
 
+    const filtersFor = (type) => (config.filters ?? []).filter((filter) => !filter.type || filter.type === type);
+
     const site = {
       browse: ({ listing: kind, type, page }) => listing(part('browse', type), { listing: kind, type, page }),
 
-      search: ({ query, type, page }) =>
+      search: ({ query, type, page, filters: choices = {} }) => {
         // Results usually look like every other list.
-        listing({ ...part('browse', type), ...part('search', type) }, { listing: 'popular', query, type, page }),
+        const section = { ...part('browse', type), ...part('search', type) };
+        const parameters = filtersFor(type).flatMap((filter) =>
+          [[filter.key, filter.param ?? filter.key], ['not:' + filter.key, filter.excludeParam]]
+            .flatMap(([key, param]) => {
+              const values = choices[key] ?? [];
+              if (!param || !values.length) return [];
+              return (filter.join === undefined ? values : [values.join(filter.join)])
+                .map((value) => encodeURIComponent(param) + '=' + encodeURIComponent(value));
+            })).join('&');
+        const address = typeof section.url === 'object' ? section.url.popular : section.url;
+        const chosen = parameters && (String(address).includes('?') ? '&' : '?') + parameters;
+        return listing(section, { listing: 'popular', query, type, page, chosen });
+      },
 
       async details({ id, type }) {
         const section = part('details', type);
@@ -403,6 +417,38 @@ const defineSite = (() => {
         };
       },
     };
+    if (config.filters) {
+      site.filters = async ({ type }) => {
+        // Several lists of options are often on one page.
+        const pages = new Map();
+        const found = [];
+        for (const { key, title, kind, options, excludeParam } of filtersFor(type)) {
+          let choices = options;
+          if (options && !Array.isArray(options)) {
+            const address = JSON.stringify([options.url, options.root, options.read]);
+            if (!pages.has(address)) pages.set(address, await open(options, { type, listing: 'popular', query: '', page: 1 }));
+            const { root, context } = pages.get(address);
+            choices = items(root, options.items).flatMap((node) => {
+              const value = text(read(node, options.value ?? (isElement(node) ? '@value' : ''), context));
+              return value ? [{ value, label: text(read(node, options.label ?? '', context)) ?? value }] : [];
+            });
+          }
+          found.push({ key, title, kind: kind ?? 'many', options: choices, exclude: excludeParam !== undefined });
+        }
+        return found;
+      };
+    }
+    if (config.links) {
+      site.locate = ({ url }) => {
+        if (originOf(url).replace('//www.', '//') !== originOf(base).replace('//www.', '//')) return null;
+        const path = url.slice(originOf(url).length);
+        for (const [type, pattern] of Object.entries(config.links)) {
+          const match = path.match(new RegExp(pattern));
+          if (match) return { id: match[1] ?? match[0], type };
+        }
+        return null;
+      };
+    }
     if (config.pages) {
       site.pages = async ({ id }) => {
         const section = part('pages');

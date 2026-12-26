@@ -8,6 +8,7 @@ import '../../app/theme.dart';
 import '../../core/feed.dart';
 import '../../core/preferences/preferences.dart';
 import '../../core/sources/extension_service.dart';
+import '../../core/sources/link_finder.dart';
 import '../../core/sources/source_providers.dart';
 import '../../core/tracking/source_match.dart';
 import '../../core/widgets/cover_flight.dart';
@@ -17,8 +18,10 @@ import '../../core/widgets/message_view.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/page_header.dart';
 import '../../core/widgets/title_tile.dart';
+import '../extensions/open_link.dart';
 import '../lists/list_picker.dart';
 import 'feed.dart';
+import 'source_filters.dart';
 
 /// Popular, latest and search, for one source or for all of them at once.
 class BrowsePage extends ConsumerStatefulWidget {
@@ -36,13 +39,24 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
   /// Null means all sources.
   String? _sourceId;
 
+  /// What was chosen for each source, whose filters are its own.
+  final _filters = <(String, MediaType), FilterChoices>{};
+
   @override
   void dispose() {
     _search.dispose();
     super.dispose();
   }
 
-  void _submit(String text) => setState(() => _query = text.trim());
+  void _submit(String text) {
+    if (webAddress(text) case final link?) {
+      _search.clear();
+      setState(() => _query = '');
+      openPastedLink(context, ref, link);
+    } else {
+      setState(() => _query = text.trim());
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -98,8 +112,24 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
     final selected = sources.length == 1
         ? sources.single.id
         : sources.where((s) => s.id == _sourceId).firstOrNull?.id;
-    FeedKey keyFor(String sourceId) =>
-        (sourceId: sourceId, type: type, listing: _listing, query: _query);
+    final choices = _filters[(selected, type)] ?? const FilterChoices.none();
+    final filters = selected == null
+        ? const <SourceFilter>[]
+        : ref
+                  .watch(
+                    sourceFiltersProvider((sourceId: selected, type: type)),
+                  )
+                  .value ??
+              const <SourceFilter>[];
+    FeedKey keyFor(String sourceId) => (
+      sourceId: sourceId,
+      type: type,
+      listing: _listing,
+      query: _query,
+      filters: sourceId == selected ? choices : const FilterChoices.none(),
+    );
+    final onChosen = Theme.of(context).chipTheme.checkmarkColor;
+    final searching = _query.isNotEmpty || !choices.isEmpty;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -135,7 +165,41 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
           child: Row(
             spacing: 8,
             children: [
-              if (_query.isEmpty)
+              if (filters.isNotEmpty)
+                InputChip(
+                  avatar: Icon(
+                    Icons.tune_rounded,
+                    size: 18,
+                    color: choices.isEmpty ? null : onChosen,
+                  ),
+                  deleteIcon: const Icon(Icons.close_rounded, size: 18),
+                  deleteIconColor: onChosen,
+                  label: Text(
+                    choices.isEmpty ? 'Filters' : 'Filters ${choices.count}',
+                  ),
+                  showCheckmark: false,
+                  selected: !choices.isEmpty,
+                  onPressed: () async {
+                    final chosen = await chooseSourceFilters(
+                      context,
+                      name: sources
+                          .firstWhere((s) => s.id == selected)
+                          .manifest
+                          .name,
+                      filters: filters,
+                      choices: choices,
+                    );
+                    if (chosen != null && mounted) {
+                      setState(() => _filters[(selected!, type)] = chosen);
+                    }
+                  },
+                  deleteButtonTooltipMessage: 'Clear filters',
+                  onDeleted: choices.isEmpty
+                      ? null
+                      : () =>
+                            setState(() => _filters.remove((selected!, type))),
+                ),
+              if (!searching)
                 for (final (listing, label) in [
                   (SourceListing.popular, 'Popular'),
                   (SourceListing.latest, 'Latest'),
@@ -147,7 +211,7 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
                     onSelected: (_) => setState(() => _listing = listing),
                   ),
               if (sources.length > 1) ...[
-                if (_query.isEmpty)
+                if (!searching || filters.isNotEmpty)
                   const SizedBox(height: 24, child: VerticalDivider(width: 9)),
                 ChoiceChip(
                   label: const Text('All sources'),
@@ -207,10 +271,16 @@ TitleTile _tile(BuildContext context, String sourceId, MediaEntry entry) {
   );
 }
 
-MessageView _nothingFound(String query) => MessageView(
+MessageView _nothingFound(String query, {bool filtered = false}) => MessageView(
   icon: Icons.search_off,
-  title: query.isEmpty ? 'Nothing here yet' : 'No results for “$query”',
-  message: query.isEmpty
+  title: query.isNotEmpty
+      ? 'No results for “$query”'
+      : filtered
+      ? 'Nothing fits these filters'
+      : 'Nothing here yet',
+  message: filtered
+      ? 'Take away a filter or two.'
+      : query.isEmpty
       ? 'This source returned no titles.'
       : 'Check the spelling or try fewer words.',
 );
@@ -230,7 +300,12 @@ class _FeedGrid extends ConsumerWidget {
         ..invalidate(sourceProvider(feedKey.sourceId))
         ..invalidate(provider),
       data: (feed) {
-        if (feed.entries.isEmpty) return _nothingFound(feedKey.query);
+        if (feed.entries.isEmpty) {
+          return _nothingFound(
+            feedKey.query,
+            filtered: !feedKey.filters.isEmpty,
+          );
+        }
         return RefreshIndicator(
           onRefresh: () => ref.refresh(provider.future),
           child: CustomScrollView(

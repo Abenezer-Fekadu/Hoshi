@@ -109,10 +109,27 @@ class BackupService {
         for (final row in await _db.select(_db.preferences).get())
           if (!Settings.ofThisDevice.contains(row.key)) row.toJson(),
       ];
+      final extensions = await _db.select(_db.extensions).get();
+      final secrets = [
+        for (final row in extensions)
+          for (final secret in _secrets(row).values)
+            // As it is written inside of JSON.
+            jsonEncode(secret).substring(1, jsonEncode(secret).length - 1),
+      ];
       return {
         'repositories': await all(_db.repositories),
-        'extensions': await all(_db.extensions),
-        'titles': await all(_db.titles),
+        'extensions': [
+          for (final row in extensions)
+            row.copyWith(settings: _without(row, _secrets(row))).toJson(),
+        ],
+        'titles': [
+          for (final row in await _db.select(_db.titles).get())
+            // Covers may only load with the key of their extension.
+            (secrets.any(row.coverHeaders.contains)
+                    ? row.copyWith(coverHeaders: '{}')
+                    : row)
+                .toJson(),
+        ],
         'progress': await all(_db.progress),
         'links': await all(_db.links),
         'bookmarks': await all(_db.bookmarks),
@@ -165,12 +182,15 @@ class BackupService {
     }
 
     final installed = {
-      for (final row in await _db.select(_db.extensions).get())
-        row.id: _version(row),
+      for (final row in await _db.select(_db.extensions).get()) row.id: row,
     };
     for (final json in backup._rows('extensions')) {
       final row = Extension.fromJson(json);
-      if (_version(row) >= (installed[row.id] ?? 0)) {
+      final here = installed[row.id];
+      // One that holds a key stays as it is. The backup has no key, and a file
+      // must not decide where the key of this device is sent.
+      if (here == null ||
+          _secrets(here).isEmpty && _version(row) >= _version(here)) {
         await _db.into(_db.extensions).insertOnConflictUpdate(row);
       }
     }
@@ -278,4 +298,24 @@ class BackupService {
     final manifest = SourceManifest.fromJson(jsonDecode(row.manifest));
     return manifest.isSupported ? manifest.version : -1;
   }
+
+  /// The keys and passwords among the settings of an extension.
+  static Map<String, String> _secrets(Extension row) {
+    final manifest = SourceManifest.fromJson(jsonDecode(row.manifest));
+    final settings = jsonDecode(row.settings) as Map;
+    return {
+      for (final setting in manifest.settings)
+        if (setting.isSecret)
+          if (settings[setting.key] case final String value
+              when value.isNotEmpty)
+            setting.key: value,
+    };
+  }
+
+  static String _without(Extension row, Map<String, String> secrets) =>
+      jsonEncode({
+        for (final MapEntry(:key, :value)
+            in (jsonDecode(row.settings) as Map).entries)
+          if (!secrets.containsKey(key)) key: value,
+      });
 }

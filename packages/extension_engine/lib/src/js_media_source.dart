@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:jsf/jsf.dart';
+import 'package:source_api/json.dart';
 import 'package:source_api/source_api.dart';
 
 import 'host_policy.dart';
@@ -69,7 +70,10 @@ class JsMediaSource implements MediaSource {
 
   final _disposed = Completer<Never>();
   var _callsInFlight = 0;
-  var _hasServers = false;
+
+  /// Functions an extension may have or not.
+  static const _optional = ['servers', 'filters', 'locate'];
+  var _offered = const <String>{};
 
   void _start(
     String script,
@@ -118,7 +122,8 @@ class JsMediaSource implements MediaSource {
     if (names == null) {
       throw const FormatException('The script never called registerSource()');
     }
-    _hasServers = _missing(const ['servers'])!.isEmpty;
+    final absent = _missing(_optional)!;
+    _offered = _optional.where((name) => !absent.contains(name)).toSet();
     if (names.isNotEmpty) {
       throw FormatException('Missing functions: ${names.join(', ')}');
     }
@@ -152,11 +157,35 @@ class JsMediaSource implements MediaSource {
       }, MediaPage.fromJson);
 
   @override
-  Future<MediaPage> search(String query, MediaType type, int page) => _call(
-    'search',
-    {'query': query, 'type': type.name, 'page': page},
-    MediaPage.fromJson,
-  );
+  Future<MediaPage> search(
+    String query,
+    MediaType type,
+    int page, {
+    FilterChoices filters = const FilterChoices.none(),
+  }) => _call('search', {
+    'query': query,
+    'type': type.name,
+    'page': page,
+    'filters': filters.values,
+  }, MediaPage.fromJson);
+
+  @override
+  Future<List<SourceFilter>> filters(MediaType type) async {
+    if (!_offered.contains('filters')) return const [];
+    final all = await _call('filters', {
+      'type': type.name,
+    }, _listOf(SourceFilter.fromJson));
+    return all.where((filter) => filter.isUsable).toList();
+  }
+
+  @override
+  Future<TitleAddress?> locate(Uri link) async => _offered.contains('locate')
+      ? _call('locate', {'url': '$link'}, (value) {
+          if (value == null) return null;
+          final json = asJson(value, 'title');
+          return (id: json.string('id'), type: MediaType.parse(json['type']));
+        })
+      : null;
 
   @override
   Future<MediaDetails> details(String entryId, MediaType type) => _call(
@@ -170,7 +199,8 @@ class JsMediaSource implements MediaSource {
       _call('pages', {'id': unitId}, _listOf(RemoteFile.fromJson));
 
   @override
-  Future<List<VideoServer>> servers(String unitId) => _hasServers
+  Future<List<VideoServer>> servers(String unitId) =>
+      _offered.contains('servers')
       ? _call('servers', {'id': unitId}, _listOf(VideoServer.fromJson))
       : Future.value(const []);
 

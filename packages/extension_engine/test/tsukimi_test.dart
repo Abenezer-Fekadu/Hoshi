@@ -169,4 +169,46 @@ void main() {
       isA<Map<String, Object?>>(),
     );
   });
+
+  test('narrows titles down by what the site offers', () async {
+    final filters = await source.filters(MediaType.manga);
+    expect(filters.map((f) => (f.key, f.kind, f.canExclude)), [
+      ('genre', FilterKind.many, true),
+      ('status', FilterKind.one, false),
+    ]);
+    final genre = filters.first.options.first.value;
+    Future<Set<String>> find(Map<String, List<String>> choices) async => {
+      for (var page = 1; page < 3; page++)
+        for (final entry in (await source.search(
+          '',
+          MediaType.manga,
+          page,
+          filters: FilterChoices(choices),
+        )).entries)
+          entry.id,
+    };
+    final wanted = await find({
+      'genre': [genre],
+    });
+    final others = await find({
+      'not:genre': [genre],
+    });
+    expect(wanted, isNotEmpty);
+    expect(others, isNotEmpty);
+    expect(wanted.intersection(others), isEmpty);
+    expect(wanted.union(others), hasLength(12));
+    final details = await source.details(wanted.first, MediaType.manga);
+    expect(details.genres, contains(genre));
+  });
+
+  test('knows the links of the site', () async {
+    final page = await source.browse(SourceListing.popular, MediaType.anime, 1);
+    final id = page.entries.first.id;
+    expect(await source.locate(Uri.parse('$site$id/2?from=mail')), (
+      id: id,
+      type: MediaType.anime,
+    ));
+    expect(await source.locate(Uri.parse('$site/search?q=a')), isNull);
+    expect(await source.locate(Uri.parse('https://other.test$id')), isNull);
+  });
 }

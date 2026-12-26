@@ -88,6 +88,11 @@ class ExtensionSettingsPage extends ConsumerWidget {
                 'Off, Hoshi tells you and you decide. An update that wants to '
                 'contact more sites always waits for you',
           ),
+          const ToggleRow(
+            Settings.showAdult,
+            'Show extensions for adults',
+            subtitle: 'Those that say they are not for children',
+          ),
         ]),
       ],
     );

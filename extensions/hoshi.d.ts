@@ -96,9 +96,50 @@ interface Server {
   language?: string;
 }
 
+interface Located {
+  id: string;
+  type: MediaType;
+}
+
+interface FilterOption {
+  value: string;
+  /** Default: the value. */
+  label?: string;
+}
+
+/** A way to narrow down the titles of the site. The app draws it. */
+interface Filter {
+  /** What was chosen comes back to search() under this name. */
+  key: string;
+  title: string;
+  /** "one" of the options, "many" of them, a "toggle", or "text" to type. */
+  kind: 'one' | 'many' | 'toggle' | 'text';
+  /** For "one" and "many". */
+  options?: (string | FilterOption)[];
+  /** For "many": options can be ruled out too. Those come back as "not:key". */
+  exclude?: boolean;
+}
+
 interface Source {
   browse(args: { listing: 'popular' | 'latest'; type: MediaType; page: number }): Promise<EntryPage>;
-  search(args: { query: string; type: MediaType; page: number }): Promise<EntryPage>;
+  /**
+   * "filters" holds what was chosen, always as lists: { genre: ['drama'] }. A
+   * toggle that is on gives ['true']. With filters, "query" can be empty.
+   * Apps before 0.12.0 leave "filters" out.
+   */
+  search(args: {
+    query: string;
+    type: MediaType;
+    page: number;
+    filters?: Record<string, string[]>;
+  }): Promise<EntryPage>;
+  /** What search() can be narrowed down by. */
+  filters?(args: { type: MediaType }): Promise<Filter[]> | Filter[];
+  /**
+   * The title that an address of the site is about, or null. The app asks when
+   * somebody pastes a link to one of the extension's hosts.
+   */
+  locate?(args: { url: string }): Promise<Located | null> | Located | null;
   details(args: { id: string; type: MediaType }): Promise<Details>;
   /** Required when the manifest lists "manga". */
   pages?(args: { id: string }): Promise<RemoteFile[]>;

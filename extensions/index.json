@@ -55,6 +55,40 @@
     },
     {
       "manifest": {
+        "id": "komga",
+        "name": "Komga",
+        "version": 1,
+        "apiVersion": 1,
+        "language": "all",
+        "types": [
+          "manga"
+        ],
+        "description": "The comics and manga on your own Komga server. It needs version 1.19 or newer.",
+        "author": "Hoshi",
+        "icon": "K",
+        "hosts": [],
+        "settings": [
+          {
+            "key": "address",
+            "type": "url",
+            "title": "Address of your server",
+            "description": "As you open it in a browser. From a phone, localhost does not work: use the address of the computer.",
+            "default": "http://localhost:25600"
+          },
+          {
+            "key": "apiKey",
+            "type": "text",
+            "secret": true,
+            "title": "API key",
+            "description": "Make one in Komga: My Account, then API Keys."
+          }
+        ]
+      },
+      "script": "built/komga.js",
+      "sha256": "82168543936707dae12ba90e805c975b760ef40aec0cd1027637192125cbcbe1"
+    },
+    {
+      "manifest": {
         "id": "peppercarrot",
         "name": "Pepper&Carrot",
         "version": 2,
@@ -90,8 +124,9 @@
       "manifest": {
         "id": "tsukimi",
         "name": "Tsukimi",
-        "version": 3,
+        "version": 4,
         "changes": {
+          "4": "Genres and status to filter by, and links open from the search.",
           "2": "Now in English, French and Spanish, with a choice of servers. The quality is chosen in the player.",
           "3": "Says which language a server is in."
         },
@@ -122,7 +157,7 @@
         ]
       },
       "script": "built/tsukimi.js",
-      "sha256": "3822642d515e9cc83f30a08b8a844958be5f7e85575dbb69b82c097adcd10a33"
+      "sha256": "2c5f16c45350412c7b0aeee40c4da6a440e67212be58b1361381f676a517f391"
     }
   ]
 }

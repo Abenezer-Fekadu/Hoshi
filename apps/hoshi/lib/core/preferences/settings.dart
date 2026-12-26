@@ -141,6 +141,9 @@ abstract final class Settings {
   // Extensions
   static const updateExtensions = Toggle('updateExtensions', false);
 
+  /// Whether repositories may show extensions that are not for children.
+  static const showAdult = Toggle('showAdultExtensions', false);
+
   /// The extension to look in first. Empty means no preference.
   static TextSetting source(MediaType type) =>
       TextSetting('source.${type.name}');

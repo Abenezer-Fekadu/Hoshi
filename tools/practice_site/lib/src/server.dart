@@ -37,6 +37,9 @@ Handler practiceSite({required String contentDir, String? extensionsDir}) {
       ? Response.notFound(notFoundView(), headers: _html)
       : Response.ok(html, headers: _html);
 
+  List<String> genresOf(String type) =>
+      {for (final title in catalog(type)) ...title.genres}.toList()..sort();
+
   Title? find(String type, String slug) =>
       catalog(type).where((t) => t.slug == slug).firstOrNull;
 
@@ -66,17 +69,42 @@ Handler practiceSite({required String contentDir, String? extensionsDir}) {
       case ['search']:
         final type = query['type'] == 'anime' ? 'anime' : 'manga';
         final words = (query['q'] ?? '').toLowerCase().trim();
-        final found = catalog(
-          type,
-        ).where((t) => t.title.toLowerCase().contains(words)).toList();
-        return page(listView(type, 'Results for “$words”', found, query));
+        final chosen = request.url.queryParametersAll;
+        final wanted = chosen['genre'] ?? const [];
+        final unwanted = chosen['no-genre'] ?? const [];
+        final status = query['status'] ?? '';
+        final found = [
+          for (final title in catalog(type))
+            if (title.title.toLowerCase().contains(words) &&
+                wanted.every(title.genres.contains) &&
+                !unwanted.any(title.genres.contains) &&
+                (status.isEmpty || title.status == status))
+              title,
+        ];
+        return page(
+          listView(
+            type,
+            words.isEmpty ? 'Results' : 'Results for “$words”',
+            found,
+            chosen,
+            genres: genresOf(type),
+          ),
+        );
 
       case [final type && ('anime' || 'manga')]:
         final all = catalog(type);
         if (query['sort'] == 'latest') {
           all.sort((a, b) => b.updated.compareTo(a.updated));
         }
-        return page(listView(type, 'All $type', all, query));
+        return page(
+          listView(
+            type,
+            'All $type',
+            all,
+            request.url.queryParametersAll,
+            genres: genresOf(type),
+          ),
+        );
 
       case [final type && ('anime' || 'manga'), final slug]:
         final title = find(type, slug);

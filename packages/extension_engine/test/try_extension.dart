@@ -13,6 +13,9 @@ void main() {
   final id = Platform.environment['HOSHI_EXTENSION'] ?? '';
   final words = Platform.environment['HOSHI_SEARCH'] ?? '';
   final language = Platform.environment['HOSHI_LANGUAGE'];
+  final settings = Uri.splitQueryString(
+    Platform.environment['HOSHI_SETTINGS'] ?? '',
+  );
 
   test('try', skip: id.isEmpty, () async {
     final (:manifest, :script) = Bundler(
@@ -21,7 +24,7 @@ void main() {
     final source = JsMediaSource.load(
       manifest: manifest,
       script: script,
-      settings: {SourceManifest.languageKey: ?language},
+      settings: {...settings, SourceManifest.languageKey: ?language},
       onLog: (message) => _say('  log: $message'),
     );
     var failed = false;
@@ -60,6 +63,14 @@ void main() {
           );
         }
       }
+      final filters = await part('filters', () => source.filters(type));
+      for (final filter in filters ?? const <SourceFilter>[]) {
+        _say(
+          '✓ filter ${filter.title}: ${filter.kind.name}'
+          '${filter.canExclude ? ', can exclude' : ''}  '
+          '${filter.options.take(4).map((o) => o.label).join(', ')}',
+        );
+      }
       final entry = lists.nonNulls.expand((p) => p.entries).firstOrNull;
       if (entry == null) continue;
       final details = await part(
@@ -68,6 +79,14 @@ void main() {
       );
       if (details == null) continue;
       _say('✓ details of ${details.entry.title}');
+      if (details.webUrl case final url?) {
+        final found = await part('locate', () => source.locate(url));
+        _say(
+          found?.id == entry.id
+              ? '✓ opens links such as $url'
+              : '    does not open links such as $url',
+        );
+      }
       _say(
         '    ${details.author ?? 'no author'}, ${details.status.name}, '
         '${details.genres.length} genres, '

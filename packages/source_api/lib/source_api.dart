@@ -6,6 +6,7 @@
 library;
 
 export 'src/exceptions.dart';
+export 'src/filters.dart';
 export 'src/languages.dart';
 export 'src/manifest.dart';
 export 'src/media.dart';

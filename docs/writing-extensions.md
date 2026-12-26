@@ -139,6 +139,47 @@ there once it was met. `language` is the code of what is spoken or, with
 subtitles, written. Leave it out when the site does not say; such servers are
 always offered.
 
+### Filters
+
+What the site can be narrowed down by. The app draws it, and adds what was chosen
+to the address of `search`:
+
+```json
+"filters": [
+  {
+    "key": "genre",
+    "title": "Genres",
+    "param": "genre[]",
+    "excludeParam": "without[]",
+    "options": { "url": "/browse", "items": ".genres input", "value": "@value", "label": "@title" }
+  },
+  { "key": "order", "title": "Order", "kind": "one", "options": [{ "value": "new", "label": "Newest" }] }
+]
+```
+
+| Part | For |
+| --- | --- |
+| `kind` | `many` of the options, which is usual, `one`, a `toggle` or `text` |
+| `options` | A list, or where they are on the site |
+| `param` | The name in the address, if it is not the `key` |
+| `excludeParam` | The name for what is left out. Without it, nothing can be |
+| `join` | `","` gives `genre=a,b` instead of `genre=a&genre=b` |
+| `type` | `"anime"` or `"manga"`, if it is only for one |
+
+Search can be asked with filters and no words, so its address has to work with an
+empty `{query}`. In a script, `filters()` says what there is, and `search()` gets
+what was chosen. `sources/komga` does it that way.
+
+### Links
+
+```json
+"links": { "manga": "^/manga/[\\w-]+" }
+```
+
+A regular expression for the address of a title, after the host. Its first group,
+or else the match, has to be the `id` that the lists give. When somebody pastes a
+link, the app opens the title. In a script, this is `locate()`.
+
 ### Languages
 
 List them in the manifest, and use `{language}` in `site.json`:
@@ -193,7 +234,11 @@ read it. There is no `fetch`, `document` or `window`.
   they install.
 - `types` can hold `"anime"`, `"manga"` or both.
 - `settings` declares options that the app shows as a form: `text`, `url`,
-  `toggle` and `select`. Languages and qualities do not belong there.
+  `toggle` and `select`. Languages and qualities do not belong there. With
+  `"secret": true`, a `text` is hidden while it is typed and left out of backups.
+  Use that for keys and passwords.
+- `adult` marks an extension that is not for children. Only people who ask for
+  those see it.
 
 ## Publish it
 

@@ -198,6 +198,9 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
   late final _values = {..._saved};
   final _form = GlobalKey<FormState>();
 
+  /// Secrets that are readable for now.
+  final _shown = <String>{};
+
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
     await ref
@@ -231,7 +234,21 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
 
   Widget _field(SourceSetting setting) {
     final value = _values[setting.key] ?? setting.defaultValue;
+    final shown = _shown.contains(setting.key);
     final decoration = InputDecoration(
+      suffixIcon: setting.isSecret
+          ? IconButton(
+              tooltip: shown ? 'Hide' : 'Show',
+              icon: Icon(
+                shown ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+              ),
+              onPressed: () => setState(
+                () => shown
+                    ? _shown.remove(setting.key)
+                    : _shown.add(setting.key),
+              ),
+            )
+          : null,
       labelText: setting.title,
       helperText: setting.description,
       helperMaxLines: 4,
@@ -241,6 +258,8 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
         initialValue: value,
         decoration: decoration,
         autocorrect: false,
+        enableSuggestions: !setting.isSecret,
+        obscureText: setting.isSecret && !_shown.contains(setting.key),
         keyboardType: setting.type == SettingType.url
             ? TextInputType.url
             : null,

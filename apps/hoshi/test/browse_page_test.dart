@@ -15,6 +15,8 @@ class FakeSource implements MediaSource {
 
   final String name;
   bool healthy = true;
+  List<SourceFilter> offered = const [];
+  FilterChoices? asked;
 
   @override
   Future<MediaPage> browse(
@@ -32,8 +34,28 @@ class FakeSource implements MediaSource {
   }
 
   @override
-  Future<MediaPage> search(String query, MediaType type, int page) async =>
-      const MediaPage(entries: [], hasNextPage: false);
+  Future<List<SourceFilter>> filters(MediaType type) async => offered;
+
+  @override
+  Future<TitleAddress?> locate(Uri link) async =>
+      link.path == '/a/1' ? (id: '1', type: MediaType.anime) : null;
+
+  @override
+  Future<MediaPage> search(
+    String query,
+    MediaType type,
+    int page, {
+    FilterChoices filters = const FilterChoices.none(),
+  }) async {
+    asked = filters;
+    return MediaPage(
+      entries: [
+        if (filters['genre'].contains('drama'))
+          MediaEntry(id: 'd', type: type, title: 'A drama'),
+      ],
+      hasNextPage: false,
+    );
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -101,6 +123,51 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('one title 1'), findsNothing);
     expect(find.text('two title 2'), findsOneWidget);
+  });
+
+  testWidgets('a source can be narrowed down by its own filters', (
+    tester,
+  ) async {
+    final source = FakeSource('solo')
+      ..offered = [
+        SourceFilter(
+          key: 'genre',
+          title: 'Genres',
+          kind: FilterKind.many,
+          canExclude: true,
+          options: [
+            for (final name in ['drama', 'comedy']) FilterOption(name, name),
+          ],
+        ),
+      ];
+    await open(tester, {'solo': source});
+    await tester.tap(find.text('Filters'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('drama'));
+    await tester.pump();
+    // Once for with, twice for without.
+    await tester.tap(find.text('comedy'));
+    await tester.pump();
+    await tester.tap(find.text('comedy'));
+    await tester.pump();
+    await tester.tap(find.text('Show titles'));
+    await tester.pumpAndSettle();
+    expect(source.asked?.values, {
+      'genre': ['drama'],
+      'not:genre': ['comedy'],
+    });
+    expect(find.text('A drama'), findsOneWidget);
+    expect(find.text('Popular'), findsNothing);
+
+    await tester.tap(find.byTooltip('Clear filters'));
+    await tester.pumpAndSettle();
+    expect(find.text('Filters'), findsOneWidget);
+    expect(find.text('solo title 1'), findsOneWidget);
+  });
+
+  testWidgets('without filters there is no button for them', (tester) async {
+    await open(tester, {'solo': FakeSource('solo')});
+    expect(find.text('Filters'), findsNothing);
   });
 
   testWidgets('a search with no matches says so', (tester) async {

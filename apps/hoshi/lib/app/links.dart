@@ -45,14 +45,6 @@ String? goLink(Uri link) => switch (link.path) {
   _ => null,
 };
 
-/// The same for what somebody typed or pasted.
-String? pastedLink(String text) {
-  final link = RegExp(r'^https?://\S+$').hasMatch(text.trim())
-      ? Uri.tryParse(text.trim())
-      : null;
-  return link == null ? null : siteLink(link);
-}
-
 /// Whether the system lets people choose the app that opens a link.
 final bool canOpenLinks = Platform.isAndroid;
 

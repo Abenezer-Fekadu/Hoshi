@@ -52,7 +52,18 @@ class LocalSource implements MediaSource {
   }
 
   @override
-  Future<MediaPage> search(String query, MediaType type, int page) async {
+  Future<List<SourceFilter>> filters(MediaType type) async => const [];
+
+  @override
+  Future<TitleAddress?> locate(Uri link) async => null;
+
+  @override
+  Future<MediaPage> search(
+    String query,
+    MediaType type,
+    int page, {
+    FilterChoices filters = const FilterChoices.none(),
+  }) async {
     final words = _simple(query).split(' ');
     // Longer names of the same title should still find it.
     return _page([

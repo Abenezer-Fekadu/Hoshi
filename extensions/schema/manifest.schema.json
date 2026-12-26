@@ -133,6 +133,10 @@
                 "label"
               ]
             }
+          },
+          "secret": {
+            "type": "boolean",
+            "description": "A key or password, with type \"text\": hidden while it is typed, and never in a backup."
           }
         },
         "additionalProperties": false,
@@ -142,6 +146,10 @@
           "title"
         ]
       }
+    },
+    "adult": {
+      "type": "boolean",
+      "description": "Not for children. Only people who switch that on in the settings see it."
     }
   }
 }

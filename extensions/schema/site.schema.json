@@ -1573,6 +1573,131 @@
         }
       },
       "additionalProperties": false
+    },
+    "filters": {
+      "type": "array",
+      "description": "Ways to narrow down the titles. What is chosen is added to the address of search.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "title"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "one",
+              "many",
+              "toggle",
+              "text"
+            ],
+            "description": "Default: many"
+          },
+          "type": {
+            "enum": [
+              "anime",
+              "manga"
+            ],
+            "description": "Only for this type."
+          },
+          "param": {
+            "type": "string",
+            "description": "The name in the address, such as \"genre[]\". Default: the key."
+          },
+          "excludeParam": {
+            "type": "string",
+            "description": "The name for options that are ruled out. Without it they cannot be."
+          },
+          "join": {
+            "type": "string",
+            "description": "Puts several in one parameter, with this between them. Otherwise the parameter is repeated."
+          },
+          "options": {
+            "oneOf": [
+              {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "value"
+                      ],
+                      "properties": {
+                        "value": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "url",
+                  "items"
+                ],
+                "description": "Read from the site.",
+                "properties": {
+                  "url": {
+                    "type": "string"
+                  },
+                  "items": {
+                    "type": "string"
+                  },
+                  "root": {
+                    "type": "string"
+                  },
+                  "read": {
+                    "enum": [
+                      "html",
+                      "json"
+                    ]
+                  },
+                  "value": {
+                    "$ref": "#/$defs/field",
+                    "description": "Default: @value"
+                  },
+                  "label": {
+                    "$ref": "#/$defs/field",
+                    "description": "Default: the text"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "links": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "anime": {
+          "type": "string"
+        },
+        "manga": {
+          "type": "string"
+        }
+      },
+      "description": "Regular expressions for the addresses of titles, without the host. The first group, or else the match, is the id. Makes pasted links open."
     }
   },
   "$defs": {

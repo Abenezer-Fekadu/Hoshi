@@ -8,6 +8,21 @@
     "next": ".pagination a.next"
   },
   "search": { "url": "/search?q={query}&type={type}&page={page}&lang={language}" },
+  "filters": [
+    {
+      "key": "genre",
+      "title": "Genres",
+      "excludeParam": "no-genre",
+      "options": { "url": "/{type}", "items": ".narrow [name=genre]", "value": "@value", "label": "@value" }
+    },
+    {
+      "key": "status",
+      "title": "Status",
+      "kind": "one",
+      "options": [{ "value": "ongoing", "label": "Ongoing" }, { "value": "completed", "label": "Completed" }]
+    }
+  ],
+  "links": { "anime": "^/anime/[\\w-]+", "manga": "^/manga/[\\w-]+" },
   "details": {
     "url": "{id}?lang={language}",
     "root": ".detail",

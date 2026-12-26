@@ -8,6 +8,7 @@ import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../core/database/database.dart';
 import '../../core/local/local_source.dart';
+import '../../core/preferences/preferences.dart';
 import '../../core/sources/extension_service.dart';
 import '../../core/sources/source_providers.dart';
 import '../../core/widgets/floating.dart';
@@ -294,10 +295,11 @@ class _RepositorySection extends ConsumerWidget {
               ),
             ],
           ),
-          AsyncValue(value: RepositoryIndex(:final extensions)) => _available(
-            extensions,
-            note,
-          ),
+          AsyncValue(value: RepositoryIndex(:final extensions)) => _available([
+            for (final listing in extensions)
+              if (!listing.manifest.isAdult || ref.setting(Settings.showAdult))
+                listing,
+          ], note),
           _ => const Padding(
             padding: EdgeInsets.all(gutter),
             child: Center(child: CircularProgressIndicator()),

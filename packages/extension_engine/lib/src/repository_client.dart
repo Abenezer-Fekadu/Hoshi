@@ -32,15 +32,24 @@ class RepositoryIndex {
       url: url,
       name: json.string('name'),
       extensions: [
-        for (final item
-            in json.list('extensions').map((e) => asJson(e, 'extension')))
-          ExtensionListing(
-            manifest: SourceManifest.fromJson(item['manifest']),
-            scriptUrl: url.resolve(item.string('script')),
-            sha256: item.string('sha256').toLowerCase(),
-          ),
+        for (final item in json.list('extensions')) ?_listing(url, item),
       ],
     );
+  }
+
+  /// Null for one that was made for a newer app or is damaged. The others in the
+  /// repository can still be used.
+  static ExtensionListing? _listing(Uri url, Object? value) {
+    try {
+      final item = asJson(value, 'extension');
+      return ExtensionListing(
+        manifest: SourceManifest.fromJson(item['manifest']),
+        scriptUrl: url.resolve(item.string('script')),
+        sha256: item.string('sha256').toLowerCase(),
+      );
+    } on FormatException {
+      return null;
+    }
   }
 
   final Uri url;

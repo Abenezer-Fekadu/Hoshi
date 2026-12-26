@@ -1,19 +1,19 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart' show MediaType;
 import 'package:tracker_api/tracker_api.dart';
 
-import '../../app/links.dart';
 import '../../app/theme.dart';
 import '../../core/preferences/preferences.dart';
+import '../../core/sources/link_finder.dart';
 import '../../core/tracking/my_list.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/page_header.dart';
 import '../discover/catalog_feed.dart';
+import '../extensions/open_link.dart';
 import 'filter_sheet.dart';
 import 'filter_words.dart';
 import 'search_feed.dart';
@@ -62,10 +62,10 @@ class _SearchPageState extends ConsumerState<SearchPage> {
 
   void _submit(String text) {
     _typing?.cancel();
-    final link = pastedLink(text);
+    final link = webAddress(text);
     if (link != null) {
       _text.clear();
-      context.push(link);
+      openPastedLink(context, ref, link);
     }
     setState(() => _words = link == null ? text.trim() : '');
     if (const {'hoshi', 'ほし', '星'}.contains(_words.toLowerCase())) {

@@ -1,8 +1,12 @@
 import 'exceptions.dart';
+import 'filters.dart';
 import 'manifest.dart';
 import 'media.dart';
 
 enum SourceListing { popular, latest }
+
+/// What is needed to open a title.
+typedef TitleAddress = ({String id, MediaType type});
 
 /// Anything the app can browse. Every method throws [SourceException] on
 /// failure, and nothing else.
@@ -11,7 +15,21 @@ abstract interface class MediaSource {
 
   Future<MediaPage> browse(SourceListing listing, MediaType type, int page);
 
-  Future<MediaPage> search(String query, MediaType type, int page);
+  /// [filters] are choices among those of [filters]. With some, the [query] may
+  /// be empty.
+  Future<MediaPage> search(
+    String query,
+    MediaType type,
+    int page, {
+    FilterChoices filters = const FilterChoices.none(),
+  });
+
+  /// How titles can be narrowed down. Empty when they cannot.
+  Future<List<SourceFilter>> filters(MediaType type);
+
+  /// The title that an address of the site is about. Null when it is about
+  /// something else, or when the source cannot tell.
+  Future<TitleAddress?> locate(Uri link);
 
   Future<MediaDetails> details(String entryId, MediaType type);
 

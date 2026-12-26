@@ -24,6 +24,7 @@ class SourceSetting {
     required this.type,
     required this.title,
     required this.defaultValue,
+    this.isSecret = false,
     this.description,
     this.options = const [],
   });
@@ -39,6 +40,7 @@ class SourceSetting {
       title: json.string('title'),
       description: json.stringOrNull('description'),
       defaultValue: '${json['default'] ?? ''}',
+      isSecret: json['secret'] == true,
       options: [
         for (final option
             in json.list('options').map((o) => asJson(o, 'option')))
@@ -55,6 +57,12 @@ class SourceSetting {
   /// Values are stored as strings; a toggle uses "true" and "false".
   final String defaultValue;
   final List<SettingOption> options;
+
+  /// A key or a password: hidden while it is typed, and never in a backup.
+  ///
+  /// Not a [type] of its own, because an app that does not know a type refuses
+  /// the whole repository.
+  final bool isSecret;
 
   /// Returns why [value] is not acceptable, or null when it is.
   String? validate(String value) => switch (type) {
@@ -94,6 +102,7 @@ class SourceManifest {
     this.description,
     this.author,
     this.icon,
+    this.isAdult = false,
     this.minRequestIntervalMs = 0,
     this.settings = const [],
     required this.raw,
@@ -144,6 +153,7 @@ class SourceManifest {
       description: json.stringOrNull('description'),
       author: json.stringOrNull('author'),
       icon: json.stringOrNull('icon'),
+      isAdult: json['adult'] == true,
       minRequestIntervalMs: (json.numberOrNull('minRequestIntervalMs') ?? 0)
           .toInt(),
       settings: json.list('settings').map(SourceSetting.fromJson).toList(),
@@ -177,6 +187,9 @@ class SourceManifest {
 
   /// A single character shown on the extension's badge.
   final String? icon;
+
+  /// Not for children. The app shows those only to people who want them.
+  final bool isAdult;
   final int minRequestIntervalMs;
   final List<SourceSetting> settings;
 

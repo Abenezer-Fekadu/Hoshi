@@ -8,6 +8,7 @@ import 'package:tracker_api/tracker_api.dart';
 import '../core/database/database.dart' show catalogueId;
 import '../core/home_sections.dart';
 import '../core/preferences/preferences.dart';
+import '../core/sources/link_finder.dart';
 import '../core/sources/source_providers.dart';
 import '../core/tracking/sign_in_return.dart';
 import '../core/widgets/cover_flight.dart';
@@ -184,6 +185,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       }
     } else if (siteLink(link) case final location?) {
       router.push(location).ignore();
+    } else {
+      ref.read(linkFinderProvider).find(link).then((title) {
+        if (title != null) router.push(Routes.title(title)).ignore();
+      }).ignore();
     }
   }
 

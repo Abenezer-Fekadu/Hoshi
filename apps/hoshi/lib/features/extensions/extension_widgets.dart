@@ -1,8 +1,10 @@
 import 'package:extension_engine/extension_engine.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart';
 
+import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../core/sources/extension_service.dart';
 import '../../core/widgets/floating_sheet.dart';
@@ -85,7 +87,8 @@ class ExtensionTile extends StatelessWidget {
         subtitle: Text(
           '${typesLabel(manifest)}, '
           '${language == null ? languagesLabel(manifest) : languageName(language!)}, '
-          'version ${manifest.version}',
+          'version ${manifest.version}'
+          '${manifest.isAdult ? ', 18+' : ''}',
         ),
         trailing: trailing,
         onTap: onTap,
@@ -131,16 +134,25 @@ class _InstallButtonState extends ConsumerState<InstallButton> {
     // The row holding this button goes away on success, so show the message
     // from the page around it.
     final page = Scaffold.of(context).context;
+    final router = GoRouter.of(context);
+    SnackBarAction? action;
     String message;
     try {
       await ref
           .read(extensionServiceProvider)
           .install(widget.listing, widget.repositoryUrl, language: language);
       message = '${manifest.name} is installed';
+      // One that needs a key can do nothing before it has it.
+      if (manifest.settings.any((setting) => setting.isSecret)) {
+        action = SnackBarAction(
+          label: 'Set up',
+          onPressed: () => router.go(Routes.extension(manifest.id)),
+        );
+      }
     } on SourceException catch (error) {
       message = errorMessage(error);
     }
-    if (page.mounted) showMessage(page, message);
+    if (page.mounted) showMessage(page, message, action: action);
     if (mounted) setState(() => _busy = false);
   }
 

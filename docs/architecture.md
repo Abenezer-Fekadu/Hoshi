@@ -389,6 +389,15 @@ one extension, so that the app can offer them the same way everywhere. An app
 from before 0.4.0 can run these extensions too: it takes the first server and
 English.
 
+Filters are the extension's own, because every site has others. `filters()` says
+what there is, the app draws it, and the choices go back into `search()`.
+`LinkFinder` asks an extension about a pasted link only if the link's host is one
+that the extension may contact.
+
+A new kind of setting must not be a new `SettingType`: apps before 0.12.0 refuse a
+whole repository over one. That is why a key is a `text` that is marked `secret`.
+`BackupService` leaves those out, along with covers that need them.
+
 An update is never forced. `newUpdatesProvider` leaves out versions the person
 has turned down, and `announceExtensionUpdates` mentions each only once.
 

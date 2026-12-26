@@ -192,4 +192,61 @@ void main() {
     expect(saved, hasLength(1));
     await database.close();
   });
+
+  test('keys and passwords stay out of it', () async {
+    Future<void> install(AppDatabase database, String address, String key) =>
+        database
+            .into(database.extensions)
+            .insertOnConflictUpdate(
+              ExtensionsCompanion.insert(
+                id: 'server',
+                manifest: jsonEncode({
+                  'id': 'server',
+                  'name': 'Server',
+                  'version': 1,
+                  'apiVersion': 1,
+                  'language': 'en',
+                  'types': ['manga'],
+                  'hosts': <String>[],
+                  'settings': [
+                    {'key': 'address', 'type': 'text', 'title': 'Address'},
+                    {
+                      'key': 'key',
+                      'type': 'text',
+                      'title': 'Key',
+                      'secret': true,
+                    },
+                  ],
+                }),
+                script: '',
+                repositoryUrl: '',
+                settings: Value(jsonEncode({'address': address, 'key': key})),
+              ),
+            );
+    const secret = 'pass"4711';
+    await install(from, 'elsewhere', secret);
+    await LibraryRepository(from).saveProgress(
+      key: _key,
+      entry: MediaEntry(
+        id: '/a',
+        type: MediaType.manga,
+        title: 'A',
+        cover: RemoteFile(
+          Uri.parse('https://a.test/a.jpg'),
+          headers: const {'X-Key': secret},
+        ),
+      ),
+      unit: const MediaUnit(id: '/a/1', title: 'Chapter 1'),
+      position: 1,
+      total: 9,
+      completed: false,
+    );
+    expect(await BackupService(from).create(), isNot(contains('4711')));
+
+    // A file cannot send the key of this device to another address.
+    await install(to, 'home', 'mine');
+    await move();
+    final row = await to.select(to.extensions).getSingle();
+    expect(jsonDecode(row.settings), {'address': 'home', 'key': 'mine'});
+  });
 }
