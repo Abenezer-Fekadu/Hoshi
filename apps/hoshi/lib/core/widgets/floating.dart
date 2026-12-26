@@ -1,8 +1,9 @@
 import 'dart:math' as math;
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/card_style.dart';
+import '../haptics.dart';
 import 'motion.dart';
 
 /// The raised, rounded surface of everything that floats over a page: the
@@ -20,7 +21,7 @@ class FloatingPanel extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(radius),
+        borderRadius: context.corner(radius),
         border: Border.all(color: colors.outlineVariant),
         boxShadow: [
           BoxShadow(
@@ -32,7 +33,7 @@ class FloatingPanel extends StatelessWidget {
       ),
       child: Material(
         type: MaterialType.transparency,
-        borderRadius: BorderRadius.circular(radius),
+        borderRadius: context.corner(radius),
         clipBehavior: Clip.antiAlias,
         child: child,
       ),
@@ -104,7 +105,7 @@ class PillSwitch<T> extends StatelessWidget {
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: colors.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: context.corner(22),
       ),
       child: SizedBox(
         width: width * options.length,
@@ -118,7 +119,7 @@ class PillSwitch<T> extends StatelessWidget {
                 width: width,
                 decoration: BoxDecoration(
                   color: colors.primary,
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: context.corner(18),
                 ),
               ),
             ),
@@ -130,7 +131,7 @@ class PillSwitch<T> extends StatelessWidget {
                     height: double.infinity,
                     child: Pressable(
                       onTap: () {
-                        HapticFeedback.selectionClick().ignore();
+                        Haptics.choose();
                         onChanged(key);
                       },
                       selected: key == value,

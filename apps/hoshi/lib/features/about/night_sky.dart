@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/haptics.dart';
 import '../../core/widgets/floating.dart';
 
 /// For the curious: tap the star on the About page often enough.
@@ -57,7 +57,7 @@ class _NightSkyState extends State<NightSky>
       builder: (context, constraints) => GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTapDown: (tap) {
-          HapticFeedback.lightImpact().ignore();
+          Haptics.done();
           setState(
             () => _own.add(
               _star(

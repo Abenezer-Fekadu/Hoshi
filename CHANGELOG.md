@@ -3,6 +3,33 @@
 Each version's part of this file becomes its release notes, in the app and on
 GitHub. Write for the people who use the app.
 
+## 0.11.0
+
+- **What you have seen is no longer new.** Opening the bell clears its number and the
+  notifications of your phone, announcements included. Opening a title, episode or
+  chapter does the same for that title, wherever you open it from. A download that is
+  still running keeps its notification.
+- **Favourites.** Tap the heart on the page of an anime, manga, character or person.
+  They have a page of their own, a row on Home and a mark on their poster. With AniList
+  they go both ways; switch that off under Settings → Library to keep them on this
+  device. MyAnimeList does not let apps see favourites.
+- **Cards the way you like them**, under Settings → Appearance: the title below the
+  cover, on it, or covers only. Choose how round corners are and what panels look like,
+  and see it as you change it. The size of text and the bar at the bottom can be changed
+  there too.
+- **Switches for the heaviest effects**: the glow behind pages, covers that fly to their
+  page, posters that arrive one by one and drifting pictures. Turn off what your phone
+  finds hard, and keep the rest.
+- **Vibration** from off to strong, with switches for choices and for turning pages.
+- **Storage**, under Settings → Data and storage, shows what Hoshi keeps to be quicker
+  and how much each part takes. Clear one part or all of it, and set how much may be
+  kept and for how long.
+- **Permissions**, a new page in Settings: what your phone lets Hoshi do, what each of
+  them is for, and the way to change it.
+- **Surprise me**, on Discover, opens something from your planned titles.
+- **Share a title** from its page, and hold the icon of Hoshi for shortcuts to search,
+  what is new, your downloads and a surprise.
+
 ## 0.10.0
 
 - **Profiles and stories.** Tap your picture on Home for your profile: numbers,

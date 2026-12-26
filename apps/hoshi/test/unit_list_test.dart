@@ -6,6 +6,7 @@ import 'package:hoshi/core/library_repository.dart';
 import 'package:hoshi/core/preferences/preferences.dart';
 import 'package:hoshi/core/sources/episode_facts.dart';
 import 'package:hoshi/core/sources/source_providers.dart';
+import 'package:hoshi/core/tracking/favourites.dart';
 import 'package:hoshi/features/details/unit_list.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart';
@@ -62,6 +63,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          favouritesProvider.overrideWith((ref) => Stream.value(const [])),
           libraryRepositoryProvider.overrideWithValue(library),
           initialPreferencesProvider.overrideWithValue(preferences),
           progressProvider.overrideWith((_, _) => Stream.value(const {})),

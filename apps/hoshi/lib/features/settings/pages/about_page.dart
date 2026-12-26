@@ -1,10 +1,10 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/router.dart';
+import '../../../core/haptics.dart';
 import '../../../core/preferences/preferences.dart';
 import '../../../core/updates/updates.dart';
 import '../../../core/widgets/floating_sheet.dart';
@@ -143,7 +143,7 @@ class _StarState extends State<_Star> {
   var _taps = 0;
 
   void _tap() {
-    HapticFeedback.selectionClick().ignore();
+    Haptics.choose();
     setState(() => _taps++);
     if (_taps % _needed == 0) context.push(Routes.sky).ignore();
   }

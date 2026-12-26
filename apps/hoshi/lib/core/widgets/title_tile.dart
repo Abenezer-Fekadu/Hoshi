@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/card_style.dart';
 import '../../app/theme.dart';
 import '../preferences/preferences.dart';
 import 'cover_flight.dart';
@@ -20,6 +21,7 @@ class TitleTile extends StatelessWidget {
     this.soFar = 0,
     this.onLongPress,
     this.corner,
+    this.isFavourite = false,
   });
 
   /// Height added below the cover: a gap and two lines of text.
@@ -45,6 +47,9 @@ class TitleTile extends StatelessWidget {
   /// A button of its own in the top right corner.
   final Widget? corner;
 
+  /// Marked with a small heart, where the person wants that.
+  final bool isFavourite;
+
   @override
   Widget build(BuildContext context) => corner == null
       ? _tile(context)
@@ -64,91 +69,153 @@ class TitleTile extends StatelessWidget {
           ],
         );
 
-  Widget _tile(BuildContext context) => Pressable(
-    onTap: onTap,
-    onLongPress: onLongPress,
-    label: badge == null ? flight.title : '${flight.title}, $badge',
-    radius: 20,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Stack(
-          children: [
-            CoverImage(
-              cover: flight.cover,
-              title: flight.title,
-              heroTag: flight.tag,
-            ),
-            if (badge != null)
-              Positioned(
-                left: 8,
-                right: 8,
-                bottom: progress == null ? 8 : 24,
-                child: Align(
-                  alignment: Alignment.bottomLeft,
-                  child: _Badge(badgeText ?? TextSpan(text: badge)),
-                ),
+  Widget _tile(BuildContext context) {
+    final style = CardStyle.of(context);
+    final over = style.poster == PosterStyle.over;
+    final hasBadge = badge != null && style.badges;
+    final hasHeart = isFavourite && style.hearts;
+    return Pressable(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      label: [flight.title, ?badge, if (isFavourite) 'favourite'].join(', '),
+      radius: 20,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Stack(
+            children: [
+              CoverImage(
+                cover: flight.cover,
+                title: flight.title,
+                heroTag: flight.tag,
               ),
-            if (progress != null)
+              if (over)
+                Positioned.fill(
+                  child: ClipRRect(
+                    borderRadius: context.corner(20),
+                    child: const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          stops: [.4, 1],
+                          colors: [Color(0x000B0D12), Color(0xF20B0D12)],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               Positioned(
                 left: 10,
                 right: 10,
                 bottom: 10,
-                child: PartBar(
-                  done: progress!,
-                  soFar: soFar,
-                  soFarColor: const Color(0xD9FFFFFF),
-                  background: const Color(0xA60B0D12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 8,
+                  children: [
+                    if (hasBadge || hasHeart)
+                      Transform.translate(
+                        // Closer to the corner than the text and the bar.
+                        offset: const Offset(-2, 0),
+                        child: _Badge(
+                          hasBadge ? badgeText ?? TextSpan(text: badge) : null,
+                          heart: hasHeart,
+                        ),
+                      ),
+                    if (over)
+                      Text(
+                        flight.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleSmall
+                            ?.copyWith(color: Colors.white, height: 1.2),
+                      ),
+                    if (progress != null)
+                      PartBar(
+                        done: progress!,
+                        soFar: soFar,
+                        soFarColor: const Color(0xD9FFFFFF),
+                        background: const Color(0xA60B0D12),
+                      ),
+                  ],
                 ),
               ),
-          ],
-        ),
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
-            child: Text(
-              flight.title,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
+            ],
           ),
-        ),
-      ],
-    ),
-  );
+          if (style.poster == PosterStyle.below)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
+                child: Text(
+                  flight.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
+/// Words on a cover, after a heart if the title is a favourite.
 class _Badge extends StatelessWidget {
-  const _Badge(this.text);
+  const _Badge(this.text, {required this.heart});
 
-  final TextSpan text;
+  final TextSpan? text;
+  final bool heart;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
       color: const Color(0xD90B0D12),
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: context.corner(12),
     ),
     child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      padding: EdgeInsets.symmetric(
+        horizontal: text == null ? 6 : 9,
+        vertical: text == null ? 6 : 4,
+      ),
       // Numbers that are cut off would be wrong, so they shrink instead.
       child: FittedBox(
         fit: BoxFit.scaleDown,
-        child: Text.rich(
-          text,
-          maxLines: 1,
-          style: Theme.of(context).textTheme.labelMedium
-              ?.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 5,
+          children: [
+            if (heart)
+              Icon(
+                Icons.favorite_rounded,
+                size: 13,
+                // Bright in both modes, because it is on something dark.
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? Theme.of(context).colorScheme.primary
+                    : const Color(0xFFFF8FA3),
+              ),
+            if (text case final text?)
+              Text.rich(
+                text,
+                maxLines: 1,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+          ],
         ),
       ),
     ),
   );
 }
 
-/// Space the label needs at the person's chosen text size.
-double _labelHeight(BuildContext context) =>
-    MediaQuery.textScalerOf(context).scale(TitleTile.labelHeight - 10) + 10;
+/// How much of a [TitleTile] is below its cover, at the person's text size.
+double titleTileLabel(BuildContext context) =>
+    CardStyle.of(context).poster != PosterStyle.below
+    ? 0
+    : MediaQuery.textScalerOf(context).scale(TitleTile.labelHeight - 10) + 10;
 
 /// A responsive grid of [TitleTile]s, as a sliver.
 class TitleGrid extends ConsumerStatefulWidget {
@@ -174,7 +241,10 @@ class _TitleGridState extends ConsumerState<TitleGrid> {
       builder: (context, constraints) {
         final width = constraints.crossAxisExtent;
         final scale = ref.setting(Settings.posterSize).scale;
-        final gap = width < 600 ? 14.0 : 22.0;
+        final bare = CardStyle.of(context).poster == PosterStyle.bare;
+        final gap = bare
+            ? (width < 600 ? 8.0 : 14.0)
+            : (width < 600 ? 14.0 : 22.0);
         // Three across on a phone, then as many as fit comfortably.
         final columns = ((width + gap) / ((width < 600 ? 122 : 190) * scale))
             .floor()
@@ -185,8 +255,8 @@ class _TitleGridState extends ConsumerState<TitleGrid> {
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: columns,
             crossAxisSpacing: gap,
-            mainAxisSpacing: 14,
-            mainAxisExtent: tileWidth * 1.5 + _labelHeight(context),
+            mainAxisSpacing: bare ? gap : 14,
+            mainAxisExtent: tileWidth * 1.5 + titleTileLabel(context),
           ),
           itemBuilder: (context, index) {
             final tile = widget.itemBuilder(index);
@@ -210,12 +280,14 @@ class TitleGridSkeleton extends StatelessWidget {
     slivers: [
       TitleGrid(
         count: 18,
-        itemBuilder: (_) => const Column(
+        itemBuilder: (_) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            AspectRatio(aspectRatio: 2 / 3, child: Skeleton()),
-            SizedBox(height: 12),
-            Skeleton(width: 84, height: 12, radius: 6),
+            const AspectRatio(aspectRatio: 2 / 3, child: Skeleton()),
+            if (CardStyle.of(context).poster == PosterStyle.below) ...const [
+              SizedBox(height: 12),
+              Skeleton(width: 84, height: 12, radius: 6),
+            ],
           ],
         ),
       ),
@@ -236,7 +308,7 @@ class TitleShelf extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final width = _tileWidth * ref.setting(Settings.posterSize).scale;
     return SizedBox(
-      height: width * 1.5 + _labelHeight(context),
+      height: width * 1.5 + titleTileLabel(context),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: gutter),

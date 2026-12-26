@@ -5894,6 +5894,425 @@ class NoticesCompanion extends UpdateCompanion<StoredNotice> {
   }
 }
 
+class $FavouritesTable extends Favourites
+    with TableInfo<$FavouritesTable, SavedFavourite> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $FavouritesTable(this.attachedDatabase, [this._alias]);
+  @override
+  late final GeneratedColumnWithTypeConverter<FavouriteKind, String> kind =
+      GeneratedColumn<String>(
+        'kind',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<FavouriteKind>($FavouritesTable.$converterkind);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _coverUrlMeta = const VerificationMeta(
+    'coverUrl',
+  );
+  @override
+  late final GeneratedColumn<String> coverUrl = GeneratedColumn<String>(
+    'cover_url',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _addedAtMeta = const VerificationMeta(
+    'addedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> addedAt = GeneratedColumn<DateTime>(
+    'added_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<FavouriteState, String> state =
+      GeneratedColumn<String>(
+        'state',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<FavouriteState>($FavouritesTable.$converterstate);
+  @override
+  List<GeneratedColumn> get $columns => [
+    kind,
+    id,
+    name,
+    coverUrl,
+    addedAt,
+    state,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'favourites';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SavedFavourite> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('cover_url')) {
+      context.handle(
+        _coverUrlMeta,
+        coverUrl.isAcceptableOrUnknown(data['cover_url']!, _coverUrlMeta),
+      );
+    }
+    if (data.containsKey('added_at')) {
+      context.handle(
+        _addedAtMeta,
+        addedAt.isAcceptableOrUnknown(data['added_at']!, _addedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_addedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {kind, id};
+  @override
+  SavedFavourite map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SavedFavourite(
+      kind: $FavouritesTable.$converterkind.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}kind'],
+        )!,
+      ),
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      coverUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}cover_url'],
+      ),
+      addedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}added_at'],
+      )!,
+      state: $FavouritesTable.$converterstate.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}state'],
+        )!,
+      ),
+    );
+  }
+
+  @override
+  $FavouritesTable createAlias(String alias) {
+    return $FavouritesTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<FavouriteKind, String, String> $converterkind =
+      const EnumNameConverter<FavouriteKind>(FavouriteKind.values);
+  static JsonTypeConverter2<FavouriteState, String, String> $converterstate =
+      const EnumNameConverter<FavouriteState>(FavouriteState.values);
+}
+
+class SavedFavourite extends DataClass implements Insertable<SavedFavourite> {
+  final FavouriteKind kind;
+
+  /// The number in the catalogue. Every kind counts for itself.
+  final int id;
+  final String name;
+  final String? coverUrl;
+  final DateTime addedAt;
+  final FavouriteState state;
+  const SavedFavourite({
+    required this.kind,
+    required this.id,
+    required this.name,
+    this.coverUrl,
+    required this.addedAt,
+    required this.state,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    {
+      map['kind'] = Variable<String>(
+        $FavouritesTable.$converterkind.toSql(kind),
+      );
+    }
+    map['id'] = Variable<int>(id);
+    map['name'] = Variable<String>(name);
+    if (!nullToAbsent || coverUrl != null) {
+      map['cover_url'] = Variable<String>(coverUrl);
+    }
+    map['added_at'] = Variable<DateTime>(addedAt);
+    {
+      map['state'] = Variable<String>(
+        $FavouritesTable.$converterstate.toSql(state),
+      );
+    }
+    return map;
+  }
+
+  FavouritesCompanion toCompanion(bool nullToAbsent) {
+    return FavouritesCompanion(
+      kind: Value(kind),
+      id: Value(id),
+      name: Value(name),
+      coverUrl: coverUrl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(coverUrl),
+      addedAt: Value(addedAt),
+      state: Value(state),
+    );
+  }
+
+  factory SavedFavourite.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SavedFavourite(
+      kind: $FavouritesTable.$converterkind.fromJson(
+        serializer.fromJson<String>(json['kind']),
+      ),
+      id: serializer.fromJson<int>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      coverUrl: serializer.fromJson<String?>(json['coverUrl']),
+      addedAt: serializer.fromJson<DateTime>(json['addedAt']),
+      state: $FavouritesTable.$converterstate.fromJson(
+        serializer.fromJson<String>(json['state']),
+      ),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'kind': serializer.toJson<String>(
+        $FavouritesTable.$converterkind.toJson(kind),
+      ),
+      'id': serializer.toJson<int>(id),
+      'name': serializer.toJson<String>(name),
+      'coverUrl': serializer.toJson<String?>(coverUrl),
+      'addedAt': serializer.toJson<DateTime>(addedAt),
+      'state': serializer.toJson<String>(
+        $FavouritesTable.$converterstate.toJson(state),
+      ),
+    };
+  }
+
+  SavedFavourite copyWith({
+    FavouriteKind? kind,
+    int? id,
+    String? name,
+    Value<String?> coverUrl = const Value.absent(),
+    DateTime? addedAt,
+    FavouriteState? state,
+  }) => SavedFavourite(
+    kind: kind ?? this.kind,
+    id: id ?? this.id,
+    name: name ?? this.name,
+    coverUrl: coverUrl.present ? coverUrl.value : this.coverUrl,
+    addedAt: addedAt ?? this.addedAt,
+    state: state ?? this.state,
+  );
+  SavedFavourite copyWithCompanion(FavouritesCompanion data) {
+    return SavedFavourite(
+      kind: data.kind.present ? data.kind.value : this.kind,
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      coverUrl: data.coverUrl.present ? data.coverUrl.value : this.coverUrl,
+      addedAt: data.addedAt.present ? data.addedAt.value : this.addedAt,
+      state: data.state.present ? data.state.value : this.state,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SavedFavourite(')
+          ..write('kind: $kind, ')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('coverUrl: $coverUrl, ')
+          ..write('addedAt: $addedAt, ')
+          ..write('state: $state')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(kind, id, name, coverUrl, addedAt, state);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SavedFavourite &&
+          other.kind == this.kind &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.coverUrl == this.coverUrl &&
+          other.addedAt == this.addedAt &&
+          other.state == this.state);
+}
+
+class FavouritesCompanion extends UpdateCompanion<SavedFavourite> {
+  final Value<FavouriteKind> kind;
+  final Value<int> id;
+  final Value<String> name;
+  final Value<String?> coverUrl;
+  final Value<DateTime> addedAt;
+  final Value<FavouriteState> state;
+  final Value<int> rowid;
+  const FavouritesCompanion({
+    this.kind = const Value.absent(),
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.coverUrl = const Value.absent(),
+    this.addedAt = const Value.absent(),
+    this.state = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  FavouritesCompanion.insert({
+    required FavouriteKind kind,
+    required int id,
+    required String name,
+    this.coverUrl = const Value.absent(),
+    required DateTime addedAt,
+    required FavouriteState state,
+    this.rowid = const Value.absent(),
+  }) : kind = Value(kind),
+       id = Value(id),
+       name = Value(name),
+       addedAt = Value(addedAt),
+       state = Value(state);
+  static Insertable<SavedFavourite> custom({
+    Expression<String>? kind,
+    Expression<int>? id,
+    Expression<String>? name,
+    Expression<String>? coverUrl,
+    Expression<DateTime>? addedAt,
+    Expression<String>? state,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (kind != null) 'kind': kind,
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (coverUrl != null) 'cover_url': coverUrl,
+      if (addedAt != null) 'added_at': addedAt,
+      if (state != null) 'state': state,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  FavouritesCompanion copyWith({
+    Value<FavouriteKind>? kind,
+    Value<int>? id,
+    Value<String>? name,
+    Value<String?>? coverUrl,
+    Value<DateTime>? addedAt,
+    Value<FavouriteState>? state,
+    Value<int>? rowid,
+  }) {
+    return FavouritesCompanion(
+      kind: kind ?? this.kind,
+      id: id ?? this.id,
+      name: name ?? this.name,
+      coverUrl: coverUrl ?? this.coverUrl,
+      addedAt: addedAt ?? this.addedAt,
+      state: state ?? this.state,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (kind.present) {
+      map['kind'] = Variable<String>(
+        $FavouritesTable.$converterkind.toSql(kind.value),
+      );
+    }
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (coverUrl.present) {
+      map['cover_url'] = Variable<String>(coverUrl.value);
+    }
+    if (addedAt.present) {
+      map['added_at'] = Variable<DateTime>(addedAt.value);
+    }
+    if (state.present) {
+      map['state'] = Variable<String>(
+        $FavouritesTable.$converterstate.toSql(state.value),
+      );
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FavouritesCompanion(')
+          ..write('kind: $kind, ')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('coverUrl: $coverUrl, ')
+          ..write('addedAt: $addedAt, ')
+          ..write('state: $state, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $PreferencesTable extends Preferences
     with TableInfo<$PreferencesTable, Preference> {
   @override
@@ -6121,6 +6540,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ReleaseMarksTable releaseMarks = $ReleaseMarksTable(this);
   late final $ReleasesTable releases = $ReleasesTable(this);
   late final $NoticesTable notices = $NoticesTable(this);
+  late final $FavouritesTable favourites = $FavouritesTable(this);
   late final $PreferencesTable preferences = $PreferencesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -6141,6 +6561,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     releaseMarks,
     releases,
     notices,
+    favourites,
     preferences,
   ];
   @override
@@ -9529,6 +9950,234 @@ typedef $$NoticesTableProcessedTableManager =
       StoredNotice,
       PrefetchHooks Function()
     >;
+typedef $$FavouritesTableCreateCompanionBuilder = FavouritesCompanion Function({
+  required FavouriteKind kind,
+  required int id,
+  required String name,
+  Value<String?> coverUrl,
+  required DateTime addedAt,
+  required FavouriteState state,
+  Value<int> rowid,
+});
+typedef $$FavouritesTableUpdateCompanionBuilder = FavouritesCompanion Function({
+  Value<FavouriteKind> kind,
+  Value<int> id,
+  Value<String> name,
+  Value<String?> coverUrl,
+  Value<DateTime> addedAt,
+  Value<FavouriteState> state,
+  Value<int> rowid,
+});
+
+class $$FavouritesTableFilterComposer
+    extends Composer<_$AppDatabase, $FavouritesTable> {
+  $$FavouritesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnWithTypeConverterFilters<FavouriteKind, FavouriteKind, String>
+  get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get coverUrl => $composableBuilder(
+    column: $table.coverUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get addedAt => $composableBuilder(
+    column: $table.addedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<FavouriteState, FavouriteState, String>
+  get state => $composableBuilder(
+    column: $table.state,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+}
+
+class $$FavouritesTableOrderingComposer
+    extends Composer<_$AppDatabase, $FavouritesTable> {
+  $$FavouritesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get coverUrl => $composableBuilder(
+    column: $table.coverUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get addedAt => $composableBuilder(
+    column: $table.addedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get state => $composableBuilder(
+    column: $table.state,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$FavouritesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $FavouritesTable> {
+  $$FavouritesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumnWithTypeConverter<FavouriteKind, String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get coverUrl =>
+      $composableBuilder(column: $table.coverUrl, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get addedAt =>
+      $composableBuilder(column: $table.addedAt, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<FavouriteState, String> get state =>
+      $composableBuilder(column: $table.state, builder: (column) => column);
+}
+
+class $$FavouritesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $FavouritesTable,
+          SavedFavourite,
+          $$FavouritesTableFilterComposer,
+          $$FavouritesTableOrderingComposer,
+          $$FavouritesTableAnnotationComposer,
+          $$FavouritesTableCreateCompanionBuilder,
+          $$FavouritesTableUpdateCompanionBuilder,
+          (
+            SavedFavourite,
+            BaseReferences<_$AppDatabase, $FavouritesTable, SavedFavourite>,
+          ),
+          SavedFavourite,
+          PrefetchHooks Function()
+        > {
+  $$FavouritesTableTableManager(_$AppDatabase db, $FavouritesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$FavouritesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$FavouritesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$FavouritesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<FavouriteKind> kind = const Value.absent(),
+                Value<int> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String?> coverUrl = const Value.absent(),
+                Value<DateTime> addedAt = const Value.absent(),
+                Value<FavouriteState> state = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => FavouritesCompanion(
+                kind: kind,
+                id: id,
+                name: name,
+                coverUrl: coverUrl,
+                addedAt: addedAt,
+                state: state,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required FavouriteKind kind,
+                required int id,
+                required String name,
+                Value<String?> coverUrl = const Value.absent(),
+                required DateTime addedAt,
+                required FavouriteState state,
+                Value<int> rowid = const Value.absent(),
+              }) => FavouritesCompanion.insert(
+                kind: kind,
+                id: id,
+                name: name,
+                coverUrl: coverUrl,
+                addedAt: addedAt,
+                state: state,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$FavouritesTable, SavedFavourite>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $FavouritesTable,
+                    SavedFavourite
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$FavouritesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $FavouritesTable,
+      SavedFavourite,
+      $$FavouritesTableFilterComposer,
+      $$FavouritesTableOrderingComposer,
+      $$FavouritesTableAnnotationComposer,
+      $$FavouritesTableCreateCompanionBuilder,
+      $$FavouritesTableUpdateCompanionBuilder,
+      (
+        SavedFavourite,
+        BaseReferences<_$AppDatabase, $FavouritesTable, SavedFavourite>,
+      ),
+      SavedFavourite,
+      PrefetchHooks Function()
+    >;
 typedef $$PreferencesTableCreateCompanionBuilder =
     PreferencesCompanion Function({
       required String key,
@@ -9708,6 +10357,8 @@ class $AppDatabaseManager {
       $$ReleasesTableTableManager(_db, _db.releases);
   $$NoticesTableTableManager get notices =>
       $$NoticesTableTableManager(_db, _db.notices);
+  $$FavouritesTableTableManager get favourites =>
+      $$FavouritesTableTableManager(_db, _db.favourites);
   $$PreferencesTableTableManager get preferences =>
       $$PreferencesTableTableManager(_db, _db.preferences);
 }

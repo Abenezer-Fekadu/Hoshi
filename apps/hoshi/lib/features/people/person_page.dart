@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/format.dart';
 import '../../core/tracking/catalogue_providers.dart';
+import '../../core/tracking/favourites.dart';
 import '../../core/widgets/cover_flight.dart';
 import '../../core/widgets/expandable_text.dart';
 import '../../core/widgets/fact_list.dart';
@@ -14,6 +15,7 @@ import '../../core/widgets/motion.dart';
 import '../../core/widgets/page_header.dart';
 import '../../core/widgets/title_scaffold.dart';
 import '../../core/widgets/title_tile.dart';
+import '../favourites/favourite_button.dart';
 import '../media/media_tile.dart';
 import 'credit_tile.dart';
 
@@ -41,6 +43,12 @@ class PersonPage extends ConsumerWidget {
               onRetry: () => ref.invalidate(personProvider(personKey)),
             ),
       actions: [
+        if (name.isNotEmpty)
+          FavouriteButton(
+            favouritePerson(personKey.kind, personKey.id),
+            name: name,
+            cover: details?.person.picture ?? flight?.cover,
+          ),
         if (details?.webUrl case final url?)
           FloatingIconButton(
             icon: Icons.open_in_new_rounded,

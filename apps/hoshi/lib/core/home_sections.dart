@@ -36,6 +36,12 @@ class HomeSection {
     Icons.bookmark_rounded,
   );
 
+  static const favourites = HomeSection._(
+    'favourites',
+    'Favourites',
+    Icons.favorite_rounded,
+  );
+
   static const ownPrefix = 'list-';
 
   /// What is stored, and used in locations.
@@ -74,6 +80,7 @@ final homePartsProvider = Provider<List<HomePart>>((ref) {
     HomeSection.status(ListStatus.repeating),
     ...own,
     HomeSection.saved,
+    HomeSection.favourites,
     HomeSection.status(ListStatus.planning),
     HomeSection.status(ListStatus.paused),
     HomeSection.status(ListStatus.completed),

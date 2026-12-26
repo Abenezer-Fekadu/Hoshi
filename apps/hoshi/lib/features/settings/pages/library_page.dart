@@ -6,6 +6,7 @@ import 'package:source_api/source_api.dart' show MediaType;
 import '../../../app/router.dart';
 import '../../../core/category_repository.dart';
 import '../../../core/preferences/preferences.dart';
+import '../../../core/tracking/favourites.dart';
 import '../../home/arrange_sheet.dart';
 import '../../lists/list_picker.dart';
 import '../settings_widgets.dart';
@@ -48,6 +49,23 @@ class LibraryPage extends ConsumerWidget {
                 }
               },
             ),
+            LinkRow(
+              'Favourites',
+              subtitle: switch (ref.watch(favouritesProvider).value?.length) {
+                null || 0 => 'Titles, characters and people you love',
+                1 => 'You have 1',
+                final count => 'You have $count',
+              },
+              onTap: () => context.push(Routes.favourites),
+            ),
+            if (ref.watch(favouriteKeeperProvider) case final found?)
+              ToggleRow(
+                Settings.shareFavourites,
+                'Favourites at ${found.tracker.name} too',
+                subtitle:
+                    'Hearts go both ways. Everybody can see them on your '
+                    'profile there',
+              ),
             const ToggleRow(
               Settings.showStories,
               'Stories on Home',

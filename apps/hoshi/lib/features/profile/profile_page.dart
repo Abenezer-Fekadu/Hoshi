@@ -241,6 +241,13 @@ class _Profile extends ConsumerWidget {
               children: [
                 if (_mine)
                   _Link(
+                    Icons.favorite_rounded,
+                    'Favourites',
+                    'Titles, characters and people you love',
+                    () => context.push(Routes.favourites),
+                  ),
+                if (_mine)
+                  _Link(
                     Icons.insights_rounded,
                     'Statistics',
                     'Your habits, also on this device',

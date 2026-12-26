@@ -1,8 +1,8 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart' show VideoAudio, languageName;
 
+import '../../../core/haptics.dart';
 import '../../../core/preferences/preferences.dart';
 import '../../../core/sources/extension_service.dart';
 import '../../../core/sources/source_providers.dart';
@@ -151,7 +151,7 @@ class _Arrange extends ConsumerWidget {
         elevation: 6,
         child: child,
       ),
-      onReorderStart: (_) => HapticFeedback.selectionClick().ignore(),
+      onReorderStart: (_) => Haptics.choose(),
       onReorderItem: (from, to) async {
         final moved = [...servers];
         moved.insert(to, moved.removeAt(from));

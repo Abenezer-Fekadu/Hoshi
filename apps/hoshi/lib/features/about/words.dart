@@ -75,6 +75,19 @@ const questions = <Part>[
         'there are none from there.',
   ),
   (
+    title: 'Where are my favourites kept?',
+    text:
+        'On this device and in its backups. With AniList also on your profile '
+        'there, where everybody can see them. Settings, Library has a switch '
+        'for that. MyAnimeList does not let apps see or change favourites.',
+  ),
+  (
+    title: 'Hoshi stutters or needs much power',
+    text:
+        'Turn off some of the effects under Settings, Appearance, Movement. '
+        'The glow behind pages asks most of a device.',
+  ),
+  (
     title: 'I forgot my PIN',
     text:
         'Nobody can tell you what it was. Clear the data of Hoshi in the '
@@ -113,7 +126,8 @@ const privacyPolicy = <Part>[
         'Facts about titles come from AniList, so it receives what you search '
         'and open. When you sign in, the service you chose also receives your '
         'progress and the changes you make to your list, follow or like. '
-        'What it does with them is in its own privacy policy. You can sign '
+        'AniList shows your favourites on your profile, unless you turn that '
+        'off under Settings, Library. What it does with them is in its own privacy policy. You can sign '
         'out under Settings, Tracking.',
   ),
   (

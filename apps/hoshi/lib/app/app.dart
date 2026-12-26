@@ -2,12 +2,31 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/haptics.dart';
 import '../core/log/app_log.dart';
 import '../core/net/names.dart';
 import '../core/preferences/preferences.dart';
 import '../features/privacy/lock_gate.dart';
+import 'card_style.dart';
 import 'router.dart';
 import 'theme.dart';
+
+/// How the person wants cards and effects.
+CardStyle cardStyleOf(WidgetRef ref) => ref.watch(
+  preferencesProvider.select(
+    (p) => CardStyle(
+      poster: p.get(Settings.posterStyle),
+      corners: p.get(Settings.corners),
+      surface: p.get(Settings.surface),
+      badges: p.get(Settings.posterBadges),
+      hearts: p.get(Settings.posterHearts),
+      glow: p.get(Settings.glow),
+      entrances: p.get(Settings.entrances),
+      flights: p.get(Settings.flights),
+      drift: p.get(Settings.drift),
+    ),
+  ),
+);
 
 class HoshiApp extends ConsumerWidget {
   const HoshiApp({super.key});
@@ -33,6 +52,11 @@ class HoshiApp extends ConsumerWidget {
       ) {
         SiteNames.instance.mode = mode;
       });
+    Haptics.strength = ref.setting(Settings.haptics);
+    Haptics.onChoices = ref.setting(Settings.hapticChoices);
+    Haptics.onPages = ref.setting(Settings.hapticPages);
+    final textSize = ref.setting(Settings.textSize);
+    final style = cardStyleOf(ref);
     final (mode, look, accent, black, still) = ref.watch(
       preferencesProvider.select(
         (p) => (
@@ -48,23 +72,52 @@ class HoshiApp extends ConsumerWidget {
       title: 'Hoshi',
       showPerformanceOverlay: ref.setting(Settings.performanceOverlay),
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(Brightness.light, accent, look: look),
+      theme: buildTheme(Brightness.light, accent, look: look, style: style),
       darkTheme: buildTheme(
         Brightness.dark,
         accent,
         look: look,
         pureBlack: black,
+        style: style,
       ),
       themeMode: mode,
       routerConfig: ref.watch(routerProvider),
       builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context)
-            .copyWith(disableAnimations: still ? true : null),
+        data: MediaQuery.of(context).copyWith(
+          disableAnimations: still ? true : null,
+          textScaler: textSize == 1
+              ? null
+              : _LargerText(MediaQuery.textScalerOf(context), textSize),
+        ),
         child: LockGate(child: child!),
       ),
       scrollBehavior: const _ScrollBehavior(),
     );
   }
+}
+
+/// The text size of the device, and on top of that the one chosen here.
+@immutable
+class _LargerText extends TextScaler {
+  const _LargerText(this._device, this._factor);
+
+  final TextScaler _device;
+  final double _factor;
+
+  @override
+  double scale(double fontSize) => _device.scale(fontSize) * _factor;
+
+  @override
+  double get textScaleFactor => scale(14) / 14;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _LargerText &&
+      other._device == _device &&
+      other._factor == _factor;
+
+  @override
+  int get hashCode => Object.hash(_device, _factor);
 }
 
 /// Lets a mouse drag shelves and pages, as a finger would.

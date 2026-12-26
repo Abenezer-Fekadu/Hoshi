@@ -5,6 +5,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart';
 
+import '../../app/card_style.dart';
 import '../local/arriving_files.dart';
 import 'image_store.dart';
 import 'motion.dart';
@@ -59,7 +60,7 @@ class CoverImage extends StatelessWidget {
     );
     final file = cover;
     final image = ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
+      borderRadius: context.corner(radius),
       child: file == null
           ? placeholder
           : file.url.isScheme('file')
@@ -88,7 +89,9 @@ class CoverImage extends StatelessWidget {
     );
     return AspectRatio(
       aspectRatio: 2 / 3,
-      child: heroTag == null ? image : Hero(tag: heroTag!, child: image),
+      child: heroTag == null || !CardStyle.of(context).flights
+          ? image
+          : Hero(tag: heroTag!, child: image),
     );
   }
 }
@@ -133,30 +136,32 @@ class PageWash extends StatelessWidget {
   final double height;
 
   @override
-  Widget build(BuildContext context) => IgnorePointer(
-    child: ShaderMask(
-      blendMode: BlendMode.dstIn,
-      shaderCallback: (bounds) => const LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [Colors.white, Colors.transparent],
-      ).createShader(bounds),
-      child: SizedBox(
-        height: height,
-        width: double.infinity,
-        // Stretched this far the few pixels would show, so blur them too.
-        // The clip keeps the blur from spreading past the mask.
-        child: ClipRect(
-          child: ImageFiltered(
-            imageFilter: ImageFilter.blur(
-              sigmaX: 40,
-              sigmaY: 40,
-              tileMode: TileMode.mirror,
+  Widget build(BuildContext context) => !CardStyle.of(context).glow
+      ? const SizedBox.shrink()
+      : IgnorePointer(
+          child: ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: (bounds) => const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Colors.white, Colors.transparent],
+            ).createShader(bounds),
+            child: SizedBox(
+              height: height,
+              width: double.infinity,
+              // Stretched this far the few pixels would show, so blur them too.
+              // The clip keeps the blur from spreading past the mask.
+              child: ClipRect(
+                child: ImageFiltered(
+                  imageFilter: ImageFilter.blur(
+                    sigmaX: 40,
+                    sigmaY: 40,
+                    tileMode: TileMode.mirror,
+                  ),
+                  child: CoverWash(cover: cover, opacity: .42),
+                ),
+              ),
             ),
-            child: CoverWash(cover: cover, opacity: .42),
           ),
-        ),
-      ),
-    ),
-  );
+        );
 }

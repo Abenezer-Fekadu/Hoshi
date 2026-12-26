@@ -11,9 +11,11 @@ import '../../core/format.dart';
 import '../../core/library_repository.dart';
 import '../../core/net/offline.dart';
 import '../../core/preferences/preferences.dart';
+import '../../core/share.dart';
 import '../../core/sources/episode_facts.dart';
 import '../../core/sources/source_providers.dart';
 import '../../core/tracking/catalogue_providers.dart';
+import '../../core/tracking/favourites.dart';
 import '../../core/tracking/my_list.dart';
 import '../../core/tracking/source_match.dart';
 import '../../core/tracking/tracked.dart';
@@ -24,6 +26,7 @@ import '../../core/widgets/title_scaffold.dart';
 import '../details/details_page.dart' show unitIcon;
 import '../details/next_unit.dart';
 import '../details/unit_list.dart';
+import '../favourites/favourite_button.dart';
 import '../lists/list_picker.dart';
 import 'about_title.dart';
 import 'list_editor.dart';
@@ -105,9 +108,25 @@ class _CatalogTitlePageState extends ConsumerState<CatalogTitlePage> {
             ),
       actions: [
         if (media != null)
+          FavouriteButton(
+            favouriteMedia(media.type, media.ids.anilist),
+            name: title,
+            cover: media.cover,
+          ),
+        if (media != null)
           switch (keptMedia(media, title)) {
             (final key, final entry) => ListsButton(key, entry),
           },
+        if (details?.webUrl case final url?)
+          FloatingIconButton(
+            icon: Icons.share_rounded,
+            label: 'Share',
+            onTap: () async {
+              if (!await shareText('$title\n$url') && context.mounted) {
+                showMessage(context, 'Link copied');
+              }
+            },
+          ),
         if (details?.webUrl != null)
           FloatingIconButton(
             icon: Icons.open_in_new_rounded,

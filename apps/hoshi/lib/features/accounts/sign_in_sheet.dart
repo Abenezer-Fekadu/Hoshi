@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tracker_api/tracker_api.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/haptics.dart';
 import '../../core/preferences/preferences.dart';
 import '../../core/tracking/accounts.dart';
 import '../../core/tracking/sign_in_return.dart';
@@ -103,7 +104,7 @@ class _SignInState extends ConsumerState<_SignIn> {
   Widget build(BuildContext context) {
     ref.listen(signInProvider(widget.tracker.id), (_, now) {
       if (now.value == null) return;
-      HapticFeedback.mediumImpact().ignore();
+      Haptics.hold();
       Navigator.pop(context);
     });
     final clientId = ref.watch(clientIdProvider(widget.tracker.id));

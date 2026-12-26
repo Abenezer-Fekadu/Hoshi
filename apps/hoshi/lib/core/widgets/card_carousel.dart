@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart';
 
+import '../../app/card_style.dart';
 import '../../app/theme.dart';
 import 'motion.dart';
 import 'remote_image.dart';
@@ -127,12 +128,13 @@ class FeatureCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final fonts = Theme.of(context).textTheme;
     final banner = this.banner;
+    final drift = CardStyle.of(context).drift ? this.drift : 0.0;
     return Pressable(
       onTap: onTap,
       label: label,
       radius: 30,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(30),
+        borderRadius: context.corner(30),
         child: Stack(
           fit: StackFit.expand,
           children: [

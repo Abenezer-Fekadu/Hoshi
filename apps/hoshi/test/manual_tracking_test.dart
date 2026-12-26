@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hoshi/app/theme.dart';
 import 'package:hoshi/core/tracking/accounts.dart';
+import 'package:hoshi/core/tracking/favourites.dart';
 import 'package:hoshi/core/tracking/my_list.dart';
 import 'package:hoshi/features/media/list_editor.dart';
 import 'package:hoshi/features/media/quick_track.dart';
@@ -38,6 +39,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          favouritesProvider.overrideWith((ref) => Stream.value(const [])),
           trackersProvider.overrideWithValue([tracker]),
           secretStoreProvider.overrideWithValue(
             MemorySecrets()

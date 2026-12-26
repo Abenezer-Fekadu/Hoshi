@@ -2,11 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker_api/tracker_api.dart' show TitleLanguage;
 
+import '../../../app/card_style.dart';
 import '../../../app/theme.dart';
 import '../../../core/preferences/preferences.dart';
 import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/page_header.dart';
 import '../settings_widgets.dart';
+import 'card_preview.dart';
+import 'haptics_section.dart';
 
 class AppearancePage extends ConsumerWidget {
   const AppearancePage({super.key});
@@ -46,28 +49,120 @@ class AppearancePage extends ConsumerWidget {
             ),
           ),
         ]),
-        SettingsSection('Titles', [
-          PillRow(Settings.posterSize, 'Posters', {
+        const SectionTitle('Cards'),
+        const CardPreview(),
+        SettingsSection(null, [
+          PictureChoice(
+            options: PosterStyle.values,
+            value: ref.setting(Settings.posterStyle),
+            label: (style) => style.label,
+            description: (style) => style.description,
+            picture: _posterPicture,
+            onChanged: (style) => ref.change(Settings.posterStyle, style),
+          ),
+          PillRow(Settings.posterSize, 'Size', {
             for (final size in PosterSize.values) size: size.label,
           }),
+          PillRow(Settings.corners, 'Corners', {
+            for (final corners in Corners.values) corners: corners.label,
+          }),
+          PillRow(Settings.surface, 'Panels', {
+            for (final surface in CardSurface.values) surface: surface.label,
+          }),
+          const ToggleRow(
+            Settings.posterBadges,
+            'Progress on posters',
+            subtitle: 'How far you are and how much is out',
+          ),
+          const ToggleRow(Settings.posterHearts, 'A heart on favourites'),
+        ]),
+        SettingsSection('Names and text', [
+          PillRow(Settings.textSize, 'Text', {
+            for (final size in Settings.textSize.options)
+              size: '${(size * 100).round()}%',
+          }, width: 60),
           PillRow(Settings.titleLanguage, 'Names', {
             for (final language in TitleLanguage.values)
               language: language.label,
           }),
         ]),
-        SettingsSection('Movement', [
+        SettingsSection('Getting around', [
           PillRow(Settings.startPage, 'Open the app on', {
             for (final page in StartPage.values) page: page.label,
           }),
           const ToggleRow(
-            Settings.reduceMotion,
-            'Less movement',
-            subtitle: 'Pages and buttons change without animation',
+            Settings.dockLabel,
+            'Name in the bar',
+            subtitle: 'Next to the picture of the page you are on',
+          ),
+          const ToggleRow(
+            Settings.dockHides,
+            'Hide the bar while scrolling down',
           ),
         ]),
+        SettingsSection(
+          'Movement',
+          [
+            const ToggleRow(
+              Settings.reduceMotion,
+              'Less movement',
+              subtitle: 'Pages and buttons change without animation',
+            ),
+            const ToggleRow(
+              Settings.glow,
+              'Glow behind pages',
+              subtitle: 'The colours of a cover, blurred',
+            ),
+            if (!ref.setting(Settings.reduceMotion)) ...const [
+              ToggleRow(Settings.flights, 'Covers fly to their page'),
+              ToggleRow(Settings.entrances, 'Posters arrive one by one'),
+              ToggleRow(Settings.drift, 'Pictures drift in large cards'),
+            ],
+          ],
+          note:
+              'These ask most of a device. Turn some off if Hoshi stutters '
+              'or the battery drains too fast.',
+        ),
+        if (canVibrate) const HapticsSection(),
       ],
     );
   }
+}
+
+/// A poster in outline: where its title is.
+Widget _posterPicture(PosterStyle style, Color color) {
+  Widget line(double width, Color color) => Container(
+    width: width,
+    height: 4,
+    decoration: BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(2),
+    ),
+  );
+  return SizedBox(
+    height: 50,
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      spacing: 5,
+      children: [
+        Expanded(
+          child: AspectRatio(
+            aspectRatio: style == PosterStyle.below ? .84 : .7,
+            child: Container(
+              alignment: Alignment.bottomCenter,
+              padding: const EdgeInsets.only(bottom: 6),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: .4),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: style == PosterStyle.over ? line(22, color) : null,
+            ),
+          ),
+        ),
+        if (style == PosterStyle.below) line(26, color),
+      ],
+    ),
+  );
 }
 
 /// Every theme as a small picture of the app.

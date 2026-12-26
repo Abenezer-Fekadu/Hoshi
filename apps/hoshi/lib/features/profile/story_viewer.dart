@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tracker_api/tracker_api.dart';
 
 import '../../app/router.dart';
+import '../../core/haptics.dart';
 import '../../core/preferences/preferences.dart';
 import '../../core/tracking/accounts.dart';
 import '../../core/tracking/catalogue_providers.dart';
@@ -142,7 +143,7 @@ class _StoryViewerState extends ConsumerState<StoryViewer>
     final found = ref.read(communityProvider);
     final story = _story;
     if (found == null) return;
-    HapticFeedback.lightImpact().ignore();
+    Haptics.done();
     final before =
         _likes[story.id] ?? (isLiked: story.isLiked, likes: story.likes);
     // At once, and as the service has it afterwards.

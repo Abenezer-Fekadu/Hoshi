@@ -58,9 +58,24 @@ class NewUnitsPage extends ConsumerStatefulWidget {
 class _NewUnitsPageState extends ConsumerState<NewUnitsPage> {
   /// Which ones had not been seen when the page was opened. They keep their
   /// mark until it is closed.
-  Set<int>? _fresh;
+  final _fresh = <int>{};
+  final _freshNotices = <String>{};
 
   late var _notices = widget.notices;
+
+  @override
+  void initState() {
+    super.initState();
+    // Also when all of it was seen before: the notifications may still be
+    // there.
+    _see();
+  }
+
+  /// Opening the page is enough. Nobody should have to visit both halves of it
+  /// to get rid of the mark on Home.
+  void _see() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted) ref.read(releasesProvider.notifier).markAllSeen().ignore();
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -69,16 +84,25 @@ class _NewUnitsPageState extends ConsumerState<NewUnitsPage> {
     final checks = ref.watch(preferencesProvider.select(wantsChecks));
     final value = ref.watch(newUnitsProvider);
     final units = value.value;
-    if (!_notices && units != null && units.any((unit) => !unit.seen)) {
-      _fresh = {
-        ...?_fresh,
-        for (final unit in units)
-          if (!unit.seen) unit.id,
-      };
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => ref.read(releasesProvider.notifier).markSeen().ignore(),
-      );
+    final unseen = [
+      for (final unit in units ?? const <NewUnit>[])
+        if (!unit.seen) unit.id,
+    ];
+    final unseenNotices = [
+      for (final notice
+          in ref.watch(noticesProvider).value ?? const <StoredNotice>[])
+        if (!notice.seen) notice.id,
+    ];
+    if (unseen.isNotEmpty || unseenNotices.isNotEmpty) {
+      _fresh.addAll(unseen);
+      _freshNotices.addAll(unseenNotices);
+      _see();
     }
+    // A check that ends while the page is open tells the system as well.
+    ref.listen(releasesProvider, (before, now) {
+      if ((before ?? false) && !now) _see();
+    });
+    String label(String name, int count) => count == 0 ? name : '$name $count';
 
     void openSettings() =>
         context.go(Routes.settingsOf(SettingsTopic.notifications));
@@ -122,15 +146,18 @@ class _NewUnitsPageState extends ConsumerState<NewUnitsPage> {
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: PillSwitch(
-                  options: const {false: 'Releases', true: 'Announcements'},
-                  optionWidth: 128,
+                  options: {
+                    false: label('Releases', _fresh.length),
+                    true: label('Announcements', _freshNotices.length),
+                  },
+                  optionWidth: 140,
                   value: _notices,
                   onChanged: (on) => setState(() => _notices = on),
                 ),
               ),
             ),
             if (_notices)
-              const Expanded(child: NoticeList())
+              Expanded(child: NoticeList(fresh: _freshNotices))
             else
               Expanded(
                 child: AsyncView(
@@ -174,7 +201,7 @@ class _NewUnitsPageState extends ConsumerState<NewUnitsPage> {
                                   index: index,
                                   child: _Row(
                                     unit,
-                                    fresh: _fresh?.contains(unit.id) ?? false,
+                                    fresh: _fresh.contains(unit.id),
                                   ),
                                 ),
                               ],

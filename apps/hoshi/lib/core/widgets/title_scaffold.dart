@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart';
 
+import '../../app/card_style.dart';
 import '../../app/router.dart';
 import '../../app/theme.dart';
 import 'cover_flight.dart';
@@ -328,7 +329,7 @@ class TitleBarButton extends StatelessWidget {
             color: selected
                 ? colors.secondaryContainer
                 : colors.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(25),
+            borderRadius: context.corner(25),
           ),
           child: AnimatedSwitcher(
             duration: Motion.of(context, Motion.glide),

@@ -4,6 +4,7 @@ import 'package:source_api/source_api.dart' show MediaType;
 
 import '../catalogue.dart';
 import '../community.dart';
+import '../favourites.dart';
 import '../media.dart';
 import '../notices.dart';
 import '../search.dart';
@@ -13,7 +14,8 @@ import 'parsing.dart';
 import 'queries.dart';
 
 /// https://docs.anilist.co
-class AniList implements Catalogue, Tracker, NoticeBoard, Community {
+class AniList
+    implements Catalogue, Tracker, NoticeBoard, Community, FavouriteKeeper {
   AniList(
     http.Client client, {
     Uri? endpoint,
@@ -147,6 +149,47 @@ class AniList implements Catalogue, Tracker, NoticeBoard, Community {
     (data) => parsePeople(data['Page']),
     token: token,
   );
+
+  @override
+  Future<List<Favourite>> favourites(String token) async {
+    final all = <Favourite>[];
+    // Four kinds with 25 each in one request. The limit is for a server that
+    // never says that it is done.
+    for (var page = 1; page <= 40; page++) {
+      final (:found, :more) = await _client.run(
+        favouritesQuery,
+        {'page': page},
+        parseFavourites,
+        token: token,
+      );
+      all.addAll(found);
+      if (!more) break;
+    }
+    return all;
+  }
+
+  @override
+  Future<void> setFavourite(
+    String token,
+    FavouriteKind kind,
+    int id, {
+    required bool isFavourite,
+  }) async {
+    // AniList can only turn it around, so ask first how it is.
+    final now = await _client.run(
+      isFavouriteQuery(kind),
+      {'id': id},
+      (data) => asJson(data.values.single, kind.name)['isFavourite'] == true,
+      token: token,
+    );
+    if (now == isFavourite) return;
+    await _client.run(
+      toggleFavouriteQuery(kind),
+      {'id': id},
+      (_) {},
+      token: token,
+    );
+  }
 
   @override
   Future<CatalogPage> shelf(Shelf shelf, MediaType type, int page) =>

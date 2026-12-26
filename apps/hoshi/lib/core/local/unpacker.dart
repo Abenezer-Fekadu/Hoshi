@@ -15,13 +15,15 @@ import 'folders.dart';
 
 /// Takes pictures out of archives into files, in the background.
 class Unpacker {
-  Unpacker(this._root);
+  Unpacker(this._root, {int Function()? keep}) : _keep = keep ?? _six;
+
+  static int _six() => 6;
 
   /// A folder that the system may empty.
   final Future<Directory> Function() _root;
 
   /// Chapters that were open last stay unpacked, so they open at once.
-  static const _keep = 6;
+  final int Function() _keep;
   static const _list = 'pages.json';
 
   final _open = <String, Future<List<RemoteFile>>>{};
@@ -118,7 +120,7 @@ class Unpacker {
         folders.add((entity, list.modified));
       }
       folders.sort((a, b) => b.$2.compareTo(a.$2));
-      for (final (folder, _) in folders.skip(_keep - 1)) {
+      for (final (folder, _) in folders.skip(_keep() - 1)) {
         await folder.delete(recursive: true);
       }
     } on FileSystemException catch (error) {

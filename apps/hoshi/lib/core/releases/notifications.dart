@@ -24,8 +24,15 @@ abstract interface class Notifications {
 
   Future<void> showDownloadsEnded(int done, int failed, String names);
 
-  /// Takes back what was shown.
-  Future<void> clear();
+  /// Takes back what was shown about episodes, chapters and announcements:
+  /// all of it, or only about [units] and [notices].
+  Future<void> clear({
+    Iterable<NewUnit>? units,
+    Iterable<StoredNotice>? notices,
+  });
+
+  /// Takes back that downloads have ended.
+  Future<void> clearDownloadsEnded();
 }
 
 class DownloadStatus {
@@ -183,6 +190,10 @@ class SystemNotifications implements Notifications {
     );
   }
 
+  // Below the ones that have a place of their own.
+  static int _idOf(StoredNotice notice) =>
+      -10 - notice.id.hashCode.abs() % 100000000;
+
   @override
   Future<void> showNotices(List<StoredNotice> notices) async {
     if (notices.isEmpty) return;
@@ -206,8 +217,7 @@ class SystemNotifications implements Notifications {
     }
     for (final notice in notices) {
       await _plugin.show(
-        // Below the ones that have a place of their own.
-        id: -10 - notice.id.hashCode.abs() % 100000000,
+        id: _idOf(notice),
         title: notice.title,
         body: notice.body,
         notificationDetails: details,
@@ -271,11 +281,43 @@ class SystemNotifications implements Notifications {
     );
   }
 
+  /// Linux cannot do this for notifications of an earlier run.
+  static final _canTakeBack = Platform.isAndroid || Platform.isIOS;
+
   @override
-  Future<void> clear() async {
-    // Linux cannot do this for notifications of an earlier run.
-    if (_ready == null || !(Platform.isAndroid || Platform.isIOS)) return;
-    await _plugin.cancelAll();
+  Future<void> clear({
+    Iterable<NewUnit>? units,
+    Iterable<StoredNotice>? notices,
+  }) async {
+    if (!_canTakeBack) return;
+    await _start();
+    final shown = {
+      for (final one in await _plugin.getActiveNotifications())
+        ?one.id: one.groupKey,
+    };
+    final some = {
+      for (final unit in units ?? const <NewUnit>[]) unit.id,
+      for (final notice in notices ?? const <StoredNotice>[]) _idOf(notice),
+    };
+    final all = units == null && notices == null;
+    for (final id in shown.keys) {
+      // What is being downloaded goes on whether it was seen or not.
+      if (id == _downloading || id == _downloaded) continue;
+      if (all || some.contains(id)) await _plugin.cancel(id: id);
+    }
+    // Android leaves the head of a group when nothing is below it any more.
+    if (!all &&
+        (shown[_summary]?.contains(_group) ?? false) &&
+        shown.keys.every((id) => id <= _summary || some.contains(id))) {
+      await _plugin.cancel(id: _summary);
+    }
+  }
+
+  @override
+  Future<void> clearDownloadsEnded() async {
+    if (!_canTakeBack) return;
+    await _start();
+    await _plugin.cancel(id: _downloaded);
   }
 }
 

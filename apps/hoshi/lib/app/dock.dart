@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/widgets/floating.dart';
 import '../core/widgets/motion.dart';
+import 'card_style.dart';
 
 class DockItem {
   const DockItem(this.label, this.icon, this.selectedIcon, {this.badge = 0});
@@ -22,6 +23,7 @@ class Dock extends StatefulWidget {
     required this.items,
     required this.index,
     required this.onSelected,
+    this.showsLabel = true,
   });
 
   static const double height = 66;
@@ -29,6 +31,9 @@ class Dock extends StatefulWidget {
   final List<DockItem> items;
   final int index;
   final ValueChanged<int> onSelected;
+
+  /// Whether the chosen item opens up to show its name.
+  final bool showsLabel;
 
   @override
   State<Dock> createState() => _DockState();
@@ -85,7 +90,8 @@ class _DockState extends State<Dock> with SingleTickerProviderStateMixin {
     final style = Theme.of(context).textTheme.labelLarge!;
     final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3);
     final labelWidths = [
-      for (final item in widget.items) _measure(item.label, style, scaler) + 14,
+      for (final item in widget.items)
+        widget.showsLabel ? _measure(item.label, style, scaler) + 14 : 0.0,
     ];
     // Shrinks rather than overflows on small phones with large text.
     return FittedBox(
@@ -142,7 +148,7 @@ class _DockState extends State<Dock> with SingleTickerProviderStateMixin {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: colors.primary,
-                borderRadius: BorderRadius.circular(26),
+                borderRadius: context.corner(26),
               ),
             ),
           ),
@@ -180,7 +186,7 @@ class _DockState extends State<Dock> with SingleTickerProviderStateMixin {
     final color = Color.lerp(colors.onSurfaceVariant, colors.onPrimary, open)!;
     final updates = item.badge > 0 ? ', ${item.badge} new' : '';
     return Tooltip(
-      message: selected ? '' : item.label,
+      message: selected && widget.showsLabel ? '' : item.label,
       excludeFromSemantics: true,
       child: Pressable(
         onTap: () => widget.onSelected(index),
@@ -209,17 +215,18 @@ class _DockState extends State<Dock> with SingleTickerProviderStateMixin {
                     ),
                   ),
                 ),
-                Opacity(
-                  opacity: open,
-                  child: Transform.translate(
-                    offset: const Offset(-6, 0),
-                    child: Text(
-                      item.label,
-                      textScaler: scaler,
-                      style: style.copyWith(color: color),
+                if (widget.showsLabel)
+                  Opacity(
+                    opacity: open,
+                    child: Transform.translate(
+                      offset: const Offset(-6, 0),
+                      child: Text(
+                        item.label,
+                        textScaler: scaler,
+                        style: style.copyWith(color: color),
+                      ),
                     ),
                   ),
-                ),
               ],
             ),
           ),

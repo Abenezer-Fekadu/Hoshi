@@ -10,6 +10,7 @@ export 'src/anilist/anilist.dart';
 export 'src/catalogue.dart';
 export 'src/community.dart';
 export 'src/exceptions.dart';
+export 'src/favourites.dart';
 export 'src/list_file.dart';
 export 'src/media.dart';
 export 'src/myanimelist/myanimelist.dart';

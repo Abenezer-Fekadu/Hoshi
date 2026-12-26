@@ -11,10 +11,12 @@ import '../../core/home_sections.dart';
 import '../../core/library_repository.dart';
 import '../../core/preferences/preferences.dart';
 import '../../core/tracking/catalogue_providers.dart';
+import '../../core/tracking/favourites.dart';
 import '../../core/tracking/list_order.dart';
 import '../../core/tracking/my_list.dart';
 import '../../core/widgets/cover_flight.dart';
 import '../../core/widgets/title_tile.dart';
+import '../favourites/favourites_page.dart';
 import '../media/media_tile.dart';
 import 'list_picker.dart';
 
@@ -73,6 +75,19 @@ SectionTitles titlesOf(
             () => ListItemTile(item, from: place),
     ];
     return (count: tiles.length, tile: (index) => tiles[index]());
+  }
+
+  if (section == HomeSection.favourites) {
+    final kind = favouriteMedia(type, 0).kind;
+    final loved = [
+      for (final one
+          in ref.watch(favouritesProvider).value ?? const <SavedFavourite>[])
+        if (one.kind == kind) one,
+    ];
+    return (
+      count: loved.length,
+      tile: (index) => FavouriteTile(loved[index], from: place),
+    );
   }
 
   final saved = section == HomeSection.saved

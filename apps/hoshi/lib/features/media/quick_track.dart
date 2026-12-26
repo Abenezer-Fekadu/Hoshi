@@ -1,9 +1,9 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart' show MediaType;
 import 'package:tracker_api/tracker_api.dart';
 
+import '../../core/haptics.dart';
 import '../../core/tracking/my_list.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/motion.dart';
@@ -38,7 +38,7 @@ Future<void> countUp(
 }) async {
   final change = _next(item);
   if (change == null) return;
-  HapticFeedback.lightImpact().ignore();
+  Haptics.done();
   final before = item.entry;
   // The tile may be gone by the time "Undo" is pressed, so keep the list.
   final list = ref.read(myListProvider(item.media.type).notifier);

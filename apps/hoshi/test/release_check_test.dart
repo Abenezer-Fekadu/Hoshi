@@ -1,4 +1,4 @@
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show BooleanExpressionOperators, Value;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -86,8 +86,21 @@ class _Notifications implements Notifications {
   Future<void> show(List<NewUnit> units) async =>
       shown.add([for (final unit in units) '${unit.name}: ${unit.label}']);
 
+  /// What was taken back. Null is everything.
+  final cleared = <List<String>?>[];
+
   @override
-  Future<void> clear() async {}
+  Future<void> clear({
+    Iterable<NewUnit>? units,
+    Iterable<StoredNotice>? notices,
+  }) async => cleared.add(
+    units == null && notices == null
+        ? null
+        : [
+            for (final unit in units ?? const <NewUnit>[]) unit.name,
+            for (final notice in notices ?? const <StoredNotice>[]) notice.id,
+          ],
+  );
 }
 
 class _Work implements BackgroundWork {
@@ -291,6 +304,100 @@ void main() {
     expect(notifications.shown, hasLength(1));
     await keeper.resumed(); // Not due again.
     expect(notifications.shown, hasLength(1));
+  });
+
+  group('what is new is seen', () {
+    Future<void> found(String entry, {String source = 's'}) => db
+        .into(db.releases)
+        .insert(
+          ReleasesCompanion.insert(
+            type: MediaType.manga,
+            sourceId: source,
+            entryId: entry,
+            name: entry,
+            coverHeaders: const Value('{}'),
+            label: 'Chapter 2',
+            foundAt: DateTime.now(),
+          ),
+        );
+
+    setUp(() async {
+      await db
+          .into(db.links)
+          .insert(
+            LinksCompanion.insert(
+              sourceId: 's',
+              entryId: 'linked',
+              type: MediaType.manga,
+              anilistId: 7,
+              chosenAt: DateTime.now(),
+            ),
+          );
+      await found('linked');
+      await found('7', source: catalogueId);
+      await found('other');
+      await db
+          .into(db.notices)
+          .insert(
+            NoticesCompanion.insert(
+              id: 'anilist:1',
+              kind: 'media',
+              title: '',
+              body: '',
+              mediaType: const Value(MediaType.manga),
+              mediaId: const Value(7),
+              at: DateTime.now(),
+            ),
+          );
+    });
+
+    Future<int> unseen() async =>
+        (await (db.select(
+          db.releases,
+        )..where((t) => t.seen.not())).get()).length +
+        (await (db.select(
+          db.notices,
+        )..where((t) => t.seen.not())).get()).length;
+
+    test('one title at a time, wherever it was found', () async {
+      final keeper = container.read(releasesProvider.notifier);
+      await keeper.markTitleSeen((
+        sourceId: 's',
+        entryId: 'nothing',
+        type: MediaType.manga,
+      ));
+      expect(await unseen(), 4);
+      expect(notifications.cleared, isEmpty);
+      await keeper.markTitleSeen((
+        sourceId: 's',
+        entryId: 'linked',
+        type: MediaType.manga,
+      ));
+      expect(await unseen(), 1);
+      expect(notifications.cleared.single, ['linked', '7', 'anilist:1']);
+      // The last one takes everything along.
+      await keeper.markTitleSeen((
+        sourceId: 's',
+        entryId: 'other',
+        type: MediaType.manga,
+      ));
+      expect((await unseen(), notifications.cleared.last), (0, null));
+    });
+
+    test('from the page of the catalogue as well', () async {
+      await container.read(releasesProvider.notifier).markTitleSeen((
+        sourceId: catalogueId,
+        entryId: '7',
+        type: MediaType.manga,
+      ));
+      expect(await unseen(), 1);
+    });
+
+    test('all together', () async {
+      await container.read(releasesProvider.notifier).markAllSeen();
+      expect(await unseen(), 0);
+      expect(notifications.cleared, [null]);
+    });
   });
 
   test('notifications lead to the title', () {

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:source_api/source_api.dart' show MediaType;
 
+import '../favourites.dart';
 import '../media.dart';
 import '../search.dart';
 
@@ -419,3 +420,43 @@ query (\$id: Int!, \$page: Int) {
     ${followers ? 'followers' : 'following'}(userId: \$id, sort: [USERNAME]) { $_user }
   }
 }''';
+
+const favouritesQuery =
+    '''
+query (\$page: Int) {
+  Viewer {
+    id
+    favourites {
+      anime(page: \$page, perPage: 25) {
+        pageInfo { hasNextPage }
+        nodes { ...card }
+      }
+      manga(page: \$page, perPage: 25) {
+        pageInfo { hasNextPage }
+        nodes { ...card }
+      }
+      characters(page: \$page, perPage: 25) {
+        pageInfo { hasNextPage }
+        nodes { $_named }
+      }
+      staff(page: \$page, perPage: 25) {
+        pageInfo { hasNextPage }
+        nodes { $_named }
+      }
+    }
+  }
+}
+$_card''';
+
+String isFavouriteQuery(FavouriteKind kind) {
+  final type = switch (kind) {
+    FavouriteKind.anime || FavouriteKind.manga => 'Media',
+    FavouriteKind.character => 'Character',
+    FavouriteKind.staff => 'Staff',
+  };
+  return 'query (\$id: Int) { $type(id: \$id) { isFavourite } }';
+}
+
+String toggleFavouriteQuery(FavouriteKind kind) =>
+    'mutation (\$id: Int) { ToggleFavourite(${kind.name}Id: \$id) '
+    '{ anime(perPage: 1) { pageInfo { total } } } }';

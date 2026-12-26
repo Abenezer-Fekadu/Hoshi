@@ -14,6 +14,7 @@ import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../core/downloads/download_service.dart' show DownloadService;
 import '../../core/downloads/downloads.dart';
+import '../../core/haptics.dart';
 import '../../core/library_repository.dart';
 import '../../core/preferences/preferences.dart';
 import '../../core/sources/open_unit.dart';
@@ -127,6 +128,9 @@ class _Reader extends ConsumerStatefulWidget {
 
 class _ReaderState extends ConsumerState<_Reader> {
   late final ReaderController _controller;
+
+  /// The page that could be felt last.
+  late int _felt = _controller.page;
   late final DownloadService _downloads;
   late final bool _fullScreen;
   late bool _showBars;
@@ -239,6 +243,10 @@ class _ReaderState extends ConsumerState<_Reader> {
 
   /// Every page gets its full time, also after one was turned by hand.
   void _onPage() {
+    if (_controller.page != _felt) {
+      _felt = _controller.page;
+      Haptics.turn();
+    }
     if (_turning?.isActive ?? false) _keepMoving();
   }
 
@@ -311,7 +319,7 @@ class _ReaderState extends ConsumerState<_Reader> {
   );
 
   void _holdPage(int index) {
-    HapticFeedback.mediumImpact().ignore();
+    Haptics.hold();
     switch (ref.read(preferencesProvider).get(Settings.holdPage)) {
       case HoldPage.open:
         showFullPage(

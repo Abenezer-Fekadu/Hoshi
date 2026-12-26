@@ -9,6 +9,7 @@ import 'package:tracker_api/tracker_api.dart';
 
 import '../preferences/preferences.dart';
 import '../providers.dart';
+import 'favourites.dart';
 import 'progress_sync.dart';
 
 /// Given when building the app: `--dart-define=ANILIST_CLIENT_ID=1234`. It
@@ -242,6 +243,7 @@ class SignInNotifier extends AsyncNotifier<SignIn?> {
   Future<void> signOut() async {
     state = const AsyncData(null);
     await ref.read(progressSyncProvider).forget(trackerId);
+    await ref.read(favouriteSyncProvider).forget(trackerId);
     try {
       await ref.read(secretStoreProvider).write(_key, null);
     } on Object catch (error) {

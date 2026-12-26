@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/card_style.dart';
+import '../haptics.dart';
+
 /// Timings and curves shared by the whole app, so that it moves as one.
 /// Everything is quick to answer and slow only to settle.
 abstract final class Motion {
@@ -55,6 +58,13 @@ class _PressableState extends State<Pressable> {
   @override
   Widget build(BuildContext context) {
     final still = MediaQuery.disableAnimationsOf(context);
+    final hold = widget.onLongPress;
+    final onLongPress = hold == null
+        ? null
+        : () {
+            Haptics.hold();
+            hold();
+          };
     return Semantics(
       button: true,
       selected: widget.selected,
@@ -78,7 +88,7 @@ class _PressableState extends State<Pressable> {
           onTapUp: (_) => _press(false),
           onTapCancel: () => _press(false),
           onTap: widget.onTap,
-          onLongPress: widget.onLongPress,
+          onLongPress: onLongPress,
           onSecondaryTap: widget.onLongPress,
           child: AnimatedScale(
             scale: still
@@ -93,7 +103,7 @@ class _PressableState extends State<Pressable> {
             child: DecoratedBox(
               position: DecorationPosition.foreground,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(widget.radius),
+                borderRadius: context.corner(widget.radius),
                 border: _focused
                     ? Border.all(
                         color: Theme.of(context).colorScheme.primary,
@@ -121,7 +131,10 @@ class Entrance extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (MediaQuery.disableAnimationsOf(context)) return child;
+    if (MediaQuery.disableAnimationsOf(context) ||
+        !CardStyle.of(context).entrances) {
+      return child;
+    }
     final wait = index.clamp(0, 10) * _step;
     final total = wait + Motion.glide.inMilliseconds;
     return TweenAnimationBuilder<double>(
@@ -199,7 +212,7 @@ class _SkeletonState extends State<Skeleton>
       height: widget.height,
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(widget.radius),
+        borderRadius: context.corner(widget.radius),
       ),
     ),
   );

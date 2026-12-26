@@ -94,10 +94,10 @@ class PracticeAniList {
     },
     'favourites': {
       'anime': {
-        'nodes': [media.card(3), media.card(1)],
+        'nodes': [for (final id in _favourites['anime']!) media.card(id)],
       },
       'manga': {
-        'nodes': [media.card(101)],
+        'nodes': [for (final id in _favourites['manga']!) media.card(id)],
       },
     },
   };
@@ -137,7 +137,60 @@ class PracticeAniList {
     ];
   }
 
+  /// By the names that AniList has for them.
+  final _favourites = <String, List<int>>{
+    'anime': [3, 1],
+    'manga': [101],
+    'characters': [1],
+    'staff': [263],
+  };
+
   Object? _answer(String query, Map<String, Object?> v, _Media media) {
+    if (query.contains('ToggleFavourite(')) {
+      final kind = RegExp(r'ToggleFavourite\((\w+)Id').firstMatch(query)![1]!;
+      final ids = _favourites[kind == 'character' ? 'characters' : kind]!;
+      final id = v['id']! as int;
+      if (!ids.remove(id)) ids.insert(0, id);
+      return {
+        'ToggleFavourite': {
+          'anime': {
+            'pageInfo': {'total': _favourites['anime']!.length},
+          },
+        },
+      };
+    }
+    if (query.contains('{ isFavourite }')) {
+      final id = v['id']! as int;
+      final type = RegExp(r'\{ (\w+)\(id').firstMatch(query)![1]!;
+      final ids = switch (type) {
+        'Character' => _favourites['characters']!,
+        'Staff' => _favourites['staff']!,
+        _ => [..._favourites['anime']!, ..._favourites['manga']!],
+      };
+      return {
+        type: {'isFavourite': ids.contains(id)},
+      };
+    }
+    if (query.contains('characters(page: \$page, perPage: 25) {')) {
+      Map<String, Object?> page(
+        String kind,
+        Map<String, Object?> Function(int id) of,
+      ) => {
+        'pageInfo': {'hasNextPage': false},
+        'nodes': [for (final id in _favourites[kind]!) of(id)],
+      };
+      return {
+        'Viewer': {
+          'id': 1,
+          'favourites': {
+            'anime': page('anime', media.card),
+            'manga': page('manga', media.card),
+            'characters': page('characters', media.character),
+            'staff': page('staff', media.staff),
+          },
+        },
+      };
+    }
     if (query.contains('statistics {')) {
       final id = v['id'] as int? ?? 1;
       return {

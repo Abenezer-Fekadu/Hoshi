@@ -8,12 +8,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/router.dart';
 import '../../../core/backup/backup_service.dart';
 import '../../../core/backup/kept_backups.dart';
+import '../../../core/cache/caches.dart';
 import '../../../core/downloads/downloads.dart';
 import '../../../core/format.dart';
-import '../../../core/local/local_library.dart';
 import '../../../core/preferences/preferences.dart';
 import '../../../core/widgets/floating_sheet.dart';
-import '../../../core/widgets/image_store.dart';
 import '../../../core/widgets/message_view.dart';
 import '../../history/clear_history.dart';
 import '../settings_topic.dart';
@@ -217,18 +216,17 @@ class _DataPageState extends ConsumerState<DataPage> {
             onTap: () => context.push(Routes.downloads),
           ),
           LinkRow(
-            'Clear images',
-            subtitle: 'Covers and pages are loaded again when needed',
-            icon: null,
-            onTap: () => _run(() async {
-              PaintingBinding.instance.imageCache.clear();
-              await Future.wait([
-                coverStore.emptyCache(),
-                pageStore.emptyCache(),
-                ref.read(unpackerProvider).clear(),
-              ]);
-              return 'Images cleared';
-            }),
+            'Covers, pages and more',
+            subtitle: switch (ref.watch(cacheUseProvider).value) {
+              final use? =>
+                '${formatBytes(use.values.fold(0, (sum, one) => sum + one.bytes))}'
+                    ' kept to be quicker',
+              null => 'See how much there is, set limits, clear it',
+            },
+            onTap: () async {
+              await context.push(Routes.storage);
+              if (mounted) ref.invalidate(cacheUseProvider);
+            },
           ),
         ]),
         SettingsSection('History', [

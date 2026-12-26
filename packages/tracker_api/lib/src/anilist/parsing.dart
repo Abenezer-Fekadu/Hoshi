@@ -4,6 +4,7 @@ import 'package:source_api/source_api.dart' show MediaType, RemoteFile;
 
 import '../catalogue.dart';
 import '../community.dart';
+import '../favourites.dart';
 import '../media.dart';
 import '../notices.dart';
 import '../search.dart';
@@ -601,6 +602,52 @@ Profile parseProfile(Object? value) {
     isFollowed: json['isFollowing'] == true,
     followsBack: json['isFollower'] == true,
   );
+}
+
+({List<Favourite> found, bool more}) parseFavourites(
+  Map<String, Object?> data,
+) {
+  final favourites = _object(asJson(data['Viewer'], 'viewer'), 'favourites');
+  final found = <Favourite>[];
+  var more = false;
+  for (final (kind, name) in const [
+    (FavouriteKind.anime, 'anime'),
+    (FavouriteKind.manga, 'manga'),
+    (FavouriteKind.character, 'characters'),
+    (FavouriteKind.staff, 'staff'),
+  ]) {
+    if (favourites[name] == null) continue;
+    final part = asJson(favourites[name], name);
+    more |= _object(part, 'pageInfo')['hasNextPage'] == true;
+    for (final node in _objects(part, 'nodes')) {
+      if (kind == FavouriteKind.anime || kind == FavouriteKind.manga) {
+        final media = parseMedia(node);
+        found.add(
+          Favourite(
+            kind: kind,
+            id: media.ids.anilist,
+            name: media.titles.of(TitleLanguage.english),
+            picture: media.cover,
+            media: media,
+          ),
+        );
+      } else {
+        final person = _person(
+          kind == FavouriteKind.staff ? PersonKind.staff : PersonKind.character,
+          node,
+        );
+        found.add(
+          Favourite(
+            kind: kind,
+            id: person.id,
+            name: person.name,
+            picture: person.picture,
+          ),
+        );
+      }
+    }
+  }
+  return (found: found, more: more);
 }
 
 /// What is only for adults is left out.

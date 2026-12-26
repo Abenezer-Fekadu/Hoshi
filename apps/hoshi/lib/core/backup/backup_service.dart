@@ -29,6 +29,7 @@ enum BackupPart {
     'links',
     'categories',
     'categoryEntries',
+    'favourites',
   }),
   history('History and progress', {'progress'}),
   extensions('Extensions', {'repositories', 'extensions'}),
@@ -117,6 +118,7 @@ class BackupService {
         'bookmarks': await all(_db.bookmarks),
         'categories': await all(_db.categories),
         'categoryEntries': await all(_db.categoryEntries),
+        'favourites': await all(_db.favourites),
         'preferences': preferences,
       };
     },
@@ -211,6 +213,18 @@ class BackupService {
       await _db
           .into(_db.bookmarks)
           .insert(Bookmark.fromJson(json), mode: InsertMode.insertOrIgnore);
+    }
+
+    for (final json in backup._rows('favourites')) {
+      final row = SavedFavourite.fromJson(json);
+      if (row.state == FavouriteState.removing) continue;
+      await _db
+          .into(_db.favourites)
+          .insert(
+            // Whether the service has it is found out here anew.
+            row.copyWith(state: FavouriteState.here),
+            mode: InsertMode.insertOrIgnore,
+          );
     }
 
     // Numbers of categories differ between devices, names do not.

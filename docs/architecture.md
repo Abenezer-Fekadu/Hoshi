@@ -236,6 +236,10 @@ The calendar (`calendar.dart`) asks AniList for broadcasts. Nobody announces cha
 so `expectedNext` works out the next one from the dates of the last ones, which
 extensions are asked for once in some hours.
 
+What was seen is marked in one place. `NewUnitsPage` calls `markAllSeen`, and `MarksSeen`
+in the router calls `markTitleSeen` for whatever shows one title. Both also take back the
+notifications of the system.
+
 On Android, WorkManager starts `releaseWorker` for this without a screen, in an
 isolate with a database connection of its own. Elsewhere, and while the app is open,
 `ReleaseKeeper` does it. Whoever comes second finds nothing left to announce.
@@ -279,6 +283,18 @@ what was downloaded.
 slow chapter does not hold up the covers. A request without an answer is given
 up after 15 seconds and tried again.
 
+`core/cache` measures what is kept only to be quicker, clears it, and keeps to the
+person's limits: `Caches.trim` runs shortly after the app opens or comes back. Another
+kind of cache gets a value in `CacheKind`.
+
+## Favourites
+
+`FavouriteSync` keeps them in the `Favourites` table and in step with a tracker that is
+a `FavouriteKeeper`. A change is written down first (`adding`, `removing`) and sent
+after, so it also works without a connection. AniList can only turn a favourite around,
+so `setFavourite` asks how it is before. Without such a tracker, or when the person does
+not want to share them, they stay `here`.
+
 ## Statistics
 
 `core/statistics.dart` does the sums, without any widgets, so that they can be
@@ -301,6 +317,11 @@ and reading leave nothing in the history or on the tracker; changes made by hand
 still count. A PIN is kept in the keystore as a salted hash (`pin.dart`), which also counts
 wrong tries. Hiding the content and the lock are in
 `core/privacy` and, on Android, in `MainActivity`.
+
+## Permissions
+
+`core/permissions` asks Android what it allows (`Permissions.kt`) and opens the page where
+that is changed. The app works without any of it.
 
 ## Links
 
@@ -334,6 +355,10 @@ To keep it consistent, use what is there:
 | A cover that flies to the next page | `CoverFlight` |
 | Content arriving | `Entrance`, or `Skeleton` while it loads |
 | A duration or curve | `Motion`, which also respects "reduce motion" |
+
+`CardStyle` is a theme extension with the shape of cards and the effects that are on. Ask
+it with `CardStyle.of(context)`, and use `context.corner(20)` for corners. Everything that
+can be felt goes through `Haptics`.
 
 ## Why JavaScript
 

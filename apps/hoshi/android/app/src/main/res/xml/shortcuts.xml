@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shown when the icon of the app is held. `goLink` in links.dart knows the
+     addresses. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="search"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_search"
+        android:shortcutShortLabel="@string/shortcut_search">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="dev.hoshi.hoshi"
+            android:targetClass="dev.hoshi.hoshi.MainActivity"
+            android:data="hoshi://go/search"/>
+    </shortcut>
+    <shortcut
+        android:shortcutId="new"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_new"
+        android:shortcutShortLabel="@string/shortcut_new">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="dev.hoshi.hoshi"
+            android:targetClass="dev.hoshi.hoshi.MainActivity"
+            android:data="hoshi://go/new"/>
+    </shortcut>
+    <shortcut
+        android:shortcutId="downloads"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_downloads"
+        android:shortcutShortLabel="@string/shortcut_downloads">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="dev.hoshi.hoshi"
+            android:targetClass="dev.hoshi.hoshi.MainActivity"
+            android:data="hoshi://go/downloads"/>
+    </shortcut>
+    <shortcut
+        android:shortcutId="surprise"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_surprise"
+        android:shortcutShortLabel="@string/shortcut_surprise">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="dev.hoshi.hoshi"
+            android:targetClass="dev.hoshi.hoshi.MainActivity"
+            android:data="hoshi://go/surprise"/>
+    </shortcut>
+</shortcuts>

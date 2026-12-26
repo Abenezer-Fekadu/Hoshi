@@ -49,6 +49,23 @@ void main() {
     });
     tearDown(() => server.close(force: true));
 
+    test('keeps favourites', () async {
+      Future<List<String>> names(FavouriteKind kind) async => [
+        for (final one in await anilist.favourites(token))
+          if (one.kind == kind) '${one.id}',
+      ];
+      expect(await names(FavouriteKind.anime), ['3', '1']);
+      expect(await names(FavouriteKind.staff), ['263']);
+      Future<void> love(FavouriteKind kind, int id, bool on) =>
+          anilist.setFavourite(token, kind, id, isFavourite: on);
+      await love(FavouriteKind.anime, 5, true);
+      await love(FavouriteKind.anime, 5, true); // Not turned around again.
+      await love(FavouriteKind.anime, 3, false);
+      await love(FavouriteKind.character, 1, false);
+      expect(await names(FavouriteKind.anime), ['5', '1']);
+      expect(await names(FavouriteKind.character), isEmpty);
+    });
+
     test('filters what it finds', () async {
       final all = (await anilist.search('', MediaType.anime, 1)).media;
       Future<List<CatalogMedia>> with_(

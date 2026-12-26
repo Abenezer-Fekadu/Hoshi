@@ -1,9 +1,9 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart';
 
 import '../../core/database/database.dart';
+import '../../core/haptics.dart';
 import '../../core/library_repository.dart';
 import '../../core/local/local_source.dart';
 import '../../core/preferences/preferences.dart';
@@ -94,7 +94,6 @@ class UnitActions {
 
   /// The same as a menu, for a long press.
   Future<void> showMenu(BuildContext page) async {
-    HapticFeedback.mediumImpact().ignore();
     final before = details.units
         .takeWhile((other) => other.id != unit.id)
         .toList();
@@ -216,7 +215,7 @@ class SwipeUnit extends ConsumerWidget {
           ? behind(left, Alignment.centerRight)
           : null,
       confirmDismiss: (direction) async {
-        HapticFeedback.mediumImpact().ignore();
+        Haptics.hold();
         final swipe = direction == DismissDirection.startToEnd ? right : left;
         try {
           await actions.perform(context, swipe);

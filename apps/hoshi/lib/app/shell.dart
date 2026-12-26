@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
@@ -7,8 +9,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart' show MediaType;
 
 import '../core/backup/kept_backups.dart';
+import '../core/cache/caches.dart';
 import '../core/downloads/download_notifier.dart';
 import '../core/downloads/downloads.dart';
+import '../core/haptics.dart';
 import '../core/library_repository.dart';
 import '../core/net/offline.dart';
 import '../core/preferences/preferences.dart';
@@ -16,6 +20,7 @@ import '../core/releases/notifications.dart';
 import '../core/releases/releases.dart';
 import '../core/tracking/accounts.dart';
 import '../core/tracking/catalogue_providers.dart';
+import '../core/tracking/favourites.dart';
 import '../core/tracking/links.dart';
 import '../core/tracking/my_list.dart';
 import '../core/tracking/other_lists.dart';
@@ -56,8 +61,32 @@ class _AppShellState extends ConsumerState<AppShell> {
   /// Coming back to the app is often coming back to a connection.
   late final AppLifecycleListener _lifecycle;
 
+  /// Not at once: there is enough to do when the app opens.
+  void _trim() {
+    _trimming?.cancel();
+    _trimming = Timer(const Duration(seconds: 20), () {
+      ref
+          .read(cachesProvider)
+          .trim()
+          .catchError(
+            (Object error) => debugPrint('Caches were not trimmed: $error'),
+          );
+    });
+  }
+
+  void _syncFavourites() => ref
+      .read(favouriteSyncProvider)
+      .pull()
+      .catchError(
+        (Object error) => debugPrint('Favourites were not asked for: $error'),
+      );
+
+  Timer? _trimming;
+
   void _resumed() {
+    _trim();
     ref.read(progressSyncProvider).send().ignore();
+    _syncFavourites();
     ref.read(keptBackupsProvider.notifier).makeIfDue().ignore();
     ref.read(releasesProvider.notifier).resumed().ignore();
     announceUpdates(context, ref).ignore();
@@ -86,6 +115,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   void dispose() {
     _lifecycle.dispose();
+    _trimming?.cancel();
     _router.routerDelegate.removeListener(_question);
     HardwareKeyboard.instance.removeHandler(_secret);
     super.dispose();
@@ -142,7 +172,9 @@ class _AppShellState extends ConsumerState<AppShell> {
   bool _onScroll(UserScrollNotification scroll) {
     if (scroll.metrics.axis != Axis.vertical) return false;
     final tucked = switch (scroll.direction) {
-      ScrollDirection.reverse => !isWide(context),
+      ScrollDirection.reverse =>
+        !isWide(context) &&
+            ref.read(preferencesProvider).get(Settings.dockHides),
       ScrollDirection.forward => false,
       ScrollDirection.idle => _tucked,
     };
@@ -162,7 +194,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 
   void _select(int index) {
-    HapticFeedback.selectionClick().ignore();
+    Haptics.choose();
     setState(() => _tucked = false);
     // Choosing the current tab again returns to its first screen.
     widget.shell.goBranch(
@@ -191,6 +223,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   /// Asks for what could not be had without a connection.
   void _online() {
     ref.read(progressSyncProvider).send().ignore();
+    _syncFavourites();
     for (final type in MediaType.values) {
       if (ref.read(myListProvider(type)).hasError) {
         ref.invalidate(myListProvider(type));
@@ -214,6 +247,9 @@ class _AppShellState extends ConsumerState<AppShell> {
       ref.listen(signInProvider(tracker.id), _greet);
     }
     ref
+      ..listen(favouriteKeeperProvider, (before, now) {
+        if (before == null && now != null) _syncFavourites();
+      })
       ..listen(updateQuestionProvider, (_, _) => _question())
       ..listen(offlineProvider, (before, now) {
         if ((before?.isOn ?? false) && !now.isOn) _online();
@@ -318,6 +354,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                       Dock(
                         index: widget.shell.currentIndex,
                         onSelected: _select,
+                        showsLabel: ref.setting(Settings.dockLabel),
                         // In the same order as the branches in `router.dart`.
                         items: [
                           const DockItem(

@@ -10,14 +10,17 @@ import '../net/names.dart';
 ///
 /// Pages have a queue of their own: covers of a slow site should not hold up
 /// reading on another one.
-final coverStore = _store('covers', 1000);
-final pageStore = _store('pages', 600);
+///
+/// How much they may hold is up to the person; see `Caches.trim`. The package
+/// itself only counts files, which says little about their size.
+final coverStore = _store('covers');
+final pageStore = _store('pages');
 
-CacheManager _store(String name, int most) => CacheManager(
+CacheManager _store(String name) => CacheManager(
   Config(
     name,
-    maxNrOfCacheObjects: most,
-    stalePeriod: const Duration(days: 30),
+    maxNrOfCacheObjects: 100000,
+    stalePeriod: const Duration(days: 3650),
     fileService: HttpFileService(httpClient: PatientClient(newClient())),
   ),
 );

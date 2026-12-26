@@ -18,6 +18,7 @@ import '../../core/widgets/remote_image.dart';
 import '../../core/widgets/title_tile.dart';
 import '../downloads/offline_view.dart';
 import '../media/media_tile.dart';
+import '../media/surprise_button.dart';
 import '../search/search_door.dart';
 
 /// Shelves from the catalogue, and the way to its search.
@@ -45,7 +46,18 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
           bottom: false,
           child: Column(
             children: [
-              const PageHeader(title: 'Discover', trailing: MediaTypeSwitch()),
+              PageHeader(
+                title: 'Discover',
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 10,
+                  children: [
+                    if (!ref.watch(offlineProvider).isOn)
+                      const SurpriseButton(),
+                    const MediaTypeSwitch(),
+                  ],
+                ),
+              ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(gutter, 0, gutter, 12),
                 child: SearchDoor(type),

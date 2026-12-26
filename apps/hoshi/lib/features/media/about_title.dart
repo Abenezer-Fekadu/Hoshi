@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart' show MediaType;
@@ -8,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../core/format.dart';
+import '../../core/haptics.dart';
 import '../../core/widgets/expandable_text.dart';
 import '../../core/widgets/fact_list.dart';
 import '../../core/widgets/motion.dart';
@@ -448,7 +448,7 @@ class _Links extends StatelessWidget {
           label: Text(name),
           tooltip: url.host,
           onPressed: () {
-            HapticFeedback.selectionClick().ignore();
+            Haptics.choose();
             _open(url);
           },
         ),

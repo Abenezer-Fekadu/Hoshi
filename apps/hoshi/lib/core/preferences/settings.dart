@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart' show MediaType, VideoAudio;
 import 'package:tracker_api/tracker_api.dart' show TitleLanguage;
 
+import '../../app/card_style.dart';
 import '../../app/theme.dart';
+import '../haptics.dart';
 import 'setting.dart';
 
 /// Everything that can be set in the app. To add something, add a line here
@@ -19,6 +21,41 @@ abstract final class Settings {
     PosterSize.values,
   );
   static const reduceMotion = Toggle('reduceMotion', false);
+
+  /// The effects that ask most of a device, each on its own.
+  static const glow = Toggle('effects.glow', true);
+  static const entrances = Toggle('effects.entrances', true);
+  static const flights = Toggle('effects.flights', true);
+  static const drift = Toggle('effects.drift', true);
+
+  // Cards
+  static const posterStyle = Choice(
+    'card.poster',
+    PosterStyle.below,
+    PosterStyle.values,
+  );
+  static const posterBadges = Toggle('card.badges', true);
+  static const posterHearts = Toggle('card.hearts', true);
+  static const corners = Choice('card.corners', Corners.round, Corners.values);
+  static const surface = Choice(
+    'card.surface',
+    CardSurface.filled,
+    CardSurface.values,
+  );
+  static const textSize = NumberSetting('textSize', 1, [.9, 1, 1.1, 1.2, 1.35]);
+
+  // Navigation
+  static const dockLabel = Toggle('dock.label', true);
+  static const dockHides = Toggle('dock.hides', true);
+
+  // Haptics
+  static const haptics = Choice(
+    'haptics',
+    HapticStrength.normal,
+    HapticStrength.values,
+  );
+  static const hapticChoices = Toggle('haptics.choices', true);
+  static const hapticPages = Toggle('haptics.pages', false);
   static const titleLanguage = Choice(
     'titleLanguage',
     TitleLanguage.english,
@@ -148,6 +185,9 @@ abstract final class Settings {
 
   /// Puts a title on the list after a chapter 0, which counts as none.
   static const trackZero = Toggle('tracking.zero', false);
+
+  /// Whether favourites are also favourites at the service, for all to see.
+  static const shareFavourites = Toggle('favourites.share', true);
 
   /// The tracker whose lists are shown. Empty means the first one connected.
   static const mainTracker = TextSetting('mainTracker');
@@ -378,6 +418,19 @@ abstract final class Settings {
 
   /// Covers from the catalogue for them, instead of their first page.
   static const catalogueCovers = Toggle('files.catalogueCovers', true);
+
+  // Room for what can be loaded again, in megabytes. 0 is without a limit.
+  static const coverRoom = NumberSetting('cache.covers', 250, _rooms);
+  static const pageRoom = NumberSetting('cache.pages', 500, _rooms);
+  static const _rooms = <double>[50, 100, 250, 500, 1000, 2000, 0];
+
+  /// Days after which a picture that nobody looked at goes. 0 is never.
+  static const cacheDays = NumberSetting('cache.days', 30, [7, 30, 90, 0]);
+
+  /// Chapters of the person's own files that stay unpacked.
+  static const unpackedChapters = NumberSetting('cache.unpacked', 6, [
+    ...[1, 3, 6, 12],
+  ]);
 
   // Advanced
   static const keepLog = Toggle('log.keep', false);

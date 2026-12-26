@@ -4,10 +4,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart' show MediaType;
 import 'package:tracker_api/tracker_api.dart';
 
+import '../../core/haptics.dart';
 import '../../core/tracking/accounts.dart';
+import '../../core/tracking/catalogue_providers.dart';
+import '../../core/tracking/favourites.dart';
 import '../../core/tracking/my_list.dart';
 import '../../core/widgets/floating_sheet.dart';
 import '../../core/widgets/message_view.dart';
+import '../favourites/favourite_button.dart';
 import '../lists/list_picker.dart';
 import 'release_progress.dart';
 
@@ -161,7 +165,7 @@ class _EditorState extends ConsumerState<_Editor> {
     });
     try {
       await action(ref.read(myListProvider(_type).notifier));
-      HapticFeedback.lightImpact().ignore();
+      Haptics.done();
       if (mounted) Navigator.pop(context, message);
     } on TrackerException catch (error) {
       if (mounted) {
@@ -337,6 +341,11 @@ class _EditorState extends ConsumerState<_Editor> {
                     value: _private,
                     onChanged: (value) => setState(() => _private = value),
                   ),
+                FavouriteRow(
+                  favouriteMedia(_type, widget.media.ids.anilist),
+                  name: ref.read(titleOfProvider)(widget.media),
+                  cover: widget.media.cover,
+                ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Your own lists'),

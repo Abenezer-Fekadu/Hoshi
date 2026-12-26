@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/card_style.dart';
 import '../../app/theme.dart';
+import '../../core/haptics.dart';
 import '../../core/preferences/preferences.dart';
 import '../../core/widgets/floating.dart';
 import '../../core/widgets/motion.dart';
@@ -89,7 +91,10 @@ class ToggleRow extends ConsumerWidget {
     title: Text(title),
     subtitle: subtitle == null ? null : Text(subtitle!),
     value: ref.setting(toggle),
-    onChanged: (value) => ref.change(toggle, value),
+    onChanged: (value) {
+      Haptics.choose();
+      ref.change(toggle, value);
+    },
   );
 }
 
@@ -194,7 +199,7 @@ class PictureCard extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
         decoration: BoxDecoration(
           color: selected ? colors.primary : colors.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: context.corner(18),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,

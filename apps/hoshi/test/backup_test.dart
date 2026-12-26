@@ -68,6 +68,7 @@ void main() {
       'release_marks',
       'releases',
       'notices',
+      'favourites',
     ]) {
       await old.customStatement('DROP TABLE $table');
     }

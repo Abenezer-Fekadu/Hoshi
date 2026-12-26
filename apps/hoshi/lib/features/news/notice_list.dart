@@ -11,7 +11,6 @@ import '../../core/database/database.dart';
 import '../../core/format.dart';
 import '../../core/preferences/preferences.dart';
 import '../../core/releases/notices.dart';
-import '../../core/releases/releases.dart';
 import '../../core/widgets/floating.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/page_header.dart';
@@ -19,30 +18,15 @@ import '../../core/widgets/remote_image.dart';
 import '../settings/settings_topic.dart';
 
 /// What AniList and MyAnimeList announced.
-class NoticeList extends ConsumerStatefulWidget {
-  const NoticeList({super.key});
+class NoticeList extends ConsumerWidget {
+  const NoticeList({super.key, required this.fresh});
+
+  /// Those that had not been seen when the page was opened.
+  final Set<String> fresh;
 
   @override
-  ConsumerState<NoticeList> createState() => _NoticeListState();
-}
-
-class _NoticeListState extends ConsumerState<NoticeList> {
-  /// Not seen when the list was opened. They keep their mark until it closes.
-  final _fresh = <String>{};
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final value = ref.watch(noticesProvider);
-    final fresh = [
-      for (final notice in value.value ?? const <StoredNotice>[])
-        if (!notice.seen) notice.id,
-    ];
-    if (fresh.isNotEmpty) {
-      _fresh.addAll(fresh);
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => ref.read(releasesProvider.notifier).markNoticesSeen().ignore(),
-      );
-    }
     final on = ref.watch(preferencesProvider.select(wantsNotices));
     return AsyncView(
       value: value,
@@ -76,7 +60,7 @@ class _NoticeListState extends ConsumerState<NoticeList> {
                     if (index == 0 ||
                         day != formatDay(context, notices[index - 1].at))
                       SectionTitle(day),
-                    _NoticeCard(notice, fresh: _fresh.contains(notice.id)),
+                    _NoticeCard(notice, fresh: fresh.contains(notice.id)),
                   ],
                 );
               },

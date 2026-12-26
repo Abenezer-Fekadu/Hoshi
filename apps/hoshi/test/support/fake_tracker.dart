@@ -136,3 +136,30 @@ class FakeTracker implements Tracker {
     progress.clear();
   }
 }
+
+/// One that keeps favourites as well.
+class FakeKeeper extends FakeTracker implements FavouriteKeeper {
+  final loved = <(FavouriteKind, int)>[];
+  final asked = <String>[];
+
+  @override
+  Future<List<Favourite>> favourites(String token) async {
+    _check();
+    return [
+      for (final (kind, id) in loved)
+        Favourite(kind: kind, id: id, name: 'There $id'),
+    ];
+  }
+
+  @override
+  Future<void> setFavourite(
+    String token,
+    FavouriteKind kind,
+    int id, {
+    required bool isFavourite,
+  }) async {
+    _check();
+    asked.add('${isFavourite ? '+' : '-'}$id');
+    isFavourite ? loved.insert(0, (kind, id)) : loved.remove((kind, id));
+  }
+}

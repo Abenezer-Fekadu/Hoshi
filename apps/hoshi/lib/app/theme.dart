@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'card_style.dart';
+
 /// The surfaces of a [Look], from the back to the front, and its accent.
 typedef Palette = ({Color background, Color panel, Color raised, Color accent});
 
@@ -173,7 +175,10 @@ ThemeData buildTheme(
   Accent accent, {
   Look look = Look.hoshi,
   bool pureBlack = false,
+  CardStyle style = const CardStyle(),
 }) {
+  BorderRadius corner(double radius) =>
+      BorderRadius.circular(radius * style.corners.share);
   final dark = brightness == Brightness.dark;
   final primary = accent.of(look, brightness);
   final palette = look.of(brightness);
@@ -213,11 +218,9 @@ ThemeData buildTheme(
     fontFamily: 'Manrope',
     scaffoldBackgroundColor: background,
   );
-  final shape = RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(cornerRadius),
-  );
   final fonts = base.textTheme;
   return base.copyWith(
+    extensions: [style],
     textTheme: fonts.copyWith(
       headlineMedium: fonts.headlineMedium?.copyWith(
         fontSize: 34,
@@ -268,15 +271,21 @@ ThemeData buildTheme(
       centerTitle: false,
     ),
     cardTheme: CardThemeData(
-      color: panel,
-      elevation: 0,
+      color: style.surface == CardSurface.outlined ? Colors.transparent : panel,
+      elevation: style.surface == CardSurface.raised ? (dark ? 6 : 3) : 0,
+      shadowColor: Color.fromRGBO(8, 10, 16, dark ? .9 : .4),
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
-      shape: shape,
+      shape: RoundedRectangleBorder(
+        borderRadius: corner(cornerRadius),
+        side: style.surface == CardSurface.outlined
+            ? BorderSide(color: scheme.outline, width: 1.4)
+            : BorderSide.none,
+      ),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: panel,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+      shape: RoundedRectangleBorder(borderRadius: corner(30)),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
@@ -300,7 +309,7 @@ ThemeData buildTheme(
       contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       // An "underline" without a line keeps the label inside the field.
       border: UnderlineInputBorder(
-        borderRadius: BorderRadius.circular(cornerRadius),
+        borderRadius: corner(cornerRadius),
         borderSide: BorderSide.none,
       ),
     ),
@@ -323,7 +332,7 @@ ThemeData buildTheme(
     dividerTheme: DividerThemeData(color: scheme.outlineVariant, space: 1),
     popupMenuTheme: PopupMenuThemeData(
       color: raised,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(borderRadius: corner(20)),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,

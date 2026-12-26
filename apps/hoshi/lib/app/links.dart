@@ -36,6 +36,15 @@ String? _malLink(Uri link) {
       : Routes.malMedia(MediaType.parse(page[1]!), int.parse(page[2]!));
 }
 
+/// Where a shortcut on the icon of the app leads; see `shortcuts.xml`. One that
+/// needs more than a place gives null.
+String? goLink(Uri link) => switch (link.path) {
+  '/search' => Routes.search(),
+  '/new' => Routes.news,
+  '/downloads' => Routes.downloads,
+  _ => null,
+};
+
 /// The same for what somebody typed or pasted.
 String? pastedLink(String text) {
   final link = RegExp(r'^https?://\S+$').hasMatch(text.trim())

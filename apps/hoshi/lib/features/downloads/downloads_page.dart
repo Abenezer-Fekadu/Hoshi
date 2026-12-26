@@ -9,6 +9,7 @@ import '../../core/database/database.dart';
 import '../../core/downloads/downloads.dart';
 import '../../core/format.dart';
 import '../../core/library_repository.dart';
+import '../../core/releases/notifications.dart';
 import '../../core/sources/source_providers.dart';
 import '../../core/widgets/floating.dart';
 import '../../core/widgets/floating_sheet.dart';
@@ -33,6 +34,18 @@ class DownloadsPage extends ConsumerStatefulWidget {
 }
 
 class _DownloadsPageState extends ConsumerState<DownloadsPage> {
+  @override
+  void initState() {
+    super.initState();
+    // Whoever looks here knows how they ended.
+    ref
+        .read(notificationsProvider)
+        .clearDownloadsEnded()
+        .catchError(
+          (Object error) => debugPrint('Could not be taken back: $error'),
+        );
+  }
+
   /// The queue while there is one, until the person decides.
   _View? _chosen;
 

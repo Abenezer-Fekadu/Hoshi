@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker_api/tracker_api.dart';
 
+import '../../app/card_style.dart';
 import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../core/database/database.dart' show DownloadState;
@@ -34,7 +35,11 @@ class SettingsPage extends ConsumerWidget {
       SettingsTopic.tracking,
       SettingsTopic.notifications,
     ],
-    'Yours': [SettingsTopic.data, SettingsTopic.privacy],
+    'Yours': [
+      SettingsTopic.data,
+      SettingsTopic.privacy,
+      SettingsTopic.permissions,
+    ],
     'Hoshi': [SettingsTopic.advanced, SettingsTopic.about],
   };
 
@@ -96,7 +101,7 @@ class _TopicRow extends ConsumerWidget {
         height: 44,
         decoration: BoxDecoration(
           color: colors.secondaryContainer,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: context.corner(14),
         ),
         child: Icon(topic.icon, color: colors.primary, size: 22),
       ),
@@ -218,6 +223,7 @@ class _Quick extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final on = selected ?? false;
+    final outlined = CardStyle.of(context).surface == CardSurface.outlined;
     return Pressable(
       onTap: onTap,
       selected: selected,
@@ -228,8 +234,15 @@ class _Quick extends StatelessWidget {
         curve: Motion.settle,
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: on ? colors.primary : colors.surfaceContainer,
-          borderRadius: BorderRadius.circular(cornerRadius),
+          color: on
+              ? colors.primary
+              : outlined
+              ? colors.surfaceContainer.withValues(alpha: 0)
+              : colors.surfaceContainer,
+          border: outlined && !on
+              ? Border.all(color: colors.outline, width: 1.4)
+              : null,
+          borderRadius: context.corner(cornerRadius),
         ),
         child: Row(
           children: [

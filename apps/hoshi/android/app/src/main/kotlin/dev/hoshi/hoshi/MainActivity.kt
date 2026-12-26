@@ -61,6 +61,7 @@ class MainActivity : FlutterFragmentActivity() {
         folders.listen(flutterEngine.dartExecutor.binaryMessenger)
         Storage(this).listen(flutterEngine.dartExecutor.binaryMessenger)
         CastKeeper(this).listen(flutterEngine.dartExecutor.binaryMessenger)
+        Permissions(this).listen(flutterEngine.dartExecutor.binaryMessenger)
         // The other side is `UpdateService`.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "hoshi/updates")
             .setMethodCallHandler { call, result ->
@@ -72,12 +73,15 @@ class MainActivity : FlutterFragmentActivity() {
                     result.error("install", e.message, null)
                 }
             }
-        // The other side is `links.dart`.
+        // The other side is `links.dart` and `share.dart`.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "hoshi/links")
             .setMethodCallHandler { call, result ->
-                if (call.method != "openSettings") return@setMethodCallHandler result.notImplemented()
                 try {
-                    openLinkSettings()
+                    when (call.method) {
+                        "openSettings" -> openLinkSettings()
+                        "share" -> share(call.arguments as String)
+                        else -> return@setMethodCallHandler result.notImplemented()
+                    }
                     result.success(null)
                 } catch (e: Exception) {
                     result.error("links", e.message, null)
@@ -101,6 +105,13 @@ class MainActivity : FlutterFragmentActivity() {
             Settings.ACTION_APPLICATION_DETAILS_SETTINGS
         }
         startActivity(Intent(action, Uri.parse("package:$packageName")))
+    }
+
+    private fun share(text: String) {
+        val send = Intent(Intent.ACTION_SEND)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_TEXT, text)
+        startActivity(Intent.createChooser(send, null))
     }
 
     private fun openInstaller(file: File) {

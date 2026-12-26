@@ -37,7 +37,11 @@ final localFoldersProvider =
     );
 
 final unpackerProvider = Provider<Unpacker>(
-  (ref) => Unpacker(ref.watch(localFoldersProvider).passing),
+  (ref) => Unpacker(
+    ref.watch(localFoldersProvider).passing,
+    keep: () =>
+        ref.read(preferencesProvider).get(Settings.unpackedChapters).round(),
+  ),
 );
 
 /// The manga in the folders that the person chose.

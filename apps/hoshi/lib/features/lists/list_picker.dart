@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart';
@@ -6,12 +5,16 @@ import 'package:tracker_api/tracker_api.dart' show CatalogMedia, Tracker;
 
 import '../../core/category_repository.dart';
 import '../../core/database/database.dart' show catalogueId;
+import '../../core/haptics.dart';
 import '../../core/library_repository.dart';
 import '../../core/sources/source_providers.dart';
+import '../../core/tracking/favourites.dart';
+import '../../core/tracking/links.dart';
 import '../../core/widgets/floating.dart';
 import '../../core/widgets/floating_sheet.dart';
 import '../../core/widgets/motion.dart';
 import '../accounts/sign_in_sheet.dart';
+import '../favourites/favourite_button.dart';
 
 /// How a title of the catalogue is kept on this device.
 (TitleKey, MediaEntry) keptMedia(CatalogMedia media, String title) => (
@@ -78,13 +81,24 @@ class _Picker extends ConsumerWidget {
         ref.watch(savedTitleProvider(titleKey)).value?.savedAt != null;
 
     Future<void> put(int list, bool inside) async {
-      HapticFeedback.selectionClick().ignore();
+      Haptics.choose();
       // The list needs its name and cover.
       await library.remember(titleKey, entry);
       await repository.put(member, list, inside: inside);
     }
 
+    final linked = ref.watch(linkProvider(titleKey)).value?.anilistId;
+    final favourite = titleKey.sourceId == catalogueId
+        ? int.parse(titleKey.entryId)
+        : linked;
     final rows = [
+      if (favourite != null)
+        FavouriteRow(
+          favouriteMedia(titleKey.type, favourite),
+          name: entry.title,
+          cover: entry.cover,
+          padding: const EdgeInsets.fromLTRB(24, 0, 16, 0),
+        ),
       if (titleKey.sourceId != catalogueId)
         _ListRow(
           icon: Icons.bookmark_rounded,

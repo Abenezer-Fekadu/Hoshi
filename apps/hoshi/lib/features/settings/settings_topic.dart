@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 enum SettingsTopic {
   appearance(
     'Appearance',
-    'Theme, colours, posters, names',
+    'Theme, cards, movement, vibration',
     Icons.palette_rounded,
   ),
   library(
@@ -45,13 +45,18 @@ enum SettingsTopic {
   ),
   data(
     'Data and storage',
-    'Backup, restore, space, history',
+    'Backup, restore, storage, history',
     Icons.inventory_2_rounded,
   ),
   privacy(
     'Security and privacy',
     'Incognito mode, app lock, PIN',
     Icons.shield_rounded,
+  ),
+  permissions(
+    'Permissions',
+    'What Hoshi may do on this device, and why',
+    Icons.verified_user_rounded,
   ),
   advanced(
     'Advanced',

@@ -25,11 +25,14 @@ and Saikou.
   and keep the searches you use often.
 - **Lists of your own** on your device, for any title, with a Home you arrange.
 - **Characters, voices, staff, trailers and scores** on the page of a title.
+- **Favourites**: titles, characters and people, also on your AniList profile.
 - **Profiles and stories**: what the people you follow at AniList watch and read.
 - **Downloads** in a folder you choose, or with your download manager, and an offline mode.
 - **Skips openings, endings, recaps and filler**, where volunteers know them.
 - **A PIN or your screen lock, statistics, backups and incognito mode.**
-- **Eight themes**, each in light and dark.
+- **Eight themes**, each in light and dark, with cards, corners, text, effects and
+  vibration to your liking.
+- **Storage and permissions** that show what Hoshi keeps and may do, and why.
 
 | Home | Discover | A title |
 | --- | --- | --- |

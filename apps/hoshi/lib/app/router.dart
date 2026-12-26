@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart';
 import 'package:tracker_api/tracker_api.dart';
 
+import '../core/database/database.dart' show catalogueId;
 import '../core/home_sections.dart';
 import '../core/preferences/preferences.dart';
 import '../core/sources/source_providers.dart';
@@ -21,12 +22,15 @@ import '../features/discover/shelf_page.dart';
 import '../features/downloads/downloads_page.dart';
 import '../features/extensions/extension_page.dart';
 import '../features/extensions/extensions_page.dart';
+import '../features/favourites/favourites_page.dart';
 import '../features/history/history_page.dart';
 import '../features/home/home_page.dart';
 import '../features/home/list_page.dart';
 import '../features/local/local_files_page.dart';
 import '../features/media/mal_link_page.dart';
 import '../features/media/media_page.dart';
+import '../features/media/surprise.dart';
+import '../features/news/marks_seen.dart';
 import '../features/news/new_units_page.dart';
 import '../features/people/characters_page.dart';
 import '../features/people/person_page.dart';
@@ -38,12 +42,14 @@ import '../features/search/search_page.dart';
 import '../features/settings/pages/about_page.dart';
 import '../features/settings/pages/advanced_page.dart';
 import '../features/settings/pages/appearance_page.dart';
+import '../features/settings/pages/cache_page.dart';
 import '../features/settings/pages/data_page.dart';
 import '../features/settings/pages/download_settings.dart';
 import '../features/settings/pages/extension_settings.dart';
 import '../features/settings/pages/library_page.dart';
 import '../features/settings/pages/log_page.dart';
 import '../features/settings/pages/notification_settings.dart';
+import '../features/settings/pages/permissions_page.dart';
 import '../features/settings/pages/player_settings.dart';
 import '../features/settings/pages/privacy_page.dart';
 import '../features/settings/pages/reader_settings.dart';
@@ -97,6 +103,11 @@ abstract final class Routes {
     path: '/search',
     queryParameters: {'genre': ?genre, if (filters) 'filters': 'open'},
   ).toString();
+
+  static const favourites = '/favourites';
+
+  /// What is kept to be quicker, and how much of it.
+  static const storage = '/storage';
 
   /// Who is signed in.
   static const profile = '/profile';
@@ -161,7 +172,16 @@ final routerProvider = Provider<GoRouter>((ref) {
   late final GoRouter router;
   void openLink(Uri link) {
     if (link.scheme == signInScheme) {
-      ref.read(signInReturnProvider.notifier).receive(link).ignore();
+      if (link.host != 'go') {
+        ref.read(signInReturnProvider.notifier).receive(link).ignore();
+      } else if (goLink(link) case final location?) {
+        router.push(location).ignore();
+      } else if (link.path == '/surprise') {
+        ref
+            .read(surpriseProvider)
+            .open(router)
+            .catchError((Object error) => debugPrint('No surprise: $error'));
+      }
     } else if (siteLink(link) case final location?) {
       router.push(location).ignore();
     }
@@ -216,6 +236,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                   SettingsTopic.tracking => const TrackingPage(),
                   SettingsTopic.data => const DataPage(),
                   SettingsTopic.privacy => const PrivacyPage(),
+                  SettingsTopic.permissions => const PermissionsPage(),
                   SettingsTopic.notifications =>
                     const NotificationSettingsPage(),
                   SettingsTopic.advanced => const AdvancedPage(),
@@ -231,12 +252,19 @@ final routerProvider = Provider<GoRouter>((ref) {
           final flight = state.extra;
           return _page(
             state,
-            CatalogTitlePage(
-              mediaKey: (
+            MarksSeen(
+              (
+                sourceId: catalogueId,
+                entryId: state.pathParameters['id']!,
                 type: _typeOf(state),
-                id: int.parse(state.pathParameters['id']!),
               ),
-              flight: flight is CoverFlight ? flight : null,
+              child: CatalogTitlePage(
+                mediaKey: (
+                  type: _typeOf(state),
+                  id: int.parse(state.pathParameters['id']!),
+                ),
+                flight: flight is CoverFlight ? flight : null,
+              ),
             ),
           );
         },
@@ -303,6 +331,14 @@ final routerProvider = Provider<GoRouter>((ref) {
             section: state.pathParameters['section']!,
           ),
         ),
+      ),
+      GoRoute(
+        path: Routes.favourites,
+        pageBuilder: (context, state) => _page(state, const FavouritesPage()),
+      ),
+      GoRoute(
+        path: Routes.storage,
+        pageBuilder: (context, state) => _page(state, const CachePage()),
       ),
       GoRoute(
         path: Routes.profile,
@@ -378,9 +414,12 @@ final routerProvider = Provider<GoRouter>((ref) {
           final flight = state.extra;
           return _page(
             state,
-            DetailsPage(
-              titleKey: _keyOf(state),
-              flight: flight is CoverFlight ? flight : null,
+            MarksSeen(
+              _keyOf(state),
+              child: DetailsPage(
+                titleKey: _keyOf(state),
+                flight: flight is CoverFlight ? flight : null,
+              ),
             ),
           );
         },
@@ -389,11 +428,14 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/read',
         pageBuilder: (context, state) => _page(
           state,
-          ReaderPage(
-            // A new key per chapter gives each one a fresh state.
-            key: ValueKey(state.uri),
-            titleKey: _keyOf(state),
-            unitId: state.uri.queryParameters['unit']!,
+          MarksSeen(
+            _keyOf(state),
+            child: ReaderPage(
+              // A new key per chapter gives each one a fresh state.
+              key: ValueKey(state.uri),
+              titleKey: _keyOf(state),
+              unitId: state.uri.queryParameters['unit']!,
+            ),
           ),
           immersive: true,
         ),
@@ -402,10 +444,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/watch',
         pageBuilder: (context, state) => _page(
           state,
-          PlayerPage(
-            key: ValueKey(state.uri),
-            titleKey: _keyOf(state),
-            unitId: state.uri.queryParameters['unit']!,
+          MarksSeen(
+            _keyOf(state),
+            child: PlayerPage(
+              key: ValueKey(state.uri),
+              titleKey: _keyOf(state),
+              unitId: state.uri.queryParameters['unit']!,
+            ),
           ),
           immersive: true,
         ),

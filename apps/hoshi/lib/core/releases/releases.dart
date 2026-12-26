@@ -305,20 +305,93 @@ class ReleaseKeeper extends Notifier<bool> {
     return checkForReleases(ref.read);
   }
 
-  Future<void> markSeen() async {
+  /// The person looked at the page with everything that is new.
+  Future<void> markAllSeen() async {
     final db = ref.read(databaseProvider);
     await (db.update(db.releases)..where((t) => t.seen.not())).write(
       const ReleasesCompanion(seen: Value(true)),
     );
-    await ref.read(notificationsProvider).clear();
-  }
-
-  Future<void> markNoticesSeen() async {
-    final db = ref.read(databaseProvider);
     await (db.update(db.notices)..where((t) => t.seen.not())).write(
       const NoticesCompanion(seen: Value(true)),
     );
-    await ref.read(notificationsProvider).clear();
+    await _takeBack();
+  }
+
+  /// The person opened a title, so what is new about it is no news any more,
+  /// wherever they came from.
+  Future<void> markTitleSeen(TitleKey key) async {
+    final db = ref.read(databaseProvider);
+    final unseen = await (db.select(
+      db.releases,
+    )..where((t) => t.seen.not())).get();
+    final unseenNotices = await (db.select(
+      db.notices,
+    )..where((t) => t.seen.not())).get();
+    if (unseen.isEmpty && unseenNotices.isEmpty) return;
+
+    // The same title can be known by its number and at several extensions.
+    final link = key.sourceId == catalogueId
+        ? null
+        : await (db.select(db.links)..where(
+                (t) =>
+                    t.sourceId.equals(key.sourceId) &
+                    t.entryId.equals(key.entryId),
+              ))
+              .getSingleOrNull();
+    final number = key.sourceId == catalogueId
+        ? int.tryParse(key.entryId)
+        : link?.anilistId;
+    final names = {
+      (key.sourceId, key.entryId),
+      if (number != null) ...{
+        (catalogueId, '$number'),
+        for (final row
+            in await (db.select(db.links)..where(
+                  (t) =>
+                      t.type.equalsValue(key.type) & t.anilistId.equals(number),
+                ))
+                .get())
+          (row.sourceId, row.entryId),
+      },
+    };
+    final units = [
+      for (final unit in unseen)
+        if (unit.type == key.type &&
+            names.contains((unit.sourceId, unit.entryId)))
+          unit,
+    ];
+    final notices = [
+      for (final notice in unseenNotices)
+        if (number != null &&
+            notice.mediaId == number &&
+            notice.mediaType == key.type)
+          notice,
+    ];
+    if (units.isEmpty && notices.isEmpty) return;
+    await (db.update(db.releases)
+          ..where((t) => t.id.isIn([for (final unit in units) unit.id])))
+        .write(const ReleasesCompanion(seen: Value(true)));
+    await (db.update(db.notices)
+          ..where((t) => t.id.isIn([for (final one in notices) one.id])))
+        .write(const NoticesCompanion(seen: Value(true)));
+    final rest =
+        units.length < unseen.length || notices.length < unseenNotices.length;
+    // One notification can stand for several titles, so it goes with the last.
+    await (rest ? _takeBack(units, notices) : _takeBack());
+  }
+
+  Future<void> _takeBack([
+    List<NewUnit>? units,
+    List<StoredNotice>? notices,
+  ]) async {
+    if (!ref.mounted) return;
+    try {
+      await ref
+          .read(notificationsProvider)
+          .clear(units: units, notices: notices);
+    } on Object catch (error) {
+      debugPrint('Notifications could not be taken back: $error');
+    }
   }
 
   Future<void> forget(NewUnit unit) {

@@ -1,8 +1,8 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/category_repository.dart';
+import '../../core/haptics.dart';
 import '../../core/home_sections.dart';
 import '../../core/preferences/preferences.dart';
 import '../../core/widgets/floating_sheet.dart';
@@ -40,7 +40,7 @@ class _Arrange extends ConsumerWidget {
         elevation: 6,
         child: child,
       ),
-      onReorderStart: (_) => HapticFeedback.selectionClick().ignore(),
+      onReorderStart: (_) => Haptics.choose(),
       onReorderItem: (from, to) {
         final moved = [...parts];
         moved.insert(to, moved.removeAt(from));

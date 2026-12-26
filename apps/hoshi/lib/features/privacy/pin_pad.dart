@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/haptics.dart';
 import '../../core/privacy/pin.dart';
 import '../../core/widgets/floating_sheet.dart';
 import '../../core/widgets/motion.dart';
@@ -56,7 +57,7 @@ class _PinPadState extends State<PinPad> {
 
   void _type(String digit) {
     if (!_ready || _pin.length >= Pin.longest) return;
-    HapticFeedback.selectionClick().ignore();
+    Haptics.choose();
     setState(() => _pin += digit);
   }
 
@@ -343,13 +344,13 @@ class _PinCheckState extends State<PinCheck> {
       case PinRight():
         widget.onRight();
       case PinWrong(:final left):
-        HapticFeedback.heavyImpact().ignore();
+        Haptics.refuse();
         setState(
           () => _message =
               'That is not it. $left ${left == 1 ? 'try' : 'tries'} left',
         );
       case PinPause(:final wait):
-        HapticFeedback.heavyImpact().ignore();
+        Haptics.refuse();
         _pause(wait);
     }
   }

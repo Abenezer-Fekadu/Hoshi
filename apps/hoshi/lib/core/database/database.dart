@@ -3,6 +3,7 @@ import 'package:drift_flutter/drift_flutter.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:source_api/source_api.dart' show MediaType;
 import 'package:sqlite3/common.dart' show CommonDatabase;
+import 'package:tracker_api/tracker_api.dart' show FavouriteKind;
 
 part 'database.g.dart';
 
@@ -254,6 +255,36 @@ class Notices extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+enum FavouriteState {
+  /// Only on this device.
+  here,
+
+  /// To be added at the service, once there is a connection.
+  adding,
+
+  /// To be taken away there. Not shown any more.
+  removing,
+
+  /// The service has it as well.
+  there,
+}
+
+/// What the person likes best: titles, characters and people of the catalogue.
+@DataClassName('SavedFavourite')
+class Favourites extends Table {
+  TextColumn get kind => textEnum<FavouriteKind>()();
+
+  /// The number in the catalogue. Every kind counts for itself.
+  IntColumn get id => integer()();
+  TextColumn get name => text()();
+  TextColumn get coverUrl => text().nullable()();
+  DateTimeColumn get addedAt => dateTime()();
+  TextColumn get state => textEnum<FavouriteState>()();
+
+  @override
+  Set<Column> get primaryKey => {kind, id};
+}
+
 class Preferences extends Table {
   TextColumn get key => text()();
   TextColumn get value => text()();
@@ -278,6 +309,7 @@ class Preferences extends Table {
     ReleaseMarks,
     Releases,
     Notices,
+    Favourites,
     Preferences,
   ],
 )
@@ -286,7 +318,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// When a table changes, raise this and add a step to [migration].
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -325,6 +357,7 @@ class AppDatabase extends _$AppDatabase {
       if (from >= 3 && from < 7) {
         await m.addColumn(downloads, downloads.folder);
       }
+      if (from < 8) await m.createTable(favourites);
     },
     beforeOpen: (_) async {
       // Off by default in SQLite. Deleting a category empties it.
