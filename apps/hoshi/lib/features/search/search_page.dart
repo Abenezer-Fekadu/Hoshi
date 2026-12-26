@@ -68,6 +68,9 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       context.push(link);
     }
     setState(() => _words = link == null ? text.trim() : '');
+    if (const {'hoshi', 'ほし', '星'}.contains(_words.toLowerCase())) {
+      showMessage(context, 'You found it. ★ Hoshi means star');
+    }
   }
 
   void _change(SearchFilters filters) {

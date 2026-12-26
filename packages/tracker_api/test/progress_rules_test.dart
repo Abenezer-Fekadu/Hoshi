@@ -49,7 +49,7 @@ void main() {
     expect(after(on(ListStatus.current, 5), 2), isNull);
     expect(after(on(ListStatus.completed, 12), 3), isNull);
     expect(after(on(ListStatus.current, 5), 25), isNull);
-    expect(after(on(ListStatus.planning, 0), 0), isNull);
+    expect(after(on(ListStatus.planning, 0), -1), isNull);
   });
 
   test('notes when something was started and finished', () {

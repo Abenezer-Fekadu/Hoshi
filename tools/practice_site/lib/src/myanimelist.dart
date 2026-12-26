@@ -37,13 +37,54 @@ class PracticeMyAnimeList {
       case ['oauth2', 'token']:
         return _token(form);
     }
+    // The two services that know about episodes go by the same numbers, and
+    // are open to everybody.
+    switch (request.url.pathSegments) {
+      case ['aniskip', 'skip-times', _, final episode]:
+        return episode == '3'
+            ? _json({'found': false, 'results': const <Object>[]}, 404)
+            : _json({
+                'found': true,
+                'results': [
+                  for (final (type, start, end) in const [
+                    ('op', 4.0, 12.0),
+                    ('ed', 40.0, 50.0),
+                  ])
+                    {
+                      'interval': {'startTime': start, 'endTime': end},
+                      'skipType': type,
+                      'episodeLength': 0,
+                    },
+                ],
+              });
+      case ['jikan', 'anime', _, 'episodes']:
+        return _json({
+          'pagination': {'has_next_page': false},
+          'data': [
+            for (var i = 1; i <= unitCount; i++)
+              {'mal_id': i, 'filler': i == 2, 'recap': i == 4},
+          ],
+        });
+    }
     if (request.headers['authorization'] != 'Bearer mal-token-$_issued' ||
         DateTime.now().isAfter(_endsAt!)) {
       return _json({'error': 'invalid_token'}, 401);
     }
     switch (request.url.pathSegments) {
       case ['v2', 'users', '@me']:
-        return _json({'id': 7, 'name': 'Practice MAL'});
+        return _json({
+          'id': 7,
+          'name': 'Practice MAL',
+          if (query.containsKey('fields')) ...{
+            'joined_at': '2019-04-01T10:00:00+00:00',
+            'anime_statistics': {
+              'num_items': 31,
+              'num_episodes': 402,
+              'num_days_watched': 6.8,
+              'mean_score': 7.4,
+            },
+          },
+        });
 
       case ['v2', 'users', '@me', 'animelist']:
         return _list('anime', query);

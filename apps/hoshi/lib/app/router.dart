@@ -11,6 +11,8 @@ import '../core/sources/source_providers.dart';
 import '../core/tracking/sign_in_return.dart';
 import '../core/widgets/cover_flight.dart';
 import '../core/widgets/motion.dart';
+import '../features/about/night_sky.dart';
+import '../features/about/words_page.dart';
 import '../features/browse/browse_page.dart';
 import '../features/calendar/calendar_page.dart';
 import '../features/details/details_page.dart';
@@ -29,6 +31,8 @@ import '../features/news/new_units_page.dart';
 import '../features/people/characters_page.dart';
 import '../features/people/person_page.dart';
 import '../features/player/player_page.dart';
+import '../features/profile/people_page.dart';
+import '../features/profile/profile_page.dart';
 import '../features/reader/reader_page.dart';
 import '../features/search/search_page.dart';
 import '../features/settings/pages/about_page.dart';
@@ -93,6 +97,20 @@ abstract final class Routes {
     path: '/search',
     queryParameters: {'genre': ?genre, if (filters) 'filters': 'open'},
   ).toString();
+
+  /// Who is signed in.
+  static const profile = '/profile';
+
+  /// Somebody else at AniList.
+  static String profileOf(int id) => '$profile/$id';
+
+  static String peopleOf(int id, {required bool followers}) =>
+      '$profile/$id/${followers ? 'followers' : 'following'}';
+
+  /// A longer text about the app.
+  static String about(AboutTopic topic) => '/about/${topic.name}';
+
+  static const sky = '/sky';
 
   static String extension(String id) => '$extensions/$id';
 
@@ -285,6 +303,39 @@ final routerProvider = Provider<GoRouter>((ref) {
             section: state.pathParameters['section']!,
           ),
         ),
+      ),
+      GoRoute(
+        path: Routes.profile,
+        pageBuilder: (context, state) => _page(state, const ProfilePage()),
+      ),
+      GoRoute(
+        path: '/profile/:id',
+        pageBuilder: (context, state) => _page(
+          state,
+          ProfilePage(id: int.parse(state.pathParameters['id']!)),
+        ),
+      ),
+      GoRoute(
+        path: '/profile/:id/:people',
+        pageBuilder: (context, state) => _page(
+          state,
+          PeoplePage(
+            id: int.parse(state.pathParameters['id']!),
+            followers: state.pathParameters['people'] == 'followers',
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/about/:topic',
+        pageBuilder: (context, state) => _page(
+          state,
+          WordsPage(AboutTopic.values.byName(state.pathParameters['topic']!)),
+        ),
+      ),
+      GoRoute(
+        path: Routes.sky,
+        pageBuilder: (context, state) =>
+            _page(state, const NightSky(), immersive: true),
       ),
       GoRoute(
         path: Routes.releases,

@@ -27,7 +27,15 @@ class ExtensionSettingsPage extends ConsumerWidget {
       children: [
         const SettingsSection(
           'Look here first',
-          [_SourceChoice(MediaType.anime), _SourceChoice(MediaType.manga)],
+          [
+            _SourceChoice(MediaType.anime),
+            _SourceChoice(MediaType.manga),
+            ToggleRow(
+              Settings.tryOtherSources,
+              'Then ask the others',
+              subtitle: 'When a title is not there, or has nothing to open',
+            ),
+          ],
           note:
               'For titles you have not opened before. On the page of a title '
               'you can choose another one.',

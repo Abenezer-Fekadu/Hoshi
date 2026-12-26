@@ -12,6 +12,7 @@ import '../../core/library_repository.dart';
 import '../../core/local/list_match.dart';
 import '../../core/local/local_library.dart';
 import '../../core/local/local_source.dart';
+import '../../core/sources/episode_facts.dart';
 import '../../core/sources/source_providers.dart';
 import '../../core/tracking/catalogue_providers.dart';
 import '../../core/tracking/links.dart';
@@ -150,7 +151,7 @@ class DetailsPage extends ConsumerWidget {
   ) {
     final next = nextUnit(
       titleKey.type,
-      details.units,
+      ref.pickUnits(titleKey, details.units),
       ref.watch(progressProvider(titleKey)).value ?? const {},
       tracked: tracked,
     );

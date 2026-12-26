@@ -17,6 +17,34 @@ import 'my_list.dart';
 
 final progressSyncProvider = Provider<ProgressSync>(ProgressSync.new);
 
+/// Something was finished, and nobody has said yet whether that should go to
+/// their lists.
+typedef UpdateQuestion = ({TitleLink link, int progress});
+
+/// Shown by the app's frame once the reader or player is closed.
+final updateQuestionProvider =
+    NotifierProvider<UpdateQuestionNotifier, UpdateQuestion?>(
+      UpdateQuestionNotifier.new,
+    );
+
+class UpdateQuestionNotifier extends Notifier<UpdateQuestion?> {
+  @override
+  UpdateQuestion? build() => null;
+
+  /// Several chapters in a row make one question.
+  void ask(UpdateQuestion question) => state =
+      state?.link.anilistId == question.link.anilistId &&
+          state!.progress > question.progress
+      ? state
+      : question;
+
+  UpdateQuestion? take() {
+    final question = state;
+    state = null;
+    return question;
+  }
+}
+
 /// How many titles still have to be updated at a tracker.
 final pendingCountProvider = StreamProvider.autoDispose<int>(
   (ref) => ref.watch(progressSyncProvider).watchPending(),
@@ -44,12 +72,45 @@ class ProgressSync {
     }
     final link = await _ref.read(linkRepositoryProvider).watchLink(key).first;
     if (link == null) return;
+    final preferences = _ref.read(preferencesProvider);
+    // Chapter 10.5 comes after 10 but does not count as one more.
+    final progress = number.floor();
+    if (progress < 1 && !preferences.get(Settings.trackZero)) return;
+    if (preferences.get(Settings.askToUpdate)) {
+      switch (preferences.get(Settings.updatesOf(link.anilistId))) {
+        case 'yes':
+          break;
+        case 'no':
+          return;
+        default:
+          _ref.read(updateQuestionProvider.notifier).ask((
+            link: link,
+            progress: progress,
+          ));
+          return;
+      }
+    }
+    await _noteEverywhere(link, progress);
+  }
+
+  /// What the person said about [question]. It holds for the title from now
+  /// on.
+  Future<void> answer(UpdateQuestion question, {required bool update}) async {
+    await _ref
+        .read(preferencesProvider.notifier)
+        .set(
+          Settings.updatesOf(question.link.anilistId),
+          update ? 'yes' : 'no',
+        );
+    if (update) await _noteEverywhere(question.link, question.progress);
+  }
+
+  Future<void> _noteEverywhere(TitleLink link, int progress) async {
     for (final tracker in _ref.read(trackersProvider)) {
       final signIn = await _ref.read(signInProvider(tracker.id).future);
       final id = tracker.idOf(link.ids);
-      // Chapter 10.5 comes after 10 but does not count as one more.
       if (signIn != null && id != null) {
-        await note(tracker, key.type, id, number.floor());
+        await note(tracker, link.type, id, progress);
       }
     }
     await send();

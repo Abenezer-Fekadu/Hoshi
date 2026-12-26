@@ -60,7 +60,133 @@ class PracticeAniList {
     return _json({'data': _answer(query, variables, media)});
   }
 
+  /// Other members, by their number. The person using the app is the first.
+  static const _members = ['Practice', 'Mika', 'Ren', 'Sora'];
+  final _followed = <int>{2, 3};
+  final _liked = <int>{};
+
+  Map<String, Object?> _member(int id) => {
+    'id': id,
+    'name': _members[id - 1],
+    'avatar': {'large': null},
+  };
+
+  Map<String, Object?> _profile(int id, _Media media) => {
+    ..._member(id),
+    'about': '<p>I like <b>stars</b>.<br>And long series.</p>',
+    'bannerImage': null,
+    'siteUrl': 'https://anilist.co/user/${_members[id - 1]}',
+    'createdAt': 1600000000,
+    'isFollowing': _followed.contains(id),
+    'isFollower': id == 2 || id == 4,
+    'statistics': {
+      'anime': {
+        'count': 40 * id,
+        'episodesWatched': 612 * id,
+        'minutesWatched': 14688 * id,
+        'meanScore': 74.5,
+        'genres': [
+          {'genre': 'Adventure', 'count': 21},
+          {'genre': 'Slice of Life', 'count': 12},
+        ],
+      },
+      'manga': {'count': 9 * id, 'chaptersRead': 830 * id, 'meanScore': 0},
+    },
+    'favourites': {
+      'anime': {
+        'nodes': [media.card(3), media.card(1)],
+      },
+      'manga': {
+        'nodes': [media.card(101)],
+      },
+    },
+  };
+
+  List<Map<String, Object?>> _activities(_Media media) {
+    Map<String, Object?> activity(
+      int id,
+      int by,
+      int hours,
+      Map<String, Object?> what,
+    ) => {
+      'id': id,
+      'createdAt':
+          DateTime.now()
+              .subtract(Duration(hours: hours))
+              .millisecondsSinceEpoch ~/
+          1000,
+      'siteUrl': 'https://anilist.co/activity/$id',
+      'likeCount': 2 + (_liked.contains(id) ? 1 : 0),
+      'isLiked': _liked.contains(id),
+      'replyCount': 0,
+      'user': _member(by),
+      ...what,
+    };
+    Map<String, Object?> on(int title, String status, [String? progress]) => {
+      'status': status,
+      'progress': progress,
+      'media': {...media.card(title), 'isAdult': false},
+    };
+    return [
+      activity(509, 2, 1, on(1, 'watched episode', '3 - 4')),
+      activity(508, 3, 4, {'text': '<p>What a week for robots!</p>'}),
+      activity(507, 2, 9, on(101, 'read chapter', '5')),
+      activity(506, 1, 12, on(3, 'completed')),
+      activity(505, 4, 20, on(6, 'plans to watch')),
+      activity(504, 3, 90, on(8, 'watched episode', '1')),
+    ];
+  }
+
   Object? _answer(String query, Map<String, Object?> v, _Media media) {
+    if (query.contains('statistics {')) {
+      final id = v['id'] as int? ?? 1;
+      return {
+        query.contains('Viewer') ? 'Viewer' : 'User': _profile(id, media),
+      };
+    }
+    if (query.contains('activities(')) {
+      final of = v['user'] as int?;
+      return {
+        'Page': {
+          'activities': [
+            for (final activity in _activities(media))
+              if ((activity['createdAt']! as int) > (v['since']! as int) &&
+                  (of == null
+                      ? _followed.contains((activity['user']! as Map)['id'])
+                      : (activity['user']! as Map)['id'] == of))
+                activity,
+          ],
+        },
+      };
+    }
+    if (query.contains('ToggleLikeV2')) {
+      final id = v['id']! as int;
+      if (!_liked.remove(id)) _liked.add(id);
+      return {
+        'ToggleLikeV2': {
+          'isLiked': _liked.contains(id),
+          'likeCount': 2 + (_liked.contains(id) ? 1 : 0),
+        },
+      };
+    }
+    if (query.contains('ToggleFollow')) {
+      final id = v['id']! as int;
+      if (!_followed.remove(id)) _followed.add(id);
+      return {
+        'ToggleFollow': {'id': id, 'isFollowing': _followed.contains(id)},
+      };
+    }
+    if (query.contains('followers(') || query.contains('following(')) {
+      final followers = query.contains('followers(');
+      return {
+        'Page': {
+          'pageInfo': {'hasNextPage': false},
+          followers ? 'followers' : 'following': [
+            for (final id in followers ? const [2, 4] : _followed) _member(id),
+          ],
+        },
+      };
+    }
     if (query.contains('Viewer')) {
       return {
         'Viewer': {
@@ -365,6 +491,7 @@ class _Media {
       'coverImage': {'extraLarge': '$origin/media/covers/${title.slug}.jpg'},
       'bannerImage': null,
       'format': anime ? 'TV' : 'MANGA',
+      'countryOfOrigin': 'JP',
       'status': ongoing ? 'RELEASING' : 'FINISHED',
       // One of them is announced to be longer than what is out so far.
       'episodes': anime

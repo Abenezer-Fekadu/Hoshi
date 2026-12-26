@@ -147,6 +147,7 @@ class _PlayerState extends ConsumerState<_Player> {
           _save(item, _lumen.duration, _lumen.duration, finished: true),
       subtitleProvider: PublicSubtitles(),
     )..addListener(_noteStatus);
+    _lumen.marker.addListener(_skip);
     final speed = ref.read(preferencesProvider).get(Settings.speed);
     if (speed != 1) unawaited(_lumen.setRate(speed));
     unawaited(_lumen.openAll(_playlist.items, index: widget.index));
@@ -157,6 +158,7 @@ class _PlayerState extends ConsumerState<_Player> {
     if (_fullscreen) unawaited(defaultExitNativeFullscreen());
     _lumen
       ..removeListener(_noteStatus)
+      ..marker.removeListener(_skip)
       ..dispose();
     unawaited(_downloads.tidy());
     super.dispose();
@@ -175,7 +177,6 @@ class _PlayerState extends ConsumerState<_Player> {
     return LumenConfig(
       autoplay: true,
       autoNext: preferences.get(Settings.autoplayNext),
-      autoSkip: preferences.get(Settings.skipIntros),
       seekStep: preferences.get(Settings.seekStep).round(),
       longPressRate: preferences.get(Settings.holdSpeed),
       doubleTapSeek: preferences.get(Settings.doubleTapSeek),
@@ -214,7 +215,10 @@ class _PlayerState extends ConsumerState<_Player> {
   }
 
   Future<MediaItem> _prepare(MediaItem item) async {
-    if (item.ref != _lastUnit) _lastPosition = null;
+    if (item.ref != _lastUnit) {
+      _lastPosition = null;
+      _skipped.clear();
+    }
     _lastUnit = item.ref;
     try {
       final wanted = _playlist.serverLabel;
@@ -260,6 +264,39 @@ class _PlayerState extends ConsumerState<_Player> {
         completed: finished || position >= duration * _watchedAt,
       ),
     );
+  }
+
+  /// Whether the viewer wants to miss parts like [kind].
+  bool _isSkipped(MarkerKind kind) =>
+      ref.read(preferencesProvider).get(switch (kind) {
+        MarkerKind.intro => Settings.skipOpenings,
+        MarkerKind.credits => Settings.skipEndings,
+        MarkerKind.recap => Settings.skipRecaps,
+      });
+
+  /// The parts that were skipped, so that going back into one works.
+  final _skipped = <Duration>{};
+
+  /// Lumen itself skips either everything or nothing.
+  void _skip() {
+    final part = _lumen.marker.value;
+    if (part == null || _lumen.autoSkip || !_isSkipped(part.kind)) return;
+    // Measured in another version of the episode, it may be off. The button
+    // is there all the same.
+    final measured = _playlist.partsNow
+        .where((p) => p.start == part.start)
+        .firstOrNull;
+    if (measured != null && !measured.fits(_lumen.duration)) return;
+    if (!_lumen.started || !_skipped.add(part.start)) return;
+    scheduleMicrotask(() {
+      if (!mounted || _lumen.marker.value != part) return;
+      _lumen.skipMarker();
+      showMessage(context, switch (part.kind) {
+        MarkerKind.intro => 'Skipped the opening',
+        MarkerKind.credits => 'Skipped the ending',
+        MarkerKind.recap => 'Skipped the recap',
+      }, duration: const Duration(seconds: 2));
+    });
   }
 
   void _noteStatus() {

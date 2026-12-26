@@ -17,6 +17,8 @@ class PageImage extends StatefulWidget {
     this.onSize,
     this.crop = false,
     this.fitWidth = false,
+    this.turnWide = false,
+    this.alignment = Alignment.center,
   });
 
   final RemoteFile file;
@@ -26,6 +28,12 @@ class PageImage extends StatefulWidget {
 
   /// As wide as there is room, and as high as it then has to be.
   final bool fitWidth;
+
+  /// Turns a wide page on its side when the space for it is upright.
+  final bool turnWide;
+
+  /// Where to put a page that is smaller than its space.
+  final Alignment alignment;
 
   /// Reports height divided by width once the image has loaded.
   final ValueChanged<double>? onSize;
@@ -38,18 +46,24 @@ class _PageImageState extends State<PageImage> {
   late final _provider = readerImage(widget.file, crop: widget.crop);
   late final _listener = ImageStreamListener(
     (image, _) {
-      widget.onSize?.call(image.image.height / image.image.width);
+      final ratio = image.image.height / image.image.width;
+      widget.onSize?.call(ratio);
       image.dispose();
+      final wide = widget.turnWide && ratio < .85;
+      if (wide != _wide && mounted) setState(() => _wide = wide);
     },
     onError: (_, _) {}, // Shown by the errorBuilder below.
   );
   ImageStream? _stream;
   var _attempt = 0;
+  var _wide = false;
+
+  bool get _needsSize => widget.onSize != null || widget.turnWide;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (widget.onSize != null) _listen();
+    if (_needsSize) _listen();
   }
 
   void _listen() {
@@ -70,13 +84,22 @@ class _PageImageState extends State<PageImage> {
     await provider.evict();
     if (!mounted) return;
     setState(() => _attempt++);
-    if (widget.onSize != null) _listen();
+    if (_needsSize) _listen();
   }
 
   @override
-  Widget build(BuildContext context) => Image(
+  Widget build(BuildContext context) => !_wide
+      ? _image()
+      : LayoutBuilder(
+          builder: (_, space) => space.maxHeight <= space.maxWidth
+              ? _image()
+              : RotatedBox(quarterTurns: 1, child: _image()),
+        );
+
+  Widget _image() => Image(
     key: ValueKey(_attempt),
     image: _provider,
+    alignment: widget.alignment,
     fit: widget.fitWidth ? BoxFit.fitWidth : BoxFit.contain,
     width: double.infinity,
     height: widget.fitWidth ? null : double.infinity,

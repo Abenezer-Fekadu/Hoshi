@@ -25,12 +25,20 @@ class SourceBar extends ConsumerWidget {
     required this.sourceId,
     required this.match,
     required this.onSourceChosen,
+    this.looking = false,
+    this.insteadOf,
   });
 
   final CatalogMedia media;
   final String? sourceId;
   final AsyncValue<TitleKey?> match;
   final ValueChanged<String> onSourceChosen;
+
+  /// Whether the other extensions are being asked.
+  final bool looking;
+
+  /// The extension that did not have the title.
+  final String? insteadOf;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -57,8 +65,9 @@ class SourceBar extends ConsumerWidget {
     final found = titleKey == null
         ? null
         : ref.watch(detailsProvider(titleKey)).value?.entry.title;
-    final error = match.isLoading ? null : match.error;
-    final missing = !match.isLoading && titleKey == null;
+    final error = match.isLoading || looking ? null : match.error;
+    final missing = !match.isLoading && titleKey == null && !looking;
+    final without = installed.where((s) => s.id == insteadOf).firstOrNull;
     return Column(
       children: [
         Padding(
@@ -70,7 +79,9 @@ class SourceBar extends ConsumerWidget {
               title: Text(source.manifest.name),
               titleTextStyle: Theme.of(context).textTheme.titleMedium,
               subtitle: Text(
-                match.isLoading
+                looking
+                    ? 'Not here. Asking the other extensions'
+                    : match.isLoading
                     ? 'Looking for this title'
                     : missing
                     ? 'Not found here'
@@ -81,7 +92,7 @@ class SourceBar extends ConsumerWidget {
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (!missing)
+                  if (!missing && !looking)
                     TextButton(
                       onPressed: () => _pick(context, ref, source),
                       child: const Text('Wrong title?'),
@@ -111,6 +122,17 @@ class SourceBar extends ConsumerWidget {
             ),
           ),
         ),
+        if (without != null && titleKey != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(gutter + 16, 8, gutter + 16, 0),
+            child: Text(
+              '${without.manifest.name} does not have it, so it comes from '
+              'here.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
         if (error != null)
           MessageView.error(
             error,

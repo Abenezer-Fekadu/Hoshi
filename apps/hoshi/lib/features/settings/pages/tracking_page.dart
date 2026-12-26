@@ -49,6 +49,42 @@ class TrackingPage extends ConsumerWidget {
                   ? 'Paused while incognito mode is on'
                   : 'Counts it, and moves the title to the right list',
             ),
+            if (ref.setting(Settings.updateLists)) ...[
+              const ToggleRow(
+                Settings.askToUpdate,
+                'Ask me for each title first',
+                subtitle: 'Once, after you finish something of it',
+              ),
+              if (ref.setting(Settings.askToUpdate))
+                LinkRow(
+                  'Forget my answers',
+                  subtitle: 'And ask again',
+                  icon: Icons.restart_alt_rounded,
+                  onTap: () async {
+                    await ref
+                        .read(preferencesProvider.notifier)
+                        .forgetUpdateAnswers();
+                    if (context.mounted) {
+                      showMessage(context, 'Hoshi will ask again');
+                    }
+                  },
+                ),
+              const ToggleRow(
+                Settings.trackZero,
+                'Chapter 0 counts as a start',
+                subtitle: 'Puts the title on your list with nothing read yet',
+              ),
+            ],
+            LinkRow(
+              'Count as finished',
+              subtitle:
+                  'Episodes after '
+                  '${(ref.setting(Settings.watchedAt) * 100).round()}%, '
+                  'chapters after '
+                  '${(ref.setting(Settings.readAt) * 100).round()}%',
+              icon: Icons.percent_rounded,
+              onTap: () => showFinishedAt(context),
+            ),
             if (waiting > 0)
               LinkRow(
                 waiting == 1
@@ -108,6 +144,24 @@ class TrackingPage extends ConsumerWidget {
     );
   }
 }
+
+/// From where on something counts as finished. Also on the pages of the
+/// player and the reader.
+void showFinishedAt(BuildContext context) => showFloatingSheet<void>(
+  context,
+  title: 'Count as finished',
+  subtitle: 'From there on it goes to your list',
+  icon: Icons.percent_rounded,
+  builder: (_) => const SingleChildScrollView(
+    padding: EdgeInsets.fromLTRB(8, 0, 8, 20),
+    child: Column(
+      children: [
+        PercentRow(Settings.watchedAt, 'An episode after'),
+        PercentRow(Settings.readAt, 'A chapter after'),
+      ],
+    ),
+  ),
+).ignore();
 
 /// Which of several lists is the one on Home.
 class _MainTracker extends ConsumerWidget {

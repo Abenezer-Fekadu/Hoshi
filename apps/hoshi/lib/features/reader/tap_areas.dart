@@ -1,28 +1,29 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/preferences/preferences.dart';
+import 'reader_look.dart';
 
 /// What a tap in the reader does.
 enum TapArea { back, menu, forward }
 
 /// Tapping the sides turns the page; the middle shows or hides the controls.
-TapArea tapAreaAt(double x, AppPreferences preferences) {
-  final mode = preferences.get(Settings.readingMode);
-  if (mode == ReadingMode.vertical ||
+TapArea tapAreaAt(double x, ReaderLook look, AppPreferences preferences) {
+  if (look.isStrip ||
       !preferences.get(Settings.tapToTurn) ||
       (x > .3 && x < .7)) {
     return TapArea.menu;
   }
   final right = (x >= .7) != preferences.get(Settings.swapTaps);
-  return right == (mode == ReadingMode.leftToRight)
+  return right == (look.direction != ReaderDirection.rightToLeft)
       ? TapArea.forward
       : TapArea.back;
 }
 
 /// Shows for a moment where to tap, and which way the pages go.
 class TapAreasHint extends StatefulWidget {
-  const TapAreasHint(this.preferences, {super.key});
+  const TapAreasHint(this.look, this.preferences, {super.key});
 
+  final ReaderLook look;
   final AppPreferences preferences;
 
   @override
@@ -53,7 +54,8 @@ class _TapAreasHintState extends State<TapAreasHint>
     final style = Theme.of(context).textTheme.titleMedium
         ?.copyWith(color: Colors.white);
     final areas = [
-      for (final x in const [.1, .5, .9]) tapAreaAt(x, widget.preferences),
+      for (final x in const [.1, .5, .9])
+        tapAreaAt(x, widget.look, widget.preferences),
     ];
     Widget area(TapArea area, int flex) => Expanded(
       flex: flex,
@@ -89,10 +91,7 @@ class _TapAreasHintState extends State<TapAreasHint>
               ),
             Align(
               alignment: const Alignment(0, -.4),
-              child: Text(
-                widget.preferences.get(Settings.readingMode).label,
-                style: style,
-              ),
+              child: Text(widget.look.direction.label, style: style),
             ),
           ],
         ),

@@ -2,8 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/preferences/preferences.dart';
+import '../../../core/privacy/pin.dart';
 import '../../../core/privacy/privacy.dart';
+import '../../../core/widgets/floating.dart';
 import '../../../core/widgets/message_view.dart';
+import '../../privacy/pin_pad.dart';
 import '../settings_widgets.dart';
 
 final _canLockProvider = FutureProvider.autoDispose<bool>(
@@ -17,6 +20,7 @@ class PrivacyPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final canLock = ref.watch(_canLockProvider).value ?? false;
     final locks = ref.setting(Settings.appLock);
+    final lockWith = ref.setting(Settings.lockWith);
     return SettingsScaffold(
       title: 'Privacy',
       children: [
@@ -34,39 +38,53 @@ class PrivacyPage extends ConsumerWidget {
               'counted on your list. Changes you make by hand still are. '
               'The sites you visit can see you as always.',
         ),
-        SettingsSection('App lock', [
-          SwitchListTile(
-            title: const Text('Lock Hoshi'),
-            subtitle: Text(
-              canLock || locks
-                  ? 'Opens with your fingerprint, face or screen lock'
-                  : 'Set up a screen lock on this device first',
+        SettingsSection(
+          'App lock',
+          [
+            ControlRow(
+              title: 'Lock Hoshi with',
+              child: PillSwitch<LockWith?>(
+                options: {
+                  null: 'Nothing',
+                  for (final way in LockWith.values) way: way.label,
+                },
+                optionWidth: 100,
+                value: locks ? lockWith : null,
+                onChanged: (way) => _change(context, ref, way),
+              ),
             ),
-            value: locks,
-            // Turning it off asks too, or it would protect nothing.
-            onChanged: !canLock && !locks
-                ? null
-                : (on) async {
-                    final proven =
-                        !canLock ||
-                        await ref
-                            .read(deviceAuthProvider)
-                            .ask(on ? 'Lock Hoshi' : 'Stop locking Hoshi');
-                    if (proven) {
-                      await ref.change(Settings.appLock, on);
-                    } else if (context.mounted) {
-                      showMessage(context, 'Nothing was changed');
-                    }
-                  },
-          ),
-          if (locks)
-            PillRow(Settings.lockAfter, 'After leaving for', {
-              0.0: 'At once',
-              1.0: '1 min',
-              5.0: '5 min',
-              15.0: '15 min',
-            }, width: 68),
-        ]),
+            if (locks && lockWith == LockWith.pin) ...[
+              LinkRow(
+                'Change the PIN',
+                onTap: () => _change(context, ref, LockWith.pin),
+              ),
+              if (canLock)
+                const ToggleRow(
+                  Settings.pinOrFinger,
+                  'Fingerprint or face as well',
+                  subtitle: 'Also the screen lock of this device',
+                ),
+            ],
+            if (locks)
+              PillRow(Settings.lockAfter, 'After leaving for', {
+                0.0: 'At once',
+                1.0: '1 min',
+                5.0: '5 min',
+                15.0: '15 min',
+              }, width: 68),
+          ],
+          note: switch (locks ? lockWith : null) {
+            null =>
+              'The screen lock is your fingerprint, face or whatever opens '
+                  'this device. A PIN is only for Hoshi.',
+            LockWith.device =>
+              'Opens with your fingerprint, face or screen lock.',
+            LockWith.pin =>
+              'After five wrong tries there is a pause that gets longer. '
+                  'Nobody can tell you a forgotten PIN: you would have to '
+                  'clear the data of Hoshi, or install it again.',
+          },
+        ),
         if (canHideContent)
           SettingsSection(
             'On screen',
@@ -88,5 +106,51 @@ class PrivacyPage extends ConsumerWidget {
         ]),
       ],
     );
+  }
+
+  Future<void> _change(
+    BuildContext context,
+    WidgetRef ref,
+    LockWith? way,
+  ) async {
+    final auth = ref.read(deviceAuthProvider);
+    final pin = ref.read(pinProvider);
+    void say(String message) {
+      if (context.mounted) showMessage(context, message);
+    }
+
+    try {
+      final now = !ref.read(preferencesProvider).get(Settings.appLock)
+          ? null
+          : ref.read(preferencesProvider).get(Settings.lockWith);
+      if (way == now && way != LockWith.pin) return;
+      final canAsk = await auth.isAvailable;
+      if (way == LockWith.device && !canAsk) {
+        return say('Set up a screen lock on this device first');
+      }
+      // Taking it off asks too, or it would protect nothing.
+      if (!context.mounted) return;
+      final proven = now == LockWith.pin && await pin.isSet
+          ? context.mounted && await askForPin(context, pin)
+          : now == null || !canAsk || await auth.ask('Change the app lock');
+      if (!proven) return say('Nothing was changed');
+      if (way == LockWith.device && !await auth.ask('Lock Hoshi')) {
+        return say('Nothing was changed');
+      }
+      if (way == LockWith.pin) {
+        if (!context.mounted) return;
+        final chosen = await askNewPin(context);
+        if (chosen == null) return say('Nothing was changed');
+        await pin.set(chosen);
+      }
+      final preferences = ref.read(preferencesProvider.notifier);
+      if (way != null) await preferences.set(Settings.lockWith, way);
+      await preferences.set(Settings.appLock, way != null);
+      if (way != LockWith.pin) await pin.remove();
+      if (way == LockWith.pin) say('Hoshi opens with this PIN from now on');
+    } on Exception catch (error) {
+      debugPrint('The app lock was not changed: $error');
+      say('This device did not let Hoshi store that safely');
+    }
   }
 }

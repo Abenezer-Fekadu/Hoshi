@@ -1,7 +1,9 @@
 import 'package:http/http.dart' as http;
+import 'package:source_api/json.dart';
 import 'package:source_api/source_api.dart' show MediaType;
 
 import '../catalogue.dart';
+import '../community.dart';
 import '../media.dart';
 import '../notices.dart';
 import '../search.dart';
@@ -11,7 +13,7 @@ import 'parsing.dart';
 import 'queries.dart';
 
 /// https://docs.anilist.co
-class AniList implements Catalogue, Tracker, NoticeBoard {
+class AniList implements Catalogue, Tracker, NoticeBoard, Community {
   AniList(
     http.Client client, {
     Uri? endpoint,
@@ -94,6 +96,57 @@ class AniList implements Catalogue, Tracker, NoticeBoard {
   @override
   Future<List<Notice>> notices(String token) =>
       _client.run(noticesQuery, const {}, parseNotices, token: token);
+
+  @override
+  Future<Profile> profile(String token, {int? id}) => _client.run(
+    profileQuery(own: id == null),
+    {'id': ?id},
+    (data) => parseProfile(data[id == null ? 'Viewer' : 'User']),
+    token: token,
+  );
+
+  @override
+  Future<List<Story>> stories(
+    String token, {
+    required DateTime since,
+    int? of,
+  }) => _client.run(
+    storiesQuery(of: of != null),
+    {'since': since.millisecondsSinceEpoch ~/ 1000, 'user': ?of},
+    parseStories,
+    token: token,
+  );
+
+  @override
+  Future<({bool isLiked, int likes})> like(String token, int storyId) =>
+      _client.run(likeQuery, {'id': storyId}, (data) {
+        final json = asJson(data['ToggleLikeV2'], 'like');
+        return (
+          isLiked: json['isLiked'] == true,
+          likes: json.numberOrNull('likeCount')?.round() ?? 0,
+        );
+      }, token: token);
+
+  @override
+  Future<bool> follow(String token, int id) => _client.run(
+    followQuery,
+    {'id': id},
+    (data) => asJson(data['ToggleFollow'], 'follow')['isFollowing'] == true,
+    token: token,
+  );
+
+  @override
+  Future<({List<Account> people, bool more})> people(
+    String token,
+    int id, {
+    required bool followers,
+    int page = 1,
+  }) => _client.run(
+    peopleQuery(followers: followers),
+    {'id': id, 'page': page},
+    (data) => parsePeople(data['Page']),
+    token: token,
+  );
 
   @override
   Future<CatalogPage> shelf(Shelf shelf, MediaType type, int page) =>

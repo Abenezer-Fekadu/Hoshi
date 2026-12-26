@@ -25,8 +25,11 @@ import '../../core/widgets/message_view.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/page_shortcuts.dart';
 import '../settings/pages/reader_settings.dart';
+import 'full_page.dart';
 import 'paged_view.dart';
+import 'pull_beyond.dart';
 import 'reader_controller.dart';
+import 'reader_look.dart';
 import 'strip_view.dart';
 import 'tap_areas.dart';
 
@@ -55,9 +58,26 @@ class ReaderPage extends ConsumerWidget {
     final pages = ref.watch(
       pagesProvider((sourceId: titleKey.sourceId, unitId: unitId)),
     );
+    final own = ref.watch(
+      preferencesProvider.select((p) => ownLook(p, titleKey)),
+    );
+    final webtoon = own == null && ref.setting(Settings.detectWebtoons)
+        ? ref.watch(webtoonProvider((title: titleKey, unitId: unitId)))
+        : const AsyncData(false);
+    final ReaderLook look =
+        own ??
+        (webtoon.value ?? false
+            ? ReaderLook.webtoon
+            : ref.watch(preferencesProvider.select(ReaderLook.of)));
     final ready = switch ((open, pages)) {
-      (AsyncValue(value: final open?), AsyncValue(value: final pages?)) =>
-        _Reader(open: open, pages: pages),
+      (AsyncValue(value: final open?), AsyncValue(value: final pages?))
+          when webtoon.hasValue || webtoon.hasError =>
+        _Reader(
+          open: open,
+          pages: pages,
+          look: look,
+          webtoon: webtoon.value ?? false,
+        ),
       _ => null,
     };
     final paper = ref.setting(Settings.paper);
@@ -87,10 +107,19 @@ class ReaderPage extends ConsumerWidget {
 }
 
 class _Reader extends ConsumerStatefulWidget {
-  const _Reader({required this.open, required this.pages});
+  const _Reader({
+    required this.open,
+    required this.pages,
+    required this.look,
+    required this.webtoon,
+  });
 
   final OpenUnit open;
   final List<RemoteFile> pages;
+  final ReaderLook look;
+
+  /// Whether [look] is what it is because the title is a webtoon.
+  final bool webtoon;
 
   @override
   ConsumerState<_Reader> createState() => _ReaderState();
@@ -110,6 +139,16 @@ class _ReaderState extends ConsumerState<_Reader> {
   var _touching = false;
 
   int get _count => widget.pages.length;
+
+  /// The last page that has to be seen for the chapter to count as read.
+  late final _enough =
+      (_count * ref.read(preferencesProvider).get(Settings.readAt)).ceil();
+
+  @override
+  void didUpdateWidget(_Reader old) {
+    super.didUpdateWidget(old);
+    if (old.look != widget.look) _keepMoving();
+  }
 
   @override
   void initState() {
@@ -162,7 +201,7 @@ class _ReaderState extends ConsumerState<_Reader> {
             unit: widget.open.unit,
             position: _controller.page + 1,
             total: _count,
-            completed: _controller.page == _count - 1,
+            completed: _controller.page + 1 >= _enough,
           ),
     );
   }
@@ -182,7 +221,7 @@ class _ReaderState extends ConsumerState<_Reader> {
         !_showBars &&
         !_touching &&
         (ModalRoute.of(context)?.isCurrent ?? true);
-    final strip = preferences.get(Settings.readingMode) == ReadingMode.vertical;
+    final strip = !widget.look.isPaged;
     _controller.speed.value = moves && strip
         ? preferences.get(Settings.scrollSpeed)
         : 0;
@@ -238,7 +277,7 @@ class _ReaderState extends ConsumerState<_Reader> {
   void _onTap(TapUpDetails tap) {
     final preferences = ref.read(preferencesProvider);
     final x = tap.localPosition.dx / MediaQuery.sizeOf(context).width;
-    switch (tapAreaAt(x, preferences)) {
+    switch (tapAreaAt(x, widget.look, preferences)) {
       case TapArea.back:
         _step(-1);
       case TapArea.forward:
@@ -271,8 +310,24 @@ class _ReaderState extends ConsumerState<_Reader> {
     }),
   );
 
-  Future<void> _savePage(int index) async {
+  void _holdPage(int index) {
     HapticFeedback.mediumImpact().ignore();
+    switch (ref.read(preferencesProvider).get(Settings.holdPage)) {
+      case HoldPage.open:
+        showFullPage(
+          context,
+          widget.pages[index],
+          title: '${widget.open.unit.title}, page ${index + 1}',
+          onSave: () => _savePage(index),
+        ).ignore();
+      case HoldPage.save:
+        _savePage(index).ignore();
+      case HoldPage.nothing:
+        break;
+    }
+  }
+
+  Future<void> _savePage(int index) async {
     final page = widget.pages[index];
     try {
       final file = page.url.isScheme('file')
@@ -298,7 +353,7 @@ class _ReaderState extends ConsumerState<_Reader> {
 
   @override
   Widget build(BuildContext context) {
-    final mode = ref.setting(Settings.readingMode);
+    final ReaderLook(:layout, :direction) = widget.look;
     ref.listen(
       preferencesProvider.select((p) => p.get(Settings.keepAwake)),
       (_, on) => WakelockPlus.toggle(enable: on).ignore(),
@@ -318,10 +373,76 @@ class _ReaderState extends ConsumerState<_Reader> {
     final loadAhead = ref.setting(Settings.loadAhead).round();
     final fitWidth = ref.setting(Settings.pageFit) == PageFit.width;
     final volumeForward = ref.setting(Settings.swapVolumeKeys) ? -1 : 1;
-    final forward = mode == ReadingMode.rightToLeft ? -1 : 1;
+    final forward = direction == ReaderDirection.rightToLeft ? -1 : 1;
+    final down = direction == ReaderDirection.up ? -1 : 1;
     final width = ref.setting(Settings.stripWidth);
     final gap = ref.setting(Settings.stripGap);
+    final closeUp = ref.setting(Settings.closeUp);
+    final coverAlone = ref.setting(Settings.coverAlone);
+    final turnWide = ref.setting(Settings.turnWide);
+    final screen = MediaQuery.sizeOf(context);
+    final two = switch (ref.setting(Settings.twoPages)) {
+      TwoPages.never => false,
+      TwoPages.automatic => screen.width > screen.height,
+      TwoPages.always => true,
+    };
+    final slider = ref.setting(Settings.pageSlider);
+    final hold = ref.setting(Settings.holdPage) == HoldPage.nothing
+        ? null
+        : _holdPage;
     final end = _ChapterEnd(open: widget.open, onOpen: _openUnit);
+    final next = widget.open.next;
+    final previous = widget.open.previous;
+    Widget view = layout != ReaderLayout.paged
+        ? StripView(
+            // Another size needs other positions.
+            key: ValueKey((layout, direction, width, gap, crop, closeUp)),
+            direction: direction,
+            whole: layout == ReaderLayout.flowing,
+            closeUp: closeUp,
+            maxWidth: width,
+            gap: gap,
+            crop: crop,
+            loadAhead: loadAhead,
+            onHold: hold,
+            controller: _controller,
+            pages: widget.pages,
+            end: end,
+          )
+        : PagedView(
+            // A new direction needs a new page controller.
+            key: ValueKey((
+              direction,
+              crop,
+              fitWidth,
+              two,
+              coverAlone,
+              turnWide,
+            )),
+            controller: _controller,
+            pages: widget.pages,
+            direction: direction,
+            two: two,
+            coverAlone: coverAlone,
+            turnWide: turnWide,
+            crop: crop,
+            fitWidth: fitWidth,
+            loadAhead: loadAhead,
+            onHold: hold,
+            animate: ref.setting(Settings.animateTurns),
+            end: end,
+          );
+    if (ref.setting(Settings.pullForNext)) {
+      view = PullBeyond(
+        axis: direction.axis,
+        reversed: direction.reversed,
+        next: next?.title,
+        previous: previous?.title,
+        onNext: next == null ? null : () => _openUnit(next),
+        onPrevious: previous == null ? null : () => _openUnit(previous),
+        child: view,
+      );
+    }
 
     return PageShortcuts(
       bindings: {
@@ -329,8 +450,8 @@ class _ReaderState extends ConsumerState<_Reader> {
             _step(forward),
         const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
             _step(-forward),
-        const SingleActivator(LogicalKeyboardKey.arrowDown): () => _step(1),
-        const SingleActivator(LogicalKeyboardKey.arrowUp): () => _step(-1),
+        const SingleActivator(LogicalKeyboardKey.arrowDown): () => _step(down),
+        const SingleActivator(LogicalKeyboardKey.arrowUp): () => _step(-down),
         const SingleActivator(LogicalKeyboardKey.space): () => _step(1),
         if (Platform.isAndroid && ref.setting(Settings.volumeKeys)) ...{
           const SingleActivator(LogicalKeyboardKey.audioVolumeDown): () =>
@@ -350,44 +471,20 @@ class _ReaderState extends ConsumerState<_Reader> {
               onPointerDown: (_) => _touch(true),
               onPointerUp: (_) => _touch(false),
               onPointerCancel: (_) => _touch(false),
-              child: GestureDetector(
-                onTapUp: _onTap,
-                child: mode == ReadingMode.vertical
-                    ? StripView(
-                        // Another size needs other positions.
-                        key: ValueKey((width, gap, crop)),
-                        maxWidth: width,
-                        gap: gap,
-                        crop: crop,
-                        loadAhead: loadAhead,
-                        onHold: _savePage,
-                        controller: _controller,
-                        pages: widget.pages,
-                        end: end,
-                      )
-                    : PagedView(
-                        // A new direction needs a new page controller.
-                        key: ValueKey((mode, crop, fitWidth)),
-                        controller: _controller,
-                        pages: widget.pages,
-                        rightToLeft: mode == ReadingMode.rightToLeft,
-                        crop: crop,
-                        fitWidth: fitWidth,
-                        loadAhead: loadAhead,
-                        onHold: _savePage,
-                        animate: ref.setting(Settings.animateTurns),
-                        end: end,
-                      ),
-              ),
+              child: GestureDetector(onTapUp: _onTap, child: view),
             ),
             if (ref.setting(Settings.pageNumber))
               _PageNumber(_controller, visible: !_showBars),
-            if (_hint) TapAreasHint(ref.read(preferencesProvider)),
+            if (_hint) TapAreasHint(widget.look, ref.read(preferencesProvider)),
+            if (slider == PageSlider.side)
+              _SideSlider(_controller, visible: _showBars),
             _Bars(
               visible: _showBars,
               open: widget.open,
               controller: _controller,
-              mode: mode,
+              look: widget.look,
+              webtoon: widget.webtoon,
+              withSlider: slider == PageSlider.below,
               onOpen: _openUnit,
               onAuto: _toggleAuto,
             ),
@@ -477,7 +574,9 @@ class _Bars extends ConsumerWidget {
     required this.visible,
     required this.open,
     required this.controller,
-    required this.mode,
+    required this.look,
+    required this.webtoon,
+    required this.withSlider,
     required this.onOpen,
     required this.onAuto,
   });
@@ -486,13 +585,22 @@ class _Bars extends ConsumerWidget {
   final bool visible;
   final OpenUnit open;
   final ReaderController controller;
-  final ReadingMode mode;
+  final ReaderLook look;
+  final bool webtoon;
+  final bool withSlider;
   final ValueChanged<MediaUnit> onOpen;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final rightToLeft = mode == ReadingMode.rightToLeft;
+    final rightToLeft = look.direction == ReaderDirection.rightToLeft;
+    final source = ref.setting(Settings.sourceName)
+        ? ref
+              .watch(installedExtensionProvider(open.key.sourceId))
+              .value
+              ?.manifest
+              .name
+        : null;
     final auto = ref.watch(autoReadingProvider);
     final bookmarked =
         ref.watch(bookmarksProvider(open.key)).value?.contains(open.unit.id) ??
@@ -551,7 +659,7 @@ class _Bars extends ConsumerWidget {
                       style: theme.textTheme.titleMedium,
                     ),
                     Text(
-                      open.unit.title,
+                      [open.unit.title, ?source].join(', '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
@@ -593,9 +701,9 @@ class _Bars extends ConsumerWidget {
                   context,
                   title: 'Reader',
                   icon: Icons.auto_stories_rounded,
-                  builder: (_) => const SingleChildScrollView(
-                    padding: EdgeInsets.only(bottom: 16),
-                    child: ReaderSettings(),
+                  builder: (_) => SingleChildScrollView(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: ReaderSettings(title: open.key, webtoon: webtoon),
                   ),
                 ),
               ),
@@ -606,10 +714,8 @@ class _Bars extends ConsumerWidget {
           // It would cover the way to the next chapter.
           ValueListenableBuilder(
             valueListenable: controller.atEnd,
-            builder: (_, atEnd, _) => _AutoSpeed(
-              visible: visible && !atEnd,
-              strip: mode == ReadingMode.vertical,
-            ),
+            builder: (_, atEnd, _) =>
+                _AutoSpeed(visible: visible && !atEnd, strip: !look.isPaged),
           ),
         bar(
           top: false,
@@ -626,27 +732,31 @@ class _Bars extends ConsumerWidget {
                     rightToLeft ? Icons.skip_next : Icons.skip_previous,
                     'Previous chapter',
                   ),
-                  Expanded(
-                    child: Slider(
-                      value: controller.page.toDouble(),
-                      max: (controller.count - 1).toDouble().clamp(
-                        1,
-                        double.infinity,
+                  if (!withSlider)
+                    const Spacer()
+                  else
+                    Expanded(
+                      child: Slider(
+                        value: controller.page.toDouble(),
+                        max: (controller.count - 1).toDouble().clamp(
+                          1,
+                          double.infinity,
+                        ),
+                        divisions: controller.count > 1
+                            ? controller.count - 1
+                            : null,
+                        label: '${controller.page + 1}',
+                        onChanged: controller.count > 1
+                            ? (value) => controller.jumpTo(value.round())
+                            : null,
                       ),
-                      divisions: controller.count > 1
-                          ? controller.count - 1
-                          : null,
-                      label: '${controller.page + 1}',
-                      onChanged: controller.count > 1
-                          ? (value) => controller.jumpTo(value.round())
-                          : null,
                     ),
-                  ),
                   Text(
                     '${controller.page + 1} / ${controller.count}',
                     textDirection: TextDirection.ltr,
                     style: theme.textTheme.labelLarge,
                   ),
+                  if (!withSlider) const Spacer(),
                   chapterButton(
                     open.next,
                     rightToLeft ? Icons.skip_previous : Icons.skip_next,
@@ -660,6 +770,50 @@ class _Bars extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// Goes through the pages along the edge, where a thumb is.
+class _SideSlider extends StatelessWidget {
+  const _SideSlider(this.controller, {required this.visible});
+
+  final ReaderController controller;
+  final bool visible;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    minimum: const EdgeInsets.fromLTRB(12, 96, 12, 96),
+    child: Align(
+      alignment: Alignment.centerRight,
+      child: AnimatedSlide(
+        offset: Offset(visible ? 0 : 1.4, 0),
+        duration: Motion.of(context, Motion.standard),
+        curve: Motion.settle,
+        child: ExcludeFocus(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 420),
+            child: FloatingPanel(
+              child: RotatedBox(
+                quarterTurns: 1,
+                child: ListenableBuilder(
+                  listenable: controller,
+                  builder: (_, _) => Slider(
+                    value: controller.page.toDouble(),
+                    max: controller.count > 1 ? controller.count - 1 : 1,
+                    divisions: controller.count > 1
+                        ? controller.count - 1
+                        : null,
+                    onChanged: controller.count > 1
+                        ? (value) => controller.jumpTo(value.round())
+                        : null,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 /// How fast it goes, above the lower bar.

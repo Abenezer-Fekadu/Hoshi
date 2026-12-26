@@ -5,12 +5,13 @@ import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart';
 
+import '../../core/preferences/settings.dart';
 import 'page_image.dart';
 import 'reader_controller.dart';
 
-/// All pages in one long strip.
+/// All pages after each other, in one long strip.
 ///
-/// The height of every page is known to the list, estimated until its image
+/// The length of every page is known to the list, estimated until its image
 /// has loaded. That lets us jump to any page and tell which one is being read
 /// without building all of them.
 class StripView extends StatefulWidget {
@@ -24,7 +25,19 @@ class StripView extends StatefulWidget {
     this.crop = false,
     this.loadAhead = 2,
     this.onHold,
+    this.direction = ReaderDirection.down,
+    this.whole = false,
+    this.closeUp = true,
   });
+
+  final ReaderDirection direction;
+
+  /// Keeps every page small enough to see all of it.
+  final bool whole;
+
+  /// Leaves no room around pages that are smaller than the screen. Only when
+  /// they are [whole].
+  final bool closeUp;
 
   final bool crop;
 
@@ -55,7 +68,12 @@ class _StripViewState extends State<StripView>
 
   late final _ratios = List.filled(widget.pages.length, 1.45);
   ScrollController? _scroll;
+
+  /// Across the direction the pages go, and along it.
   var _width = 0.0;
+  var _view = 0.0;
+
+  bool get _down => widget.direction.axis == Axis.vertical;
   late final Ticker _ticker;
   var _last = Duration.zero;
 
@@ -111,12 +129,18 @@ class _StripViewState extends State<StripView>
     super.dispose();
   }
 
+  double _length(double ratio) {
+    if (widget.whole && !widget.closeUp) return _view;
+    final length = _down ? ratio * _width : _width / ratio;
+    return widget.whole ? min(length, _view) : length;
+  }
+
   double _extent(int index) => index < _ratios.length
-      ? _ratios[index] * _width + widget.gap
+      ? _length(_ratios[index]) + widget.gap
       : _endHeight;
 
   double _offsetOf(int page) =>
-      _ratios.take(page).fold(0.0, (sum, r) => sum + r * _width + widget.gap);
+      _ratios.take(page).fold(0.0, (sum, r) => sum + _length(r) + widget.gap);
 
   void _jump(int page) {
     final scroll = _scroll;
@@ -170,13 +194,16 @@ class _StripViewState extends State<StripView>
     // Keep what is being read in place when a page above it changes height.
     final isAbove =
         scroll.hasClients && _offsetOf(index + 1) <= scroll.position.pixels;
-    final change = (ratio - _ratios[index]) * _width;
+    final change = _length(ratio) - _length(_ratios[index]);
     setState(() => _ratios[index] = ratio);
     if (isAbove) scroll.position.correctBy(change);
   }
 
-  void _setWidth(double width) {
-    if (width == _width) return;
+  void _setSize(double width, double view) {
+    final wider = width != _width;
+    final longer = view != _view && widget.whole;
+    _view = view;
+    if (!wider && !longer) return;
     final scroll = _scroll;
     final scale = _width == 0 ? 1.0 : width / _width;
     _width = width;
@@ -185,7 +212,9 @@ class _StripViewState extends State<StripView>
         initialScrollOffset: _offsetOf(widget.controller.page),
       )..addListener(_reportPage);
     } else if (scroll.hasClients) {
-      final target = scroll.offset * scale;
+      // Only a strip grows evenly.
+      final page = widget.controller.page;
+      final target = widget.whole ? _offsetOf(page) : scroll.offset * scale;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (scroll.hasClients) scroll.jumpTo(target);
       });
@@ -195,18 +224,35 @@ class _StripViewState extends State<StripView>
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      _setWidth(min(constraints.maxWidth, widget.maxWidth));
-      final margin = (constraints.maxWidth - _width) / 2;
+      final across = _down ? constraints.maxWidth : constraints.maxHeight;
+      _setSize(
+        _down && !widget.whole ? min(across, widget.maxWidth) : across,
+        _down ? constraints.maxHeight : constraints.maxWidth,
+      );
+      final margin = (across - _width) / 2;
       return ListView.builder(
         controller: _scroll,
-        padding: EdgeInsets.symmetric(horizontal: margin),
+        scrollDirection: widget.direction.axis,
+        reverse: widget.direction.reversed,
+        padding: _down
+            ? EdgeInsets.symmetric(horizontal: margin)
+            : EdgeInsets.zero,
         itemCount: widget.pages.length + 1,
         itemExtentBuilder: (index, _) => _extent(index),
         itemBuilder: (context, index) => index == widget.pages.length
             ? Center(child: widget.end)
             : Padding(
                 key: ValueKey(index),
-                padding: EdgeInsets.only(bottom: widget.gap),
+                padding: switch (widget.direction) {
+                  ReaderDirection.down => EdgeInsets.only(bottom: widget.gap),
+                  ReaderDirection.up => EdgeInsets.only(top: widget.gap),
+                  ReaderDirection.leftToRight => EdgeInsets.only(
+                    right: widget.gap,
+                  ),
+                  ReaderDirection.rightToLeft => EdgeInsets.only(
+                    left: widget.gap,
+                  ),
+                },
                 child: GestureDetector(
                   onLongPress: widget.onHold == null
                       ? null

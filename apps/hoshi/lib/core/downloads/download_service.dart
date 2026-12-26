@@ -6,6 +6,8 @@ import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:mime/mime.dart';
+import 'package:path/path.dart' as p;
 import 'package:source_api/source_api.dart';
 
 import '../database/database.dart';
@@ -65,6 +67,10 @@ class DownloadService {
 
   /// Whether downloads are waiting for a better connection.
   final ValueNotifier<bool> held = ValueNotifier(false);
+
+  /// How much has been moved to another folder, from 0 to 1. Null while
+  /// nothing is being moved.
+  final ValueNotifier<double?> moving = ValueNotifier(null);
 
   Stream<List<DownloadItem>> watchAll() {
     final query = _db.select(_db.downloads).join([
@@ -222,11 +228,18 @@ class DownloadService {
 
   /// Deletes the files too, however far they are.
   Future<void> remove(Iterable<Download> rows) async {
-    for (final row in rows.toList()) {
+    for (final given in rows.toList()) {
+      // It may have got its folder since somebody looked at it.
+      final row =
+          await (_db.select(
+            _db.downloads,
+          )..where((t) => _is(t, given))).getSingleOrNull() ??
+          given;
       await (_db.delete(_db.downloads)..where((t) => _is(t, row))).go();
       await _stop(row);
       final folder = await _folder(row);
       if (await folder.exists()) await folder.delete(recursive: true);
+      await _leaveNoEmpty(folder.parent);
     }
     await fill();
   }
@@ -331,7 +344,7 @@ class DownloadService {
   }
 
   Future<void> _fill() async {
-    while (_again && !_closed) {
+    while (_again && !_closed && moving.value == null) {
       _again = false;
       final free = _preferences().get(Settings.atOnce).round() - _jobs.length;
       if (free <= 0) return;
@@ -365,8 +378,7 @@ class DownloadService {
   Future<void> _run(Download row, _Job job) async {
     String? problem;
     try {
-      final folder = await _folder(row);
-      await folder.create(recursive: true);
+      final folder = await _makeFolder(row);
       final source = await _sourceOf(row.sourceId);
       final files = row.type == MediaType.manga
           ? await _savePages(row, job, source, folder)
@@ -420,14 +432,20 @@ class DownloadService {
       throw const SourceException('This chapter has no pages.');
     }
     String nameOf(int index) => '$index'.padLeft(4, '0');
+    // By their name without its ending, which only the picture itself tells.
+    final names = {
+      await for (final file in folder.list())
+        if (file is File && !file.path.endsWith('.part'))
+          p.basenameWithoutExtension(file.path): p.basename(file.path),
+    };
     var done = 0;
     var next = 0;
     Future<void> worker() async {
       while (next < pages.length) {
         job.check();
         final index = next++;
-        final file = File('${folder.path}/${nameOf(index)}');
-        if (!await file.exists()) await _savePage(pages[index], file, job);
+        final name = nameOf(index);
+        names[name] ??= await _savePage(pages[index], folder, name, job);
         done++;
         await _write(
           row,
@@ -445,11 +463,17 @@ class DownloadService {
       throw error;
     });
     return DownloadedFiles(
-      pages: [for (var i = 0; i < pages.length; i++) nameOf(i)],
+      pages: [for (var i = 0; i < pages.length; i++) names[nameOf(i)]!],
     );
   }
 
-  Future<void> _savePage(RemoteFile page, File file, _Job job) async {
+  /// Returns the name of the file.
+  Future<String> _savePage(
+    RemoteFile page,
+    Directory folder,
+    String name,
+    _Job job,
+  ) async {
     for (var attempt = 1; ; attempt++) {
       job.check();
       try {
@@ -460,10 +484,16 @@ class DownloadService {
         if (response.statusCode == 200 &&
             response.bodyBytes.isNotEmpty &&
             !_isText(response.headers)) {
-          final partial = File('${file.path}.part');
-          await partial.writeAsBytes(response.bodyBytes);
-          await partial.rename(file.path);
-          return;
+          final bytes = response.bodyBytes;
+          final type = lookupMimeType('', headerBytes: bytes);
+          // Other apps go by the ending.
+          final ending = type == null || !type.startsWith('image/')
+              ? ''
+              : '.${type == 'image/jpeg' ? 'jpg' : extensionFromMime(type)}';
+          final partial = File('${folder.path}/$name.part');
+          await partial.writeAsBytes(bytes);
+          await partial.rename('${folder.path}/$name$ending');
+          return '$name$ending';
         }
         if (attempt == _attempts || response.statusCode == 404) {
           throw SourceException(_refusal(response.statusCode));
@@ -477,12 +507,22 @@ class DownloadService {
     }
   }
 
+  /// Where another app can download an episode. Those can often put together
+  /// videos that come in pieces.
+  Future<VideoStream> linkTo(UnitKey key) async => _chooseVideo(
+    key,
+    _Job(key.unitId),
+    await _sourceOf(key.sourceId),
+    pieces: true,
+  );
+
   /// Goes past servers that do not answer, or only send videos in pieces.
   Future<VideoStream> _chooseVideo(
-    Download row,
+    UnitKey row,
     _Job job,
-    MediaSource source,
-  ) async {
+    MediaSource source, {
+    bool pieces = false,
+  }) async {
     final preferences = _preferences();
     final quality = preferences.get(Settings.downloadQuality);
     final choice = ServerChoice.of(preferences);
@@ -496,14 +536,14 @@ class DownloadService {
     if (servers.isEmpty) {
       final streams = await source.streams(row.unitId);
       job.check();
-      return chooseDownload(streams, quality);
+      return chooseDownload(streams, quality, pieces: pieces);
     }
     late SourceException problem;
     for (final server in servers) {
       try {
         final streams = await source.streams(row.unitId, server: server.id);
         job.check();
-        return chooseDownload(streams, quality);
+        return chooseDownload(streams, quality, pieces: pieces);
       } on SourceException catch (error) {
         problem = error;
       }
@@ -517,7 +557,11 @@ class DownloadService {
     MediaSource source,
     Directory folder,
   ) async {
-    final stream = await _chooseVideo(row, job, source);
+    final stream = await _chooseVideo(
+      (sourceId: row.sourceId, unitId: row.unitId),
+      job,
+      source,
+    );
     final path = stream.file.url.path;
     final ending = RegExp(r'\.(mp4|m4v|mkv|webm|ogv|mov|avi|ts)$')
         .firstMatch(path.toLowerCase())?[0];
@@ -648,9 +692,107 @@ class DownloadService {
 
   Future<void> _stop(Download row) async => _jobs[_keyOf(row)]?.stop();
 
-  Future<Directory> _folder(Download row) async {
-    final name = '${sha1.convert(utf8.encode(_keyOf(row)))}'.substring(0, 24);
-    return Directory('${(await _root()).path}/$name');
+  Future<Directory> _folder(Download row, [Directory? root]) async => Directory(
+    p.join((root ?? await _root()).path, row.folder ?? _oldName(row)),
+  );
+
+  static String _oldName(Download row) =>
+      '${sha1.convert(utf8.encode(_keyOf(row)))}'.substring(0, 24);
+
+  /// The folder to download to, under a name that people can read.
+  Future<Directory> _makeFolder(Download row) async {
+    final root = await _root();
+    if (row.folder != null) {
+      return (await _folder(row, root)).create(recursive: true);
+    }
+    // What is half done stays where it is.
+    final old = Directory(p.join(root.path, _oldName(row)));
+    if (await old.exists()) return old;
+    final title = await _library.watchTitle(row.titleKey).first;
+    var name = p.join(
+      fileNameOf(title?.name ?? 'Untitled'),
+      fileNameOf(row.unitTitle),
+    );
+    final taken = await (_db.select(
+      _db.downloads,
+    )..where((t) => t.folder.equals(name))).get();
+    final folder = Directory(p.join(root.path, name));
+    if (taken.isNotEmpty || await folder.exists()) {
+      name = '$name [${_oldName(row).substring(0, 6)}]';
+    }
+    await folder.parent.create(recursive: true);
+    await _write(row, DownloadsCompanion(folder: Value(name)));
+    return Directory(p.join(root.path, name)).create(recursive: true);
+  }
+
+  /// Removes the folder of a title once nothing is in it any more.
+  Future<void> _leaveNoEmpty(Directory folder) async {
+    if (p.equals(folder.path, (await _root()).path)) return;
+    try {
+      // Only works for empty folders.
+      await folder.delete();
+    } on FileSystemException {
+      // There is something else in it.
+    }
+  }
+
+  /// Takes everything along to [to]. [use] makes that the folder from then on.
+  /// The old files are deleted after that, so nothing is lost when this is
+  /// interrupted.
+  Future<void> moveTo(Directory to, Future<void> Function() use) async {
+    if (moving.value != null) return;
+    moving.value = 0;
+    try {
+      await _filling;
+      for (final job in _jobs.values.toList()) {
+        await job.stop();
+      }
+      await (_db.update(_db.downloads)
+            ..where((t) => t.state.equalsValue(DownloadState.running)))
+          .write(const DownloadsCompanion(state: Value(DownloadState.waiting)));
+      final from = await _root();
+      if (p.equals(from.path, to.path)) return;
+      await to.create(recursive: true);
+      // Says no here rather than halfway.
+      final probe = File(p.join(to.path, 'hoshi-can-write.txt'));
+      await probe.writeAsString('This can be deleted.');
+      await probe.delete();
+      if (Platform.isAndroid) {
+        // Keeps pages out of the gallery.
+        await File(p.join(to.path, '.nomedia'))
+            .create()
+            .then<void>((_) {}, onError: (_) {});
+      }
+      final rows = await _db.select(_db.downloads).get();
+      final moved = <Directory>[];
+      for (final (index, row) in rows.indexed) {
+        moving.value = index / rows.length;
+        final folder = await _folder(row, from);
+        if (!await folder.exists()) continue;
+        final target = await _folder(row, to);
+        await target.create(recursive: true);
+        await for (final file in folder.list()) {
+          if (file is! File) continue;
+          final copy = await file.copy(
+            p.join(target.path, p.basename(file.path)),
+          );
+          if (await copy.length() != await file.length()) {
+            throw FileSystemException('Not all of it was copied', copy.path);
+          }
+        }
+        moved.add(folder);
+      }
+      await use();
+      for (final folder in moved) {
+        await folder.delete(recursive: true);
+        if (!p.equals(folder.parent.path, from.path)) {
+          await folder.parent.delete().then<void>((_) {}, onError: (_) {});
+        }
+      }
+    } finally {
+      moving.value = null;
+      await fill();
+    }
   }
 
   static String _keyOf(Download row) =>
@@ -668,6 +810,7 @@ class DownloadService {
     _closed = true;
     await Future.wait([for (final job in _jobs.values.toList()) job.stop()]);
     held.dispose();
+    moving.dispose();
   }
 }
 
@@ -677,16 +820,36 @@ const _inPieces =
 
 /// The version of an episode to download.
 @visibleForTesting
-VideoStream chooseDownload(List<VideoStream> streams, VideoQuality quality) {
+VideoStream chooseDownload(
+  List<VideoStream> streams,
+  VideoQuality quality, {
+  bool pieces = false,
+}) {
   if (streams.isEmpty) {
     throw const SourceException('This episode has no video.');
   }
   final whole = [
     for (final stream in streams)
-      if (!RegExp(r'\.(m3u8|mpd)$').hasMatch(stream.file.url.path)) stream,
+      if (pieces || !RegExp(r'\.(m3u8|mpd)$').hasMatch(stream.file.url.path))
+        stream,
   ];
   if (whole.isEmpty) throw const SourceException(_inPieces);
   return chooseStream(whole, quality)!;
+}
+
+/// [text] as the name of a file or folder on any system.
+String fileNameOf(String text) {
+  final name = text
+      .replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+  // Windows takes no dots at the end, and names have a limit in bytes.
+  var short = name;
+  while (utf8.encode(short).length > 120) {
+    short = String.fromCharCodes(short.runes.take(short.runes.length - 1));
+  }
+  short = short.replaceAll(RegExp(r'^\.+|[. ]+$'), '');
+  return short.isEmpty ? 'Untitled' : short;
 }
 
 int byNumber(Download a, Download b) {

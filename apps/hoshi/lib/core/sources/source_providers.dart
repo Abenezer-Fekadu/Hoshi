@@ -8,6 +8,7 @@ import '../local/local_library.dart';
 import '../local/local_source.dart';
 import '../log/app_log.dart';
 import '../net/names.dart';
+import '../net/offline.dart';
 import 'extension_service.dart';
 
 final installedExtensionsProvider = StreamProvider<List<InstalledExtension>>(
@@ -68,6 +69,13 @@ typedef TitleKey = ({String sourceId, String entryId, MediaType type});
 
 final detailsProvider = FutureProvider.autoDispose
     .family<MediaDetails, TitleKey>((ref, key) async {
+      // Not watched: what is open should not start over when a connection
+      // comes and goes.
+      if (ref.read(offlineProvider).isOn && key.sourceId != localSourceId) {
+        final kept = await ref.read(downloadServiceProvider).details(key);
+        if (kept != null) return kept;
+        throw const SourceException(offlineMessage);
+      }
       final source = await ref.watch(sourceProvider(key.sourceId).future);
       return source.details(key.entryId, key.type);
     });

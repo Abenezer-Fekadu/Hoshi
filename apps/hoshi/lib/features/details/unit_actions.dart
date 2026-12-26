@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart';
 
 import '../../core/database/database.dart';
-import '../../core/downloads/downloads.dart';
 import '../../core/library_repository.dart';
 import '../../core/local/local_source.dart';
 import '../../core/preferences/preferences.dart';
@@ -12,6 +11,7 @@ import '../../core/sources/source_providers.dart';
 import '../../core/tracking/tracked.dart';
 import '../../core/widgets/floating_sheet.dart';
 import '../../core/widgets/message_view.dart';
+import '../downloads/start_downloads.dart';
 
 /// Everything that can be done with one episode or chapter without opening it.
 class UnitActions {
@@ -61,8 +61,8 @@ class UnitActions {
           );
   }
 
-  Future<void> startDownload() =>
-      ref.read(downloadServiceProvider).add(key, details.entry, [unit]);
+  Future<void> startDownload(BuildContext context) =>
+      startDownloads(context, ref, key, details.entry, [unit]);
 
   bool allows(UnitSwipe swipe) => switch (swipe) {
     UnitSwipe.nothing => false,
@@ -84,22 +84,23 @@ class UnitActions {
     UnitSwipe.download => (Icons.download_rounded, 'Download'),
   };
 
-  Future<void> perform(UnitSwipe swipe) => switch (swipe) {
-    UnitSwipe.nothing => Future.value(),
-    UnitSwipe.bookmark => toggleBookmark(),
-    UnitSwipe.finished => toggleFinished(),
-    UnitSwipe.download => startDownload(),
-  };
+  Future<void> perform(BuildContext context, UnitSwipe swipe) =>
+      switch (swipe) {
+        UnitSwipe.nothing => Future.value(),
+        UnitSwipe.bookmark => toggleBookmark(),
+        UnitSwipe.finished => toggleFinished(),
+        UnitSwipe.download => startDownload(context),
+      };
 
   /// The same as a menu, for a long press.
-  Future<void> showMenu(BuildContext context) async {
+  Future<void> showMenu(BuildContext page) async {
     HapticFeedback.mediumImpact().ignore();
     final before = details.units
         .takeWhile((other) => other.id != unit.id)
         .toList();
     final word = key.type == MediaType.manga ? 'chapter' : 'episode';
     final chosen = await showFloatingSheet<Future<void> Function()>(
-      context,
+      page,
       title: unit.title,
       subtitle: details.entry.title,
       icon: key.type == MediaType.manga
@@ -118,7 +119,7 @@ class UnitActions {
                     completed ? 'Mark as not finished' : 'Mark as finished',
                   _ => describe(swipe).$2,
                 }),
-                onTap: () => Navigator.pop(context, () => perform(swipe)),
+                onTap: () => Navigator.pop(context, () => perform(page, swipe)),
               ),
           if (before.isNotEmpty)
             ListTile(
@@ -140,7 +141,7 @@ class UnitActions {
     try {
       await chosen?.call();
     } on Object catch (error) {
-      if (context.mounted) showMessage(context, errorMessage(error));
+      if (page.mounted) showMessage(page, errorMessage(error));
     }
   }
 }
@@ -218,7 +219,7 @@ class SwipeUnit extends ConsumerWidget {
         HapticFeedback.mediumImpact().ignore();
         final swipe = direction == DismissDirection.startToEnd ? right : left;
         try {
-          await actions.perform(swipe);
+          await actions.perform(context, swipe);
         } on Object catch (error) {
           if (context.mounted) showMessage(context, errorMessage(error));
         }

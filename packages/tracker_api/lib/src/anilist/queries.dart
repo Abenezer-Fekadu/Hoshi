@@ -15,6 +15,7 @@ fragment card on Media {
   coverImage { extraLarge }
   bannerImage
   format
+  countryOfOrigin
   status(version: 2)
   episodes
   chapters
@@ -342,3 +343,79 @@ $_entry''';
 
 const removeMutation =
     'mutation (\$id: Int) { DeleteMediaListEntry(id: \$id) { deleted } }';
+
+const _user = 'id name avatar { large }';
+
+String profileQuery({required bool own}) =>
+    '''
+query ${own ? '' : '(\$id: Int)'} {
+  ${own ? 'Viewer' : 'User(id: \$id)'} {
+    $_user
+    about(asHtml: true)
+    bannerImage
+    siteUrl
+    createdAt
+    isFollowing
+    isFollower
+    statistics {
+      anime {
+        count
+        episodesWatched
+        minutesWatched
+        meanScore
+        genres(limit: 6, sort: [COUNT_DESC]) { genre count }
+      }
+      manga { count chaptersRead meanScore }
+    }
+    favourites {
+      anime(perPage: 20) { nodes { ...card } }
+      manga(perPage: 20) { nodes { ...card } }
+    }
+  }
+}
+$_card''';
+
+/// [of] one person, or everybody the signed-in person follows.
+String storiesQuery({required bool of}) =>
+    '''
+query (\$since: Int${of ? ', \$user: Int' : ''}) {
+  Page(perPage: 50) {
+    activities(
+      ${of ? 'userId: \$user' : 'isFollowing: true'}
+      createdAt_greater: \$since
+      type_in: [TEXT, ANIME_LIST, MANGA_LIST]
+      sort: [ID_DESC]
+    ) {
+      ... on ListActivity {
+        id status progress createdAt siteUrl likeCount isLiked replyCount
+        user { $_user }
+        media { ...card isAdult }
+      }
+      ... on TextActivity {
+        id text(asHtml: true) createdAt siteUrl likeCount isLiked replyCount
+        user { $_user }
+      }
+    }
+  }
+}
+$_card''';
+
+const likeQuery = '''
+mutation (\$id: Int) {
+  ToggleLikeV2(id: \$id, type: ACTIVITY) {
+    ... on ListActivity { isLiked likeCount }
+    ... on TextActivity { isLiked likeCount }
+  }
+}''';
+
+const followQuery =
+    'mutation (\$id: Int) { ToggleFollow(userId: \$id) { id isFollowing } }';
+
+String peopleQuery({required bool followers}) =>
+    '''
+query (\$id: Int!, \$page: Int) {
+  Page(page: \$page, perPage: 50) {
+    pageInfo { hasNextPage }
+    ${followers ? 'followers' : 'following'}(userId: \$id, sort: [USERNAME]) { $_user }
+  }
+}''';

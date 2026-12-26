@@ -166,6 +166,7 @@ void main() {
           CREATE TABLE pending_updates (tracker_id TEXT NOT NULL,
             media_id INTEGER NOT NULL, progress INTEGER NOT NULL,
             PRIMARY KEY (tracker_id, media_id));
+          CREATE TABLE downloads (unit_id TEXT NOT NULL PRIMARY KEY);
           INSERT INTO links VALUES ('s', 'book', 'manga', 30, NULL, 0);
           INSERT INTO pending_updates VALUES ('anilist', 30, 4);
           INSERT INTO pending_updates VALUES ('anilist', 31, 2);

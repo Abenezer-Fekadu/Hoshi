@@ -71,6 +71,7 @@ void main() {
     ]) {
       await old.customStatement('DROP TABLE $table');
     }
+    await old.customStatement('ALTER TABLE downloads DROP COLUMN folder');
     await old.customStatement('PRAGMA user_version = 4');
     await old.close();
 

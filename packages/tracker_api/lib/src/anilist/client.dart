@@ -99,7 +99,7 @@ class AniListClient {
     }
     return TrackerException(
       switch (status) {
-        404 => 'AniList does not have this title.',
+        404 => 'AniList does not have this.',
         403 || >= 500 => 'AniList is not working right now. Try again later.',
         _ => 'AniList did not accept this: $message',
       },

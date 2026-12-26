@@ -13,12 +13,14 @@ import '../../core/library_repository.dart';
 import '../../core/local/local_source.dart';
 import '../../core/preferences/preferences.dart';
 import '../../core/releases/next_chapter.dart';
+import '../../core/sources/episode_facts.dart';
 import '../../core/sources/source_providers.dart';
 import '../../core/tracking/tracked.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/page_header.dart';
 import '../downloads/download_button.dart';
+import '../downloads/start_downloads.dart';
 import '../history/history_page.dart' show progressLabel;
 import '../settings/settings_widgets.dart' show plainNumber;
 import 'unit_actions.dart';
@@ -72,6 +74,9 @@ class _UnitListState extends ConsumerState<UnitList> {
     final bookmarks =
         ref.watch(bookmarksProvider(titleKey)).value ?? const <String>{};
 
+    final kinds =
+        ref.watch(episodeKindsProvider(titleKey)).value ?? EpisodeKinds.none;
+
     final filtered = _filter != everything;
     final shown = filterUnits(
       units,
@@ -117,16 +122,15 @@ class _UnitListState extends ConsumerState<UnitList> {
             _Several.next5 => 5,
             _ => units.length,
           }).toList();
-      showMessage(
-        context,
-        wanted.isEmpty
-            ? 'There is nothing left to download'
-            : 'Downloading ${_count(wanted.length, manga)}',
-      );
-      ref
-          .read(downloadServiceProvider)
-          .add(titleKey, details.entry, wanted)
-          .ignore();
+      if (wanted.isEmpty) {
+        showMessage(context, 'There is nothing left to download');
+        return;
+      }
+      if (ref.read(preferencesProvider).get(Settings.downloadApp).isEmpty ||
+          manga) {
+        showMessage(context, 'Downloading ${_count(wanted.length, manga)}');
+      }
+      startDownloads(context, ref, titleKey, details.entry, wanted).ignore();
     }
 
     return SliverMainAxisGroup(
@@ -248,7 +252,10 @@ class _UnitListState extends ConsumerState<UnitList> {
               },
               index: index < 10 ? index : 0,
               child: switch (rows[index]) {
-                UnitItem(:final unit) => _UnitCard(actionsOf(unit)),
+                UnitItem(:final unit) => _UnitCard(
+                  actionsOf(unit),
+                  kind: kinds.labelOf(unit),
+                ),
                 final MissingUnits gap => _Missing(gap.label(type)),
               },
             ),
@@ -481,7 +488,10 @@ class _Fill extends StatelessWidget {
 
 /// One episode or chapter. The card fills up as it is watched or read.
 class _UnitCard extends StatelessWidget {
-  const _UnitCard(this.actions);
+  const _UnitCard(this.actions, {this.kind});
+
+  /// Such as "Filler".
+  final String? kind;
 
   final UnitActions actions;
 
@@ -491,6 +501,7 @@ class _UnitCard extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final date = unit.publishedAt;
     final subtitle = [
+      ?kind,
       if (date != null) MaterialLocalizations.of(context).formatShortDate(date),
       if (finished)
         completed ? 'finished' : 'finished on your list'
@@ -554,7 +565,7 @@ class _UnitCard extends StatelessWidget {
                         if (key.sourceId != localSourceId)
                           DownloadButton(
                             actions.download,
-                            onStart: actions.startDownload,
+                            onStart: () => actions.startDownload(context),
                           ),
                         IconButton(
                           tooltip: completed

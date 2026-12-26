@@ -6,6 +6,7 @@ import '../../../app/router.dart';
 import '../../../core/downloads/downloads.dart';
 import '../../../core/format.dart';
 import '../../../core/preferences/preferences.dart';
+import '../../downloads/download_place.dart';
 import '../settings_widgets.dart';
 
 class DownloadSettingsPage extends ConsumerWidget {
@@ -28,6 +29,15 @@ class DownloadSettingsPage extends ConsumerWidget {
             onTap: () => context.push(Routes.downloads),
           ),
         ]),
+        const SettingsSection('Where they are', [DownloadPlaceCard()]),
+        SettingsSection(
+          'With another app',
+          const [DownloadAppRow()],
+          note:
+              'A download manager can be faster, and goes on while Hoshi is '
+              'closed. It gets the link of one episode at a time. What it '
+              'downloads does not appear in Hoshi. Chapters always stay here.',
+        ),
         SettingsSection(
           'Downloading',
           [
@@ -67,6 +77,23 @@ class DownloadSettingsPage extends ConsumerWidget {
           note:
               'Download ahead keeps the next ones ready when you open an '
               'episode or chapter.',
+        ),
+        SettingsSection(
+          'Without a connection',
+          [
+            const ToggleRow(
+              Settings.offline,
+              'Offline mode',
+              subtitle: 'Uses only what is on this device',
+            ),
+            if (knowsMobileData)
+              const ToggleRow(
+                Settings.offlineAlone,
+                'Go offline by itself',
+                subtitle: 'While there is no connection',
+              ),
+          ],
+          note: 'What you finish offline goes to your list once you are back.',
         ),
       ],
     );

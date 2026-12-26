@@ -5,6 +5,7 @@ import '../database/database.dart';
 import '../downloads/downloads.dart';
 import '../library_repository.dart';
 import '../preferences/preferences.dart';
+import 'episode_facts.dart';
 import 'source_providers.dart';
 
 /// An episode or chapter that is about to be shown, and what surrounds it.
@@ -71,6 +72,27 @@ final openUnitProvider = FutureProvider.autoDispose
         final kept = await downloads.details(key.title);
         if (kept == null) rethrow;
         details = kept;
+      }
+      if (key.title.type == MediaType.anime) {
+        final facts = episodeKindsProvider(key.title);
+        // Not watched: an answer that comes late would start this over.
+        ref.listen(facts, (_, _) {});
+        final kinds = await ref
+            .read(facts.future)
+            .timeout(
+              const Duration(seconds: 3),
+              onTimeout: () => EpisodeKinds.none,
+            )
+            .onError<Object>((_, _) => EpisodeKinds.none);
+        // Left out altogether, so that a TV and downloads pass over it too.
+        details = MediaDetails(
+          entry: details.entry,
+          units: kinds.pick(
+            details.units,
+            ref.read(preferencesProvider),
+            kept: key.unitId,
+          ),
+        );
       }
       final index = details.units.indexWhere((unit) => unit.id == key.unitId);
       if (index < 0) {

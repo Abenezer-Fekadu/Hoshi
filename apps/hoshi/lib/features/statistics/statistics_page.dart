@@ -204,6 +204,11 @@ class _Statistics extends ConsumerWidget {
           Icons.hourglass_bottom_rounded,
           '${numbers.unitsLeft} ${unit}s to go in what you have started.',
         ),
+      if (numbers != null && numbers.units > 9000)
+        (
+          Icons.local_fire_department_rounded,
+          '${numbers.units} ${unit}s. That is over 9000!',
+        ),
       if (weekday != null)
         (
           Icons.event_rounded,

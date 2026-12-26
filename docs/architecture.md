@@ -106,6 +106,13 @@ writes the same as MyAnimeList's XML.
 4. `Tracker.signIn` turns it into credentials. MyAnimeList only does so for
    whoever knows the secret (PKCE).
 
+## Profiles and stories
+
+What people do is not part of `Tracker`, as not every service has it: `Profiles` and
+`Community` in `tracker_api` are for those that do. AniList has both, MyAnimeList only
+the first. `core/tracking/stories.dart` groups activities by person and remembers, on this
+device, which were seen.
+
 ## Home and lists
 
 `homePartsProvider` in `core/home_sections.dart` gives the parts of Home in the
@@ -154,6 +161,11 @@ dependency_overrides:
 
 "Find subtitles online" is Lumen's. It sends the title to two public services of
 Stremio, and only when someone opens that search.
+
+`core/sources/episode_facts.dart` knows where openings, endings and recaps are (AniSkip)
+and which episodes are filler (Jikan), by the number at MyAnimeList. Answers are kept
+for a week. `openUnit` leaves out what the person does not want, so the player, the
+television and downloads all pass over the same episodes.
 
 ## On a television
 
@@ -249,6 +261,18 @@ videos where the site allows it, and picks up again after a restart. The player
 and the reader ask for a finished download before they ask the extension.
 Downloads stop while the app is closed.
 
+`places.dart` knows the folders to choose from. `DownloadService.moveTo` copies everything
+first, then changes the rows and deletes the old files, so stopping halfway loses nothing.
+`other_app.dart` gives the link of an episode to a download manager instead; the
+names of those apps are in the Android manifest too, or Android would hide them.
+
+## Without a connection
+
+`offlineProvider` says whether the app is offline, and whether the person chose that.
+Every request goes through `newClient`, and its `OfflineGuard` refuses them all while
+offline, so no feature can forget to ask. Pages of titles are then put together from
+what was downloaded.
+
 ## Pictures
 
 `core/widgets/image_store.dart` has one store for covers and one for pages, so a
@@ -274,7 +298,8 @@ settings, or the `BackupPart`s that were chosen. It leaves out accounts and down
 `KeptBackups` makes one by itself every week or day and before each restore, and keeps
 five in the app's own folder. While incognito is on, playing
 and reading leave nothing in the history or on the tracker; changes made by hand
-still count. Hiding the content and the lock are in
+still count. A PIN is kept in the keystore as a salted hash (`pin.dart`), which also counts
+wrong tries. Hiding the content and the lock are in
 `core/privacy` and, on Android, in `MainActivity`.
 
 ## Links
@@ -389,6 +414,8 @@ is the only store, and screens watch it, so a change appears everywhere.
 - Lumen cannot choose between audio languages inside a video on Linux and
   Windows.
 - Videos in the player do not use DNS over HTTPS.
+- Another download manager was never tried on a real phone, and neither was the shared
+  Downloads folder on Android 11 and later.
 - Casting was only tried with a stand-in for a DLNA television.
 - Cookies are not kept between requests, so sites with a login do not work.
 - On desktops, the code of a tracker has to be pasted: the app cannot

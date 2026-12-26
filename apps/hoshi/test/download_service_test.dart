@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
@@ -322,5 +323,49 @@ void main() {
     ];
     expect(chooseDownload(streams, VideoQuality.best).label, 'b.mp4');
     expect(chooseDownload(streams, VideoQuality.small).label, 'c.mp4');
+  });
+
+  test('names folders so that people find them', () {
+    expect(fileNameOf('A/B: C?'), 'A B C');
+    expect(fileNameOf('..'), 'Untitled');
+    expect(fileNameOf('Vol. 1...'), 'Vol. 1');
+    expect(utf8.encode(fileNameOf('星' * 100)).length, lessThanOrEqualTo(120));
+  });
+
+  test('takes everything along to another folder', () async {
+    await service.add(_manga, _entry(_manga), _units(2));
+    await until((rows) => allAre(rows, DownloadState.done));
+    const first = (sourceId: 's', unitId: 'u1');
+    final before = (await service.pages(first))!;
+    expect(before.first.url.toFilePath(), contains('/T/Part 1/'));
+
+    final old = root;
+    final to = await Directory.systemTemp.createTemp('moved');
+    addTearDown(() => to.delete(recursive: true));
+    await service.moveTo(to, () async => root = to);
+    final after = (await service.pages(first))!;
+    expect(after.first.url.toFilePath(), startsWith(to.path));
+    expect(after, hasLength(before.length));
+    expect(await old.list().toList(), isEmpty);
+    expect(service.moving.value, isNull);
+
+    // Where nobody may write, all stays as it was.
+    final file = File('${to.path}/file')..writeAsStringSync('');
+    await expectLater(
+      service.moveTo(Directory('${file.path}/in'), () async => fail('used')),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect(await service.pages(first), hasLength(before.length));
+
+    final rows = [for (final i in await service.watchAll().first) i.row];
+    await service.remove(rows);
+    expect(Directory('${to.path}/T').existsSync(), isFalse);
+  });
+
+  test('gives another app also videos that come in pieces', () async {
+    source.video = 'video.m3u8';
+    final stream = await service.linkTo((sourceId: 's', unitId: 'u1'));
+    expect(stream.file.url.path, endsWith('.m3u8'));
+    expect(stream.file.headers, {'referer': 'x'});
   });
 }

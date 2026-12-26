@@ -14,7 +14,7 @@ enum SettingsTopic {
   ),
   player(
     'Player',
-    'Skipping, speed, TV, gestures, subtitles',
+    'Skipping openings and filler, speed, TV',
     Icons.play_circle_rounded,
   ),
   servers(
@@ -24,20 +24,20 @@ enum SettingsTopic {
   ),
   reader(
     'Reader',
-    'Direction, paper, tapping, long strips',
+    'Layout, direction, paper, tapping',
     Icons.menu_book_rounded,
   ),
   extensions(
     'Extensions',
-    'Which to ask first, updates, repositories',
+    'Which to ask first, and what comes next',
     Icons.extension_rounded,
   ),
   downloads(
     'Downloads',
-    'What is on this device, Wi-Fi, quality',
+    'Where they are, other apps, quality',
     Icons.download_rounded,
   ),
-  tracking('Tracking', 'Your account and what it is told', Icons.sync_rounded),
+  tracking('Tracking', 'Your account and when it is told', Icons.sync_rounded),
   notifications(
     'Notifications',
     'Releases, announcements, downloads',
@@ -50,7 +50,7 @@ enum SettingsTopic {
   ),
   privacy(
     'Security and privacy',
-    'Incognito mode, app lock',
+    'Incognito mode, app lock, PIN',
     Icons.shield_rounded,
   ),
   advanced(
@@ -58,11 +58,7 @@ enum SettingsTopic {
     'Log, network, looking for problems',
     Icons.build_rounded,
   ),
-  about(
-    'About',
-    'Version, updates, release notes, licences',
-    Icons.info_rounded,
-  );
+  about('About', 'Version, questions, privacy, developer', Icons.info_rounded);
 
   const SettingsTopic(this.title, this.summary, this.icon);
 

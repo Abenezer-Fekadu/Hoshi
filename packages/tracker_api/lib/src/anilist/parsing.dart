@@ -3,6 +3,7 @@ import 'package:source_api/json.dart';
 import 'package:source_api/source_api.dart' show MediaType, RemoteFile;
 
 import '../catalogue.dart';
+import '../community.dart';
 import '../media.dart';
 import '../notices.dart';
 import '../search.dart';
@@ -132,6 +133,7 @@ CatalogMedia parseMedia(Object? value) {
     cover: _file(_object(json, 'coverImage'), 'extraLarge'),
     banner: _file(json, 'bannerImage'),
     format: _words(json.stringOrNull('format')),
+    country: json.stringOrNull('countryOfOrigin'),
     status: switch (json['status']) {
       'RELEASING' => AiringStatus.releasing,
       'FINISHED' => AiringStatus.finished,
@@ -556,4 +558,122 @@ String? _plain(String? html) {
       .replaceAll(RegExp(r'\n{3,}'), '\n\n')
       .trim();
   return tidy.isEmpty ? null : tidy;
+}
+
+Profile parseProfile(Object? value) {
+  final json = asJson(value, 'profile');
+  final statistics = asJson(json['statistics'], 'statistics');
+  final favourites = _object(json, 'favourites');
+  ProfileFigures figures(String type, String units) {
+    final part = asJson(statistics[type], type);
+    final mean = part.numberOrNull('meanScore');
+    return ProfileFigures(
+      titles: _number(part, 'count'),
+      units: _number(part, units),
+      minutes: part.numberOrNull('minutesWatched')?.round(),
+      meanScore: mean == 0 ? null : mean,
+    );
+  }
+
+  List<CatalogMedia> liked(String type) => [
+    if (favourites[type] case final part?)
+      for (final media in asJson(part, type).list('nodes')) parseMedia(media),
+  ];
+
+  final since = json.numberOrNull('createdAt');
+  return Profile(
+    account: parseAccount(json),
+    about: _written(json['about']).text,
+    banner: _file(json, 'bannerImage'),
+    link: json.httpUriOrNull('siteUrl'),
+    since: since == null || since == 0
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(since.round() * 1000),
+    anime: figures('anime', 'episodesWatched'),
+    manga: figures('manga', 'chaptersRead'),
+    genres: [
+      for (final value in asJson(statistics['anime'], 'anime').list('genres'))
+        if (asJson(value, 'genre') case final genre)
+          (name: genre.string('genre'), count: _number(genre, 'count')),
+    ],
+    favouriteAnime: liked('anime'),
+    favouriteManga: liked('manga'),
+    isFollowed: json['isFollowing'] == true,
+    followsBack: json['isFollower'] == true,
+  );
+}
+
+/// What is only for adults is left out.
+List<Story> parseStories(Map<String, Object?> data) => [
+  for (final value in asJson(data['Page'], 'page').list('activities'))
+    if (value is Map && value['id'] != null) ?_story(asJson(value, 'activity')),
+];
+
+Story? _story(Json json) {
+  final media = json['media'] == null ? null : _object(json, 'media');
+  // A title that was removed since, or somebody who left.
+  if (json['user'] == null ||
+      (json['status'] != null && media == null) ||
+      media?['isAdult'] == true) {
+    return null;
+  }
+  final status = json.stringOrNull('status');
+  final written = _written(json['text']);
+  if (status == null && written.text.isEmpty && written.picture == null) {
+    return null;
+  }
+  final progress = json.stringOrNull('progress');
+  return Story(
+    id: _number(json, 'id'),
+    by: parseAccount(json['user']),
+    at: DateTime.fromMillisecondsSinceEpoch(_number(json, 'createdAt') * 1000),
+    text: status == null
+        ? written.text
+        // Such as "watched episode" and "3 - 4".
+        : '${status[0].toUpperCase()}${status.substring(1)}'
+              '${progress == null ? '' : ' $progress'}',
+    media: media == null ? null : parseMedia(media),
+    picture: written.picture,
+    link: json.httpUriOrNull('siteUrl'),
+    likes: json.numberOrNull('likeCount')?.round() ?? 0,
+    isLiked: json['isLiked'] == true,
+    replies: json.numberOrNull('replyCount')?.round() ?? 0,
+  );
+}
+
+/// The words and the first picture of something a member wrote.
+({String text, RemoteFile? picture}) _written(Object? html) {
+  if (html is! String || html.isEmpty) return (text: '', picture: null);
+  final content = parseFragment(
+    html.replaceAll(RegExp(r'<br\s*/?>|</p>|</h\d>|</li>'), '\n'),
+  );
+  for (final hidden in content.querySelectorAll('.markdown_spoiler')) {
+    hidden.text = '[spoiler]';
+  }
+  final source = content.querySelector('img')?.attributes['src'];
+  final url = source == null ? null : Uri.tryParse(source);
+  return (
+    text: (content.text ?? '')
+        .replaceAll(RegExp(r'[ \t]+'), ' ')
+        .replaceAll(RegExp(r' ?\n ?'), '\n')
+        .replaceAll(RegExp(r'\n{3,}'), '\n\n')
+        .trim(),
+    picture: url != null && (url.isScheme('https') || url.isScheme('http'))
+        ? RemoteFile(url)
+        : null,
+  );
+}
+
+({List<Account> people, bool more}) parsePeople(Object? value) {
+  final page = asJson(value, 'page');
+  return (
+    people: [
+      for (final person in [
+        ...page.list('followers'),
+        ...page.list('following'),
+      ])
+        if (person != null) parseAccount(person),
+    ],
+    more: asJson(page['pageInfo'], 'pageInfo')['hasNextPage'] == true,
+  );
 }

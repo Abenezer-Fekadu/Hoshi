@@ -7,10 +7,12 @@ import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../core/database/database.dart' show DownloadState;
 import '../../core/downloads/downloads.dart';
+import '../../core/net/offline.dart';
 import '../../core/preferences/preferences.dart';
 import '../../core/tracking/accounts.dart';
 import '../../core/updates/updates.dart';
 import '../../core/widgets/floating.dart';
+import '../../core/widgets/message_view.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/page_header.dart';
 import '../accounts/account_avatar.dart';
@@ -126,6 +128,7 @@ class _QuickSwitches extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final incognito = ref.setting(Settings.incognito);
+    final offline = ref.watch(offlineProvider);
     final downloads = ref.watch(downloadsProvider).value ?? const [];
     final left = downloads
         .where((item) => item.row.state != DownloadState.done)
@@ -160,14 +163,34 @@ class _QuickSwitches extends ConsumerWidget {
               ),
             ],
           ),
-          _Quick(
-            icon: Icons.visibility_off_rounded,
-            label: 'Incognito',
-            note: incognito
-                ? 'On. Nothing is remembered'
-                : 'Watch and read without leaving a trace here',
-            selected: incognito,
-            onTap: () => ref.change(Settings.incognito, !incognito),
+          Row(
+            spacing: 10,
+            children: [
+              Expanded(
+                child: _Quick(
+                  icon: Icons.visibility_off_rounded,
+                  label: 'Incognito',
+                  note: incognito ? 'Leaves no trace' : 'Off',
+                  selected: incognito,
+                  onTap: () => ref.change(Settings.incognito, !incognito),
+                ),
+              ),
+              Expanded(
+                child: _Quick(
+                  icon: Icons.cloud_off_rounded,
+                  label: 'Offline',
+                  note: offline == Offline.forced
+                      ? 'No connection'
+                      : offline.isOn
+                      ? 'Only what is here'
+                      : 'Off',
+                  selected: offline.isOn,
+                  onTap: () => offline == Offline.forced
+                      ? showMessage(context, 'There is no connection')
+                      : ref.change(Settings.offline, !offline.isOn).ignore(),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -267,7 +290,7 @@ class _AccountCard extends ConsumerWidget {
           subtitle: Text(
             account == null
                 ? 'See and update your lists here'
-                : 'Connected to ${tracker.name}',
+                : 'Your profile at ${tracker.name}',
           ),
           trailing: account == null
               ? FilledButton(
@@ -275,9 +298,7 @@ class _AccountCard extends ConsumerWidget {
                   child: const Text('Connect'),
                 )
               : const Icon(Icons.chevron_right_rounded),
-          onTap: account == null
-              ? null
-              : () => context.go(Routes.settingsOf(SettingsTopic.tracking)),
+          onTap: account == null ? null : () => context.push(Routes.profile),
         ),
       ),
     );

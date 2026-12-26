@@ -12,6 +12,14 @@ ListChange? advance(
   required DateTime today,
 }) {
   final (:entry, :unitCount) = state;
+  if (finished == 0 && (entry == null || entry.status == ListStatus.planning)) {
+    // A chapter 0 counts as none, but somebody has begun.
+    return ListChange(
+      status: ListStatus.current,
+      progress: 0,
+      startedOn: entry?.startedOn == null ? (date: today) : null,
+    );
+  }
   if (finished < 1) return null;
   // Some sites count on from the season before. Saving that would be wrong.
   if (unitCount != null && finished > unitCount) return null;

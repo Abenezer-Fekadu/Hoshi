@@ -7,11 +7,13 @@ import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
 
 import '../preferences/settings.dart' show NameLookup;
+import 'offline.dart';
 
 /// A client for the app's own requests, which finds sites as the person set
 /// it under "DNS over HTTPS".
-http.Client newClient() =>
-    IOClient(HttpClient()..connectionFactory = SiteNames.instance.connect);
+http.Client newClient() => OfflineGuard(
+  IOClient(HttpClient()..connectionFactory = SiteNames.instance.connect),
+);
 
 /// Looks up the addresses of sites, if wanted over HTTPS instead of asking
 /// the provider, which some use to block sites.

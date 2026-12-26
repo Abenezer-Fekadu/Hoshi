@@ -108,6 +108,9 @@ abstract final class Settings {
   static TextSetting source(MediaType type) =>
       TextSetting('source.${type.name}');
 
+  /// Looks at the other extensions when one does not have a title.
+  static const tryOtherSources = Toggle('source.tryOthers', true);
+
   /// What new extensions begin with. Empty means the language of the device.
   static const contentLanguage = TextSetting('contentLanguage');
 
@@ -137,6 +140,15 @@ abstract final class Settings {
   // Tracking
   static const updateLists = Toggle('updateLists', true);
 
+  /// Asks once for each title whether to keep the lists up to date with it.
+  static const askToUpdate = Toggle('tracking.ask', false);
+
+  /// The answer for one title, by its number at AniList: "yes" or "no".
+  static TextSetting updatesOf(int id) => TextSetting('tracking.updates.$id');
+
+  /// Puts a title on the list after a chapter 0, which counts as none.
+  static const trackZero = Toggle('tracking.zero', false);
+
   /// The tracker whose lists are shown. Empty means the first one connected.
   static const mainTracker = TextSetting('mainTracker');
 
@@ -147,17 +159,24 @@ abstract final class Settings {
 
   // Player
   static const autoplayNext = Toggle('autoplayNext', true);
-  static const skipIntros = Toggle('player.skipIntros', false);
+  static const skipOpenings = Toggle('player.skipIntros', false);
+  static const skipEndings = Toggle('player.skipEndings', false);
+  static const skipRecaps = Toggle('player.skipRecaps', false);
+
+  /// Episodes that are not in the manga, on the way to the next one.
+  static const skipFiller = Toggle('player.skipFiller', false);
+
+  /// Asks AniSkip where openings and endings are, and Jikan which episodes
+  /// are filler. See `episode_facts.dart`.
+  static const episodeFacts = Toggle('player.episodeFacts', true);
   static const speed = NumberSetting('player.speed', 1, [.75, 1, 1.25, 1.5, 2]);
   static const seekStep = NumberSetting('player.seekStep', 10, [5, 10, 15, 30]);
 
   /// Past this much an episode counts as watched: the rest is credits.
-  static const watchedAt = NumberSetting('player.watchedAt', .9, [
-    .8,
-    .85,
-    .9,
-    .95,
-  ]);
+  static const watchedAt = NumberSetting('player.watchedAt', .9, _percentages);
+  static const _percentages = <double>[
+    ...[.5, .55, .6, .65, .7, .75, .8, .85, .9, .95, 1],
+  ];
 
   /// Speed while a finger is held down. 0 turns it off.
   static const holdSpeed = NumberSetting('player.holdSpeed', 2, [0, 1.5, 2, 3]);
@@ -181,11 +200,44 @@ abstract final class Settings {
   static const playInBackground = Toggle('player.background', false);
 
   // Reader
-  static const readingMode = Choice(
-    'readingMode',
-    ReadingMode.rightToLeft,
-    ReadingMode.values,
+  static const readerLayout = Choice(
+    'reader.layout',
+    ReaderLayout.paged,
+    ReaderLayout.values,
   );
+  static const readerDirection = Choice(
+    'reader.direction',
+    ReaderDirection.rightToLeft,
+    ReaderDirection.values,
+  );
+
+  /// Opens what is not from Japan as a long strip.
+  static const detectWebtoons = Toggle('reader.detectWebtoons', true);
+
+  /// How one title opens, whatever is set for the others. See `ReaderLook`.
+  static TextSetting readerLook(String sourceId, String entryId) =>
+      TextSetting('reader.of.$sourceId/$entryId');
+  static const twoPages = Choice(
+    'reader.twoPages',
+    TwoPages.never,
+    TwoPages.values,
+  );
+
+  /// Shows the first page by itself, as a printed book does.
+  static const coverAlone = Toggle('reader.coverAlone', true);
+  static const turnWide = Toggle('reader.turnWide', false);
+  static const closeUp = Toggle('reader.closeUp', true);
+  static const pullForNext = Toggle('reader.pullForNext', true);
+  static const pageSlider = Choice(
+    'reader.slider',
+    PageSlider.below,
+    PageSlider.values,
+  );
+  static const holdPage = Choice('reader.hold', HoldPage.open, HoldPage.values);
+  static const sourceName = Toggle('reader.sourceName', false);
+
+  /// Past this much a chapter counts as read. Some end with pages of notes.
+  static const readAt = NumberSetting('reader.readAt', 1, _percentages);
   static const paper = Choice('reader.paper', Paper.black, Paper.values);
   static const tapToTurn = Toggle('reader.tapToTurn', true);
   static const swapTaps = Toggle('reader.swapTaps', false);
@@ -226,6 +278,11 @@ abstract final class Settings {
   ]);
 
   // Downloads
+  /// Where they are. Empty means the app's own folder.
+  static const downloadFolder = TextSetting('downloads.folder');
+
+  /// The app that downloads episodes instead of Hoshi. Empty means Hoshi.
+  static const downloadApp = TextSetting('downloads.app');
   static const wifiOnly = Toggle('downloads.wifiOnly', true);
   static const atOnce = NumberSetting('downloads.atOnce', 1, [1, 2, 3, 5]);
 
@@ -289,9 +346,24 @@ abstract final class Settings {
   /// When it was checked last, and what came of it.
   static const lastCheck = TextSetting('notify.lastCheck');
 
+  // Offline
+  static const offline = Toggle('offline', false);
+
+  /// Goes offline by itself while there is no connection.
+  static const offlineAlone = Toggle('offline.alone', true);
+
+  // The profile
+  /// The last thing seen of each person, as JSON; see `stories.dart`.
+  static const seenStories = TextSetting('stories.seen');
+  static const showStories = Toggle('stories.show', true);
+
   // Security and privacy
   static const incognito = Toggle('incognito', false);
   static const appLock = Toggle('appLock', false);
+  static const lockWith = Choice('lockWith', LockWith.device, LockWith.values);
+
+  /// Lets a fingerprint or face stand in for the PIN.
+  static const pinOrFinger = Toggle('lock.finger', false);
 
   /// Minutes away from the app after which it locks.
   static const lockAfter = NumberSetting('lockAfter', 0, [0, 1, 5, 15]);
@@ -334,6 +406,11 @@ abstract final class Settings {
     savedSearches,
     // Only whoever can open the lock may take it off.
     appLock,
+    lockWith,
+    pinOrFinger,
+    // The files are there.
+    downloadFolder,
+    seenStories,
   ];
 
   /// About this device, so not part of a backup.
@@ -341,6 +418,12 @@ abstract final class Settings {
     for (final setting in <Setting>[
       incognito,
       appLock,
+      lockWith,
+      pinOrFinger,
+      offline,
+      downloadFolder,
+      downloadApp,
+      seenStories,
       lastVersion,
       announcedVersion,
       announcedUpdates,
@@ -363,15 +446,76 @@ abstract final class Settings {
   };
 }
 
-enum ReadingMode {
-  rightToLeft('Right to left', 'Pages, the way manga is printed'),
-  leftToRight('Left to right', 'Pages, the way Western comics are printed'),
-  vertical('Vertical scroll', 'One long strip, best for webtoons');
+/// How the pages of a chapter follow each other.
+enum ReaderLayout {
+  paged('Single pages', 'One page fills the screen, and the next replaces it'),
+  flowing('Flowing', 'Whole pages after each other, without stopping'),
+  strip('Long strip', 'As large as they can be, best for webtoons');
 
-  const ReadingMode(this.label, this.description);
+  const ReaderLayout(this.label, this.description);
 
   final String label;
   final String description;
+}
+
+/// Where the next page comes from.
+enum ReaderDirection {
+  rightToLeft('Right to left', 'The way manga is printed'),
+  leftToRight('Left to right', 'The way Western comics are printed'),
+  down('Top down', 'The way webtoons are drawn'),
+  up('Bottom up', 'From the bottom to the top');
+
+  const ReaderDirection(this.label, this.description);
+
+  final String label;
+  final String description;
+
+  Axis get axis => this == down || this == up ? Axis.vertical : Axis.horizontal;
+  bool get reversed => this == rightToLeft || this == up;
+}
+
+/// Whether to show two pages next to each other.
+enum TwoPages {
+  never('Never', 'One page at a time'),
+  automatic('Automatic', 'While the screen is wider than high'),
+  always('Always', 'Also on an upright screen');
+
+  const TwoPages(this.label, this.description);
+
+  final String label;
+  final String description;
+}
+
+/// Where to put the slider that goes through the pages.
+enum PageSlider {
+  below('Below'),
+  side('At the side'),
+  hidden('Hidden');
+
+  const PageSlider(this.label);
+
+  final String label;
+}
+
+/// What holding a page does.
+enum HoldPage {
+  open('Open it'),
+  save('Save it'),
+  nothing('Nothing');
+
+  const HoldPage(this.label);
+
+  final String label;
+}
+
+/// What opens the app lock.
+enum LockWith {
+  device('Screen lock'),
+  pin('PIN');
+
+  const LockWith(this.label);
+
+  final String label;
 }
 
 /// What is around the pages in the reader.

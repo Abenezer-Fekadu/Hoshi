@@ -114,6 +114,41 @@ void main() {
     expect(await waiting(), 0);
   });
 
+  test('asks for each title once, if wanted', () async {
+    final preferences = container.read(preferencesProvider.notifier);
+    await preferences.set(Settings.askToUpdate, true);
+    await finish(2);
+    await finish(1);
+    expect(tracker.saves, 0);
+    final question = container.read(updateQuestionProvider.notifier).take()!;
+    expect((question.link.anilistId, question.progress), (7, 2));
+    final sync = container.read(progressSyncProvider);
+    await sync.answer(question, update: true);
+    expect(tracker.progress[7], 2);
+    await finish(3);
+    expect(tracker.progress[7], 3);
+    expect(container.read(updateQuestionProvider), isNull);
+
+    await preferences.forgetUpdateAnswers();
+    await finish(4);
+    expect(container.read(updateQuestionProvider), isNotNull);
+    await sync.answer(question, update: false);
+    container.read(updateQuestionProvider.notifier).take();
+    await finish(5);
+    expect(tracker.progress[7], 3);
+    expect(container.read(updateQuestionProvider), isNull);
+  });
+
+  test('chapter 0 counts only if wanted', () async {
+    await finish(0.5);
+    expect(tracker.saves, 0);
+    await container
+        .read(preferencesProvider.notifier)
+        .set(Settings.trackZero, true);
+    await finish(0);
+    expect(tracker.saves, 1);
+  });
+
   test('can be switched off', () async {
     await container
         .read(preferencesProvider.notifier)

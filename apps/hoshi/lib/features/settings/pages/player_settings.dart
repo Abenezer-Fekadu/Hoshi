@@ -17,11 +17,6 @@ class PlayerSettingsPage extends StatelessWidget {
           Settings.autoplayNext,
           'Play the next episode automatically',
         ),
-        const ToggleRow(
-          Settings.skipIntros,
-          'Skip openings and endings',
-          subtitle: 'Where they are marked, without asking',
-        ),
         PillRow(Settings.speed, 'Speed', {
           for (final speed in Settings.speed.options)
             speed: '${plainNumber(speed)}×',
@@ -33,16 +28,41 @@ class PlayerSettingsPage extends StatelessWidget {
           VideoAudio.sub: 'Subtitled',
           VideoAudio.dub: 'Dubbed',
         }, width: 96),
-        PillRow(Settings.watchedAt, 'Finished after', {
-          for (final part in Settings.watchedAt.options)
-            part: '${(part * 100).round()}%',
-        }, width: 60),
         const ToggleRow(
           Settings.playInBackground,
           'Keep playing in the background',
           subtitle: 'The sound goes on when you leave the app',
         ),
       ]),
+      const SettingsSection(
+        'Skip without asking',
+        [
+          ToggleRow(Settings.skipOpenings, 'Openings'),
+          ToggleRow(Settings.skipEndings, 'Endings'),
+          ToggleRow(
+            Settings.skipRecaps,
+            'Recaps',
+            subtitle: 'At the beginning, and whole episodes',
+          ),
+          ToggleRow(
+            Settings.skipFiller,
+            'Filler episodes',
+            subtitle: 'The next one is one that belongs to the story',
+          ),
+          ToggleRow(
+            Settings.episodeFacts,
+            'Look up where they are',
+            subtitle: 'At AniSkip and Jikan, by the number of the anime',
+          ),
+        ],
+        note:
+            'Volunteers collect this, so it is not there for every anime. '
+            'You can also mark an opening yourself in the menu of the player. '
+            'What is not skipped gets a button.',
+      ),
+      const SettingsSection('Your progress', [
+        PercentRow(Settings.watchedAt, 'An episode is watched after'),
+      ], note: 'From there on it counts as finished, also on your list.'),
       const SettingsSection(
         'TV',
         [TvRow()],

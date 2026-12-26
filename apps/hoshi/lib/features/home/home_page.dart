@@ -6,11 +6,16 @@ import 'package:tracker_api/tracker_api.dart';
 
 import '../../app/router.dart';
 import '../../app/theme.dart';
+import '../../core/database/database.dart' show DownloadState;
+import '../../core/downloads/downloads.dart';
 import '../../core/home_sections.dart';
 import '../../core/library_repository.dart';
+import '../../core/local/local_source.dart' show localSourceId;
+import '../../core/net/offline.dart';
 import '../../core/preferences/preferences.dart';
 import '../../core/tracking/accounts.dart';
 import '../../core/tracking/my_list.dart';
+import '../../core/tracking/stories.dart';
 import '../../core/widgets/floating.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/motion.dart';
@@ -20,9 +25,11 @@ import '../../core/widgets/title_tile.dart';
 import '../accounts/account_avatar.dart';
 import '../accounts/sign_in_sheet.dart';
 import '../calendar/calendar_page.dart';
+import '../downloads/offline_view.dart';
 import '../lists/section_tabs.dart';
 import '../lists/section_titles.dart';
 import '../news/new_units_page.dart';
+import '../profile/story_row.dart';
 import 'arrange_sheet.dart';
 import 'continue_carousel.dart';
 
@@ -67,11 +74,31 @@ class _HomeState extends ConsumerState<_Home> {
       for (final (:section, :shown) in ref.watch(homePartsProvider))
         if (shown) section,
     ];
+    final offline = ref.watch(offlineProvider).isOn;
+    final kept = [
+      if (offline)
+        for (final item
+            in ref.watch(downloadsProvider).value ?? const <DownloadItem>[])
+          if (item.row.state == DownloadState.done) item,
+    ];
     final unfinished = [
       if (parts.contains(HomeSection.unfinished))
         for (final item in ref.watch(historyProvider).value ?? <HistoryItem>[])
-          if (item.title.type == type && !item.progress.completed) item,
+          if (item.title.type == type &&
+              !item.progress.completed &&
+              (!offline ||
+                  item.title.sourceId == localSourceId ||
+                  kept.any(
+                    (d) =>
+                        d.row.sourceId == item.title.sourceId &&
+                        d.row.unitId == item.progress.unitId,
+                  )))
+            item,
     ];
+    final keptTitles = {
+      for (final item in kept)
+        if (item.title.type == type) item.title.key: item.title,
+    }.values.toList();
     final sections = [
       for (final section in parts)
         if (section != HomeSection.unfinished)
@@ -115,7 +142,7 @@ class _HomeState extends ConsumerState<_Home> {
         SafeArea(
           bottom: false,
           child: RefreshIndicator(
-            onRefresh: () => ref
+            onRefresh: () => (ref..invalidate(storiesProvider))
                 .refresh(myListProvider(type).future)
                 .then<void>((_) {}, onError: (_) {}),
             child: CustomScrollView(
@@ -127,8 +154,8 @@ class _HomeState extends ConsumerState<_Home> {
                     leading: signIn.value == null
                         ? null
                         : Pressable(
-                            label: 'Your account',
-                            onTap: () => context.go(Routes.settings),
+                            label: 'Your profile',
+                            onTap: () => context.push(Routes.profile),
                             child: AccountAvatar(signIn.value!.account),
                           ),
                     trailing: Row(
@@ -158,8 +185,48 @@ class _HomeState extends ConsumerState<_Home> {
                       ),
                     ),
                   ),
+                if (!offline &&
+                    ref.setting(Settings.showStories) &&
+                    ref.watch(reelsProvider).isNotEmpty)
+                  const SliverPadding(
+                    padding: EdgeInsets.symmetric(vertical: 8),
+                    sliver: SliverToBoxAdapter(child: StoryRow()),
+                  ),
                 if (carouselAt == 0) carousel,
-                if (signIn.hasValue && signIn.value == null)
+                if (offline) ...[
+                  const SliverToBoxAdapter(
+                    child: SectionTitle('On this device'),
+                  ),
+                  SliverToBoxAdapter(
+                    child: keptTitles.isEmpty
+                        ? OfflineView(type: type)
+                        : TitleShelf(
+                            count: keptTitles.length,
+                            itemBuilder: (index) =>
+                                SavedTile(keptTitles[index], from: 'kept'),
+                          ),
+                  ),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(gutter, 14, gutter, 0),
+                      child: Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        children: [
+                          OutlinedButton(
+                            onPressed: () => context.push(Routes.downloads),
+                            child: const Text('All downloads'),
+                          ),
+                          if (type == MediaType.manga)
+                            OutlinedButton(
+                              onPressed: () => context.push(Routes.files),
+                              child: const Text('Your files'),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ] else if (signIn.hasValue && signIn.value == null)
                   SliverToBoxAdapter(child: _ConnectCard(tracker))
                 else if (list.hasError && !list.isLoading)
                   SliverToBoxAdapter(

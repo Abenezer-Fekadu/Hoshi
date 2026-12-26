@@ -4,22 +4,23 @@ import 'dart:io';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path_provider/path_provider.dart';
 
 import '../database/database.dart';
 import '../library_repository.dart';
+import '../net/offline.dart';
 import '../preferences/preferences.dart';
 import '../providers.dart';
 import '../sources/source_providers.dart';
 import 'download_service.dart';
+import 'places.dart';
 
 export 'download_service.dart' show DownloadItem, DownloadKeys, byNumber;
 
 final downloadFolderProvider = Provider<Future<Directory> Function()>(
-  (ref) =>
-      () async => Directory(
-        '${(await getApplicationSupportDirectory()).path}/downloads',
-      ),
+  (ref) => () async {
+    final chosen = ref.read(preferencesProvider).get(Settings.downloadFolder);
+    return chosen.isEmpty ? ownDownloadFolder() : Directory(chosen);
+  },
 );
 
 /// Computers are rarely on mobile data and cannot always tell: on Linux without
@@ -29,6 +30,7 @@ final knowsMobileData = Platform.isAndroid || Platform.isIOS;
 /// Whether the connection is one that may be used for large files.
 final networkCheckProvider = Provider<Future<bool> Function()>(
   (ref) => () async {
+    if (ref.read(offlineProvider).isOn) return false;
     if (!knowsMobileData ||
         !ref.read(preferencesProvider).get(Settings.wifiOnly)) {
       return true;
@@ -60,6 +62,7 @@ final downloadServiceProvider = Provider<DownloadService>((ref) {
       (_, _) => service.fill().ignore(),
     );
   }
+  ref.listen(offlineProvider, (_, _) => service.fill().ignore());
   ref.onDispose(() => service.close().ignore());
   return service;
 });

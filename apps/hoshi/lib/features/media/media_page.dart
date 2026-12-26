@@ -9,7 +9,9 @@ import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../core/format.dart';
 import '../../core/library_repository.dart';
+import '../../core/net/offline.dart';
 import '../../core/preferences/preferences.dart';
+import '../../core/sources/episode_facts.dart';
 import '../../core/sources/source_providers.dart';
 import '../../core/tracking/catalogue_providers.dart';
 import '../../core/tracking/my_list.dart';
@@ -47,6 +49,12 @@ class _CatalogTitlePageState extends ConsumerState<CatalogTitlePage> {
   _Tab? _tab;
   String? _sourceId;
 
+  /// The extension that failed, when the person wants to look further.
+  String? _past;
+
+  /// The first one that did not have the title.
+  String? _without;
+
   CatalogKey get _key => widget.mediaKey;
 
   @override
@@ -63,12 +71,25 @@ class _CatalogTitlePageState extends ConsumerState<CatalogTitlePage> {
     // out what it is.
     final tab = _tab ?? (entry == null ? _Tab.about : _Tab.units);
 
-    final sourceId =
-        _sourceId ?? ref.watch(chosenSourceProvider(_key)).value?.id;
+    var sourceId = _sourceId ?? ref.watch(chosenSourceProvider(_key)).value?.id;
     // The unit tab may not be open, but the large button needs this too.
-    final match = sourceId == null
+    var match = sourceId == null
         ? const AsyncData<TitleKey?>(null)
         : ref.watch(sourceTitleProvider((media: _key, sourceId: sourceId)));
+    var looking = false;
+    if (sourceId != null && _looksFurther(sourceId, match)) {
+      _without ??= sourceId;
+      final other = ref.watch(
+        otherSourceProvider((media: _key, sourceId: sourceId)),
+      );
+      looking = other.isLoading;
+      if (other.value case final found?) {
+        sourceId = found.id;
+        match = ref.watch(
+          sourceTitleProvider((media: _key, sourceId: found.id)),
+        );
+      }
+    }
     final titleKey = match.value;
 
     return TitleScaffold(
@@ -109,14 +130,26 @@ class _CatalogTitlePageState extends ConsumerState<CatalogTitlePage> {
               details.media,
               sourceId: sourceId,
               match: match,
+              looking: looking,
+              insteadOf: _sourceId == null && _without != sourceId
+                  ? _without
+                  : null,
               onSourceChosen: (id) => setState(() => _sourceId = id),
             ),
           ),
-          if (titleKey != null)
+          if (looking)
+            const UnitListSkeleton()
+          else if (titleKey != null)
             _SourceUnits(
               titleKey,
               tracked: trackedBy(entry),
               next: details.media.next,
+              onLookFurther: _past == sourceId
+                  ? null
+                  : () => setState(() {
+                      _past = sourceId;
+                      _sourceId = null;
+                    }),
             )
           else if (match.isLoading)
             const UnitListSkeleton(),
@@ -124,6 +157,18 @@ class _CatalogTitlePageState extends ConsumerState<CatalogTitlePage> {
       ],
       bar: media == null ? null : _bar(context, media, title, entry, titleKey),
     );
+  }
+
+  /// Whether to ask the other extensions as well. One that has the title but
+  /// does not answer may only be down for a moment, so that is up to the
+  /// person.
+  bool _looksFurther(String sourceId, AsyncValue<TitleKey?> match) {
+    if (_sourceId != null || ref.watch(offlineProvider).isOn) return false;
+    if (_past == sourceId) return true;
+    if (!ref.setting(Settings.tryOtherSources) || match.isLoading) return false;
+    final title = match.value;
+    return title == null ||
+        (ref.watch(detailsProvider(title)).value?.units.isEmpty ?? false);
   }
 
   Widget _header(
@@ -202,8 +247,8 @@ class _CatalogTitlePageState extends ConsumerState<CatalogTitlePage> {
         ? null
         : nextUnit(
             media.type,
-            units,
-            ref.watch(progressProvider(titleKey!)).value ?? const {},
+            ref.pickUnits(titleKey!, units),
+            ref.watch(progressProvider(titleKey)).value ?? const {},
             tracked: trackedBy(entry),
           );
     final manga = media.type == MediaType.manga;
@@ -226,11 +271,19 @@ class _CatalogTitlePageState extends ConsumerState<CatalogTitlePage> {
 }
 
 class _SourceUnits extends ConsumerWidget {
-  const _SourceUnits(this.titleKey, {required this.tracked, this.next});
+  const _SourceUnits(
+    this.titleKey, {
+    required this.tracked,
+    this.next,
+    this.onLookFurther,
+  });
 
   final TitleKey titleKey;
   final Tracked tracked;
   final NextEpisode? next;
+
+  /// Asks the other extensions.
+  final VoidCallback? onLookFurther;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) =>
@@ -242,11 +295,24 @@ class _SourceUnits extends ConsumerWidget {
           next: next,
         ),
         AsyncValue(:final error?, isLoading: false) => SliverToBoxAdapter(
-          child: MessageView.error(
-            error,
-            onRetry: () => ref
-              ..invalidate(sourceProvider(titleKey.sourceId))
-              ..invalidate(detailsProvider(titleKey)),
+          child: Column(
+            children: [
+              MessageView.error(
+                error,
+                onRetry: () => ref
+                  ..invalidate(sourceProvider(titleKey.sourceId))
+                  ..invalidate(detailsProvider(titleKey)),
+              ),
+              if (onLookFurther != null &&
+                  !ref.watch(offlineProvider).isOn &&
+                  (ref.watch(sourcesForProvider(titleKey.type)).value?.length ??
+                          0) >
+                      1)
+                TextButton(
+                  onPressed: onLookFurther,
+                  child: const Text('Look at other extensions'),
+                ),
+            ],
           ),
         ),
         _ => const UnitListSkeleton(),

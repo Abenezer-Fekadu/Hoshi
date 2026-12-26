@@ -6,6 +6,7 @@ import 'package:tracker_api/tracker_api.dart';
 
 import '../../app/router.dart';
 import '../../app/theme.dart';
+import '../../core/net/offline.dart';
 import '../../core/preferences/preferences.dart';
 import '../../core/tracking/catalogue_providers.dart';
 import '../../core/widgets/card_carousel.dart';
@@ -15,6 +16,7 @@ import '../../core/widgets/motion.dart';
 import '../../core/widgets/page_header.dart';
 import '../../core/widgets/remote_image.dart';
 import '../../core/widgets/title_tile.dart';
+import '../downloads/offline_view.dart';
 import '../media/media_tile.dart';
 import '../search/search_door.dart';
 
@@ -48,17 +50,20 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
                 padding: const EdgeInsets.fromLTRB(gutter, 0, gutter, 12),
                 child: SearchDoor(type),
               ),
-              Expanded(
-                child: FadeSwitcher(
-                  child: AsyncView(
-                    key: ValueKey(type),
-                    value: shelves,
-                    loading: const _ShelvesSkeleton(),
-                    onRetry: () => ref.invalidate(shelvesProvider(type)),
-                    data: (shelves) => _shelves(type, shelves),
+              if (ref.watch(offlineProvider).isOn)
+                const Expanded(child: OfflineView())
+              else
+                Expanded(
+                  child: FadeSwitcher(
+                    child: AsyncView(
+                      key: ValueKey(type),
+                      value: shelves,
+                      loading: const _ShelvesSkeleton(),
+                      onRetry: () => ref.invalidate(shelvesProvider(type)),
+                      data: (shelves) => _shelves(type, shelves),
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
         ),

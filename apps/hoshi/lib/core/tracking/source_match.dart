@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:source_api/source_api.dart';
 import 'package:tracker_api/tracker_api.dart';
@@ -90,4 +91,30 @@ final sourceTitleProvider = FutureProvider.autoDispose
       if (await repository.watchLink(title).first != null) return null;
       await repository.set(title, media.ids);
       return title;
+    });
+
+/// Another extension that has a title, when the one in [MatchKey] does not.
+/// They are asked one after the other. Null when none has it.
+final otherSourceProvider = FutureProvider.autoDispose
+    .family<InstalledExtension?, MatchKey>((ref, key) async {
+      final sources = await ref.watch(
+        sourcesForProvider(key.media.type).future,
+      );
+      for (final source in sources) {
+        if (source.id == key.sourceId || source.id == localSourceId) continue;
+        try {
+          final match = (media: key.media, sourceId: source.id);
+          final title = await ref
+              .watch(sourceTitleProvider(match).future)
+              .timeout(const Duration(seconds: 30));
+          if (title == null) continue;
+          final details = await ref
+              .watch(detailsProvider(title).future)
+              .timeout(const Duration(seconds: 30));
+          if (details.units.isNotEmpty) return source;
+        } on Exception catch (error) {
+          debugPrint('${source.manifest.name} was no help: $error');
+        }
+      }
+      return null;
     });

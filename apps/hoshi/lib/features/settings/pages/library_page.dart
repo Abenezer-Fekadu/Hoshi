@@ -49,6 +49,11 @@ class LibraryPage extends ConsumerWidget {
               },
             ),
             const ToggleRow(
+              Settings.showStories,
+              'Stories on Home',
+              subtitle: 'What the people you follow at AniList did lately',
+            ),
+            const ToggleRow(
               Settings.showCountUp,
               'Next episode on posters',
               subtitle:

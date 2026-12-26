@@ -163,6 +163,10 @@ class Downloads extends Table {
   TextColumn get problem => text().nullable()();
   DateTimeColumn get addedAt => dateTime()();
 
+  /// Where it is inside the folder for downloads. Null for those from before
+  /// folders had names that people can read.
+  TextColumn get folder => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {sourceId, entryId, unitId};
 }
@@ -282,7 +286,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// When a table changes, raise this and add a step to [migration].
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -318,6 +322,9 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(releases);
       }
       if (from < 6) await m.createTable(notices);
+      if (from >= 3 && from < 7) {
+        await m.addColumn(downloads, downloads.folder);
+      }
     },
     beforeOpen: (_) async {
       // Off by default in SQLite. Deleting a category empties it.

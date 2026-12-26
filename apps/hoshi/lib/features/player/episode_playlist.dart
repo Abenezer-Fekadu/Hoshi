@@ -11,9 +11,11 @@ import '../../core/downloads/downloads.dart';
 import '../../core/library_repository.dart';
 import '../../core/preferences/preferences.dart';
 import '../../core/providers.dart';
+import '../../core/sources/episode_facts.dart';
 import '../../core/sources/open_unit.dart';
 import '../../core/sources/source_providers.dart';
 import '../../core/sources/video_choice.dart';
+import '../../core/tracking/links.dart';
 
 /// Turns the episodes of a title into a playlist for Lumen.
 ///
@@ -34,6 +36,7 @@ class EpisodePlaylist {
     this.serverLabel,
     this.choice = _everyServer,
     this.onServers,
+    this.parts = _noParts,
   });
 
   /// As the person set it, for the player and for a TV.
@@ -59,6 +62,19 @@ class EpisodePlaylist {
       choice: () => ServerChoice.of(read(preferencesProvider)),
       onServers: (servers) =>
           learnServers(read(preferencesProvider.notifier), servers).ignore(),
+      parts: (unit) async {
+        final number = unit.number;
+        if (!preferences.get(Settings.episodeFacts) ||
+            number == null ||
+            number != number.roundToDouble()) {
+          return const [];
+        }
+        final link = await read(linkRepositoryProvider).watchLink(key).first;
+        final mal = link?.ids.mal;
+        return mal == null
+            ? const []
+            : read(episodeFactsProvider).parts(mal, number.round());
+      },
     );
   }
 
@@ -83,6 +99,13 @@ class EpisodePlaylist {
   /// What the person set about servers, which may change while playing.
   final ServerChoice Function() choice;
   final void Function(List<VideoServer> servers)? onServers;
+
+  /// Where an episode has an opening and the like.
+  final Future<List<EpisodePart>> Function(MediaUnit unit) parts;
+  static Future<List<EpisodePart>> _noParts(MediaUnit _) async => const [];
+
+  /// The ones of the episode that was prepared last.
+  List<EpisodePart> partsNow = const [];
 
   static ServerChoice _everyServer() => const ServerChoice();
 
@@ -126,7 +149,14 @@ class EpisodePlaylist {
 
   Future<MediaItem> prepare(MediaItem item) async {
     final unit = unitOf(item);
+    partsNow = const [];
+    // At the same time, so that nobody has to wait for it.
+    final parts = this
+        .parts(unit)
+        .timeout(const Duration(seconds: 6), onTimeout: () => const [])
+        .onError<Object>((_, _) => const []);
     await _findStreams(unit.id);
+    partsNow = await parts;
     final stream = current!;
     final saved = (await library.watchProgress(titleKey).first)[unit.id];
     final shown = subtitles == null
@@ -141,6 +171,21 @@ class EpisodePlaylist {
       series: item.series,
       title: item.title,
       subtitle: item.subtitle,
+      // Null lets Lumen look at the names of chapters.
+      markers: partsNow.isEmpty
+          ? null
+          : [
+              for (final part in partsNow)
+                SkipMarker(
+                  switch (part.kind) {
+                    PartKind.opening => MarkerKind.intro,
+                    PartKind.ending => MarkerKind.credits,
+                    PartKind.recap => MarkerKind.recap,
+                  },
+                  part.start,
+                  part.end,
+                ),
+            ],
       textTracks: await Future.wait([
         for (final track in stream.subtitles)
           _textTrack(track, isDefault: track.label == shown),

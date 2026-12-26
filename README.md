@@ -25,7 +25,10 @@ and Saikou.
   and keep the searches you use often.
 - **Lists of your own** on your device, for any title, with a Home you arrange.
 - **Characters, voices, staff, trailers and scores** on the page of a title.
-- **Downloads, statistics, backups and incognito mode.**
+- **Profiles and stories**: what the people you follow at AniList watch and read.
+- **Downloads** in a folder you choose, or with your download manager, and an offline mode.
+- **Skips openings, endings, recaps and filler**, where volunteers know them.
+- **A PIN or your screen lock, statistics, backups and incognito mode.**
 - **Eight themes**, each in light and dark.
 
 | Home | Discover | A title |

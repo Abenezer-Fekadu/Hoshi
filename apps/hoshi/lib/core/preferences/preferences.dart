@@ -1,6 +1,6 @@
 import 'package:drift/drift.dart'
     show BooleanExpressionOperators, StringExpressionOperators;
-import 'package:flutter/foundation.dart' show immutable;
+import 'package:flutter/foundation.dart' show immutable, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../database/database.dart';
@@ -38,7 +38,26 @@ Future<AppPreferences> loadPreferences(AppDatabase database) async {
   final rows = await (database.select(
     database.preferences,
   )..where((t) => t.key.like('$playerKeyPrefix%').not())).get();
-  return AppPreferences({for (final row in rows) row.key: row.value});
+  return AppPreferences(renewed({for (final row in rows) row.key: row.value}));
+}
+
+/// Carries over what was set before a setting was divided into several.
+@visibleForTesting
+Map<String, String> renewed(Map<String, String> values) {
+  final mode = values['readingMode'];
+  final strip = mode == 'vertical';
+  final skips = values[Settings.skipOpenings.key];
+  return {
+    if (mode != null) ...{
+      Settings.readerLayout.key: strip
+          ? ReaderLayout.strip.name
+          : ReaderLayout.paged.name,
+      Settings.readerDirection.key: strip ? ReaderDirection.down.name : mode,
+    },
+    // This was one switch for both.
+    Settings.skipEndings.key: ?skips,
+    ...values,
+  };
 }
 
 /// Loaded before the first frame (see `main.dart`), so that the app never
@@ -78,6 +97,16 @@ class PreferencesNotifier extends Notifier<AppPreferences> {
     await (database.delete(
       database.preferences,
     )..where((t) => t.key.like('${Settings.server('').key}%'))).go();
+    await reload();
+  }
+
+  /// Asks for each title again whether to keep the lists up to date with it.
+  Future<void> forgetUpdateAnswers() async {
+    final database = ref.read(databaseProvider);
+    final any = Settings.updatesOf(0).key.replaceFirst(RegExp(r'0$'), '%');
+    await (database.delete(
+      database.preferences,
+    )..where((t) => t.key.like(any))).go();
     await reload();
   }
 

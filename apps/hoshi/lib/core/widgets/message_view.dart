@@ -6,11 +6,17 @@ import 'package:source_api/source_api.dart';
 import 'package:tracker_api/tracker_api.dart';
 
 import '../backup/backup_service.dart';
+import '../net/offline.dart';
 import '../updates/update_service.dart';
 
 /// The words to show for any error. Unexpected ones stay generic here and go
 /// to the console in full.
 String errorMessage(Object error) {
+  final cause = switch (error) {
+    SourceException(:final cause) || TrackerException(:final cause) => cause,
+    _ => error,
+  };
+  if (cause is OfflineException) return offlineMessage;
   if (error is SourceException) return error.message;
   if (error is TrackerException) return error.message;
   if (error is UpdateException) return error.message;

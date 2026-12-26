@@ -1,20 +1,28 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:source_api/source_api.dart' show MediaType;
 
 import '../core/backup/kept_backups.dart';
 import '../core/downloads/download_notifier.dart';
 import '../core/downloads/downloads.dart';
+import '../core/library_repository.dart';
+import '../core/net/offline.dart';
 import '../core/preferences/preferences.dart';
 import '../core/releases/notifications.dart';
 import '../core/releases/releases.dart';
 import '../core/tracking/accounts.dart';
+import '../core/tracking/catalogue_providers.dart';
+import '../core/tracking/links.dart';
+import '../core/tracking/my_list.dart';
 import '../core/tracking/other_lists.dart';
 import '../core/tracking/progress_sync.dart';
 import '../core/tracking/sign_in_return.dart';
 import '../core/updates/updates.dart';
+import '../core/widgets/floating_sheet.dart';
 import '../core/widgets/message_view.dart';
 import '../core/widgets/motion.dart';
 import '../features/cast/tv_bar.dart';
@@ -23,6 +31,7 @@ import '../features/extensions/extension_updates.dart';
 import '../features/news/new_units_page.dart';
 import '../features/updates/update_sheet.dart';
 import 'dock.dart';
+import 'router.dart';
 import 'theme.dart';
 
 /// The frame around the main screens: the page, and the dock floating over it.
@@ -59,6 +68,8 @@ class _AppShellState extends ConsumerState<AppShell> {
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(onResume: _resumed);
+    HardwareKeyboard.instance.addHandler(_secret);
+    _router = ref.read(routerProvider)..routerDelegate.addListener(_question);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _resumed();
       final notifications = ref.read(notificationsProvider);
@@ -75,7 +86,56 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   void dispose() {
     _lifecycle.dispose();
+    _router.routerDelegate.removeListener(_question);
+    HardwareKeyboard.instance.removeHandler(_secret);
     super.dispose();
+  }
+
+  late final GoRouter _router;
+  var _asking = false;
+
+  /// Asks whether to keep the lists up to date with a title, but not on top of
+  /// what somebody is reading or watching.
+  void _question() {
+    if (_asking || ref.read(updateQuestionProvider) == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted || _asking) return;
+      final matches = _router.routerDelegate.currentConfiguration.matches;
+      final at = matches.lastOrNull?.matchedLocation ?? '';
+      if (at.startsWith('/read') || at.startsWith('/watch')) return;
+      final question = ref.read(updateQuestionProvider.notifier).take();
+      if (question == null) return;
+      _asking = true;
+      try {
+        final update = await askAboutUpdates(context, ref, question);
+        if (update == null || !mounted) return;
+        final sync = ref.read(progressSyncProvider);
+        await sync.answer(question, update: update);
+      } finally {
+        _asking = false;
+      }
+    });
+  }
+
+  /// Something for people with a keyboard.
+  final _typed = <LogicalKeyboardKey>[];
+  static const _code = [
+    ...[LogicalKeyboardKey.arrowUp, LogicalKeyboardKey.arrowUp],
+    ...[LogicalKeyboardKey.arrowDown, LogicalKeyboardKey.arrowDown],
+    ...[LogicalKeyboardKey.arrowLeft, LogicalKeyboardKey.arrowRight],
+    ...[LogicalKeyboardKey.arrowLeft, LogicalKeyboardKey.arrowRight],
+    ...[LogicalKeyboardKey.keyB, LogicalKeyboardKey.keyA],
+  ];
+
+  bool _secret(KeyEvent event) {
+    if (event is! KeyDownEvent) return false;
+    _typed.add(event.logicalKey);
+    if (_typed.length > _code.length) _typed.removeAt(0);
+    if (listEquals(_typed, _code)) {
+      _typed.clear();
+      _router.push(Routes.sky).ignore();
+    }
+    return false;
   }
 
   /// On phones the dock makes room while the person scrolls down a page.
@@ -128,6 +188,18 @@ class _AppShellState extends ConsumerState<AppShell> {
     showMessage(context, 'Press back again to exit', duration: _leaveWithin);
   }
 
+  /// Asks for what could not be had without a connection.
+  void _online() {
+    ref.read(progressSyncProvider).send().ignore();
+    for (final type in MediaType.values) {
+      if (ref.read(myListProvider(type)).hasError) {
+        ref.invalidate(myListProvider(type));
+      }
+      // Does nothing while nobody shows them.
+      ref.invalidate(shelvesProvider(type), asReload: true);
+    }
+  }
+
   /// Greets somebody who has just connected, however they did it.
   void _greet(AsyncValue<SignIn?>? before, AsyncValue<SignIn?> now) {
     final name = now.value?.account.name;
@@ -142,6 +214,10 @@ class _AppShellState extends ConsumerState<AppShell> {
       ref.listen(signInProvider(tracker.id), _greet);
     }
     ref
+      ..listen(updateQuestionProvider, (_, _) => _question())
+      ..listen(offlineProvider, (before, now) {
+        if ((before?.isOn ?? false) && !now.isOn) _online();
+      })
       ..listen(trackingNoticeProvider, (_, notice) {
         if (notice != null) showMessage(context, notice.text);
       })
@@ -200,8 +276,44 @@ class _AppShellState extends ConsumerState<AppShell> {
                     mainAxisSize: MainAxisSize.min,
                     spacing: 8,
                     children: [
-                      if (ref.setting(Settings.incognito))
-                        const _IncognitoPill(),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 8,
+                        children: [
+                          if (ref.watch(offlineProvider) case final offline
+                              when offline.isOn)
+                            _Pill(
+                              icon: Icons.cloud_off_rounded,
+                              text: offline == Offline.chosen
+                                  ? 'Offline'
+                                  : 'No connection',
+                              label: offline == Offline.chosen
+                                  ? 'Offline mode is on. Turn it off'
+                                  : 'There is no connection',
+                              onTap: offline == Offline.chosen
+                                  ? () {
+                                      ref
+                                          .change(Settings.offline, false)
+                                          .ignore();
+                                      showMessage(
+                                        context,
+                                        'Offline mode is off',
+                                      );
+                                    }
+                                  : null,
+                            ),
+                          if (ref.setting(Settings.incognito))
+                            _Pill(
+                              icon: Icons.visibility_off_rounded,
+                              text: 'Incognito',
+                              label: 'Incognito mode is on. Turn it off',
+                              onTap: () {
+                                ref.change(Settings.incognito, false).ignore();
+                                showMessage(context, 'Incognito mode is off');
+                              },
+                            ),
+                        ],
+                      ),
                       const TvBar(),
                       Dock(
                         index: widget.shell.currentIndex,
@@ -251,21 +363,75 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 }
 
-/// A reminder that nothing is being remembered. Tapping it ends that.
-class _IncognitoPill extends ConsumerWidget {
-  const _IncognitoPill();
+/// Somebody's answer to whether their lists should follow a title. Null when
+/// they gave none.
+Future<bool?> askAboutUpdates(
+  BuildContext context,
+  WidgetRef ref,
+  UpdateQuestion question,
+) async {
+  final link = question.link;
+  final title = await ref
+      .read(libraryRepositoryProvider)
+      .watchTitle(link.key)
+      .first;
+  if (!context.mounted) return null;
+  final manga = link.type == MediaType.manga;
+  return showFloatingSheet<bool>(
+    context,
+    title: 'Keep your list up to date?',
+    subtitle: title?.name,
+    icon: Icons.sync_rounded,
+    builder: (context) => Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
+        children: [
+          Text(
+            'You finished ${manga ? 'chapter' : 'episode'} '
+            '${question.progress}. Your answer counts for the next ones as '
+            'well.',
+          ),
+          const SizedBox(height: 6),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Yes, for this title'),
+          ),
+          OutlinedButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('No, never for this one'),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// A reminder that something is different from usual. Tapping it ends that,
+/// where it can be ended.
+class _Pill extends StatelessWidget {
+  const _Pill({
+    required this.icon,
+    required this.text,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String text;
+  final String label;
+  final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Entrance(
       child: Pressable(
-        label: 'Incognito mode is on. Turn it off',
+        label: label,
         radius: 17,
-        onTap: () {
-          ref.change(Settings.incognito, false);
-          showMessage(context, 'Incognito mode is off');
-        },
+        onTap: onTap ?? () {},
         child: Container(
           height: 34,
           padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -277,21 +443,18 @@ class _IncognitoPill extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             spacing: 8,
             children: [
-              Icon(
-                Icons.visibility_off_rounded,
-                size: 16,
-                color: colors.onInverseSurface,
-              ),
+              Icon(icon, size: 16, color: colors.onInverseSurface),
               Text(
-                'Incognito',
+                text,
                 style: Theme.of(context).textTheme.labelLarge
                     ?.copyWith(color: colors.onInverseSurface),
               ),
-              Icon(
-                Icons.close_rounded,
-                size: 16,
-                color: colors.onInverseSurface,
-              ),
+              if (onTap != null)
+                Icon(
+                  Icons.close_rounded,
+                  size: 16,
+                  color: colors.onInverseSurface,
+                ),
             ],
           ),
         ),

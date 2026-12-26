@@ -74,6 +74,7 @@ class CatalogMedia {
     this.cover,
     this.banner,
     this.format,
+    this.country,
     this.status,
     this.unitCount,
     this.volumeCount,
@@ -92,6 +93,9 @@ class CatalogMedia {
 
   /// Such as "TV", "Movie" or "One shot".
   final String? format;
+
+  /// The code of where it was made, such as "JP" or "KR".
+  final String? country;
   final AiringStatus? status;
 
   /// Episodes or chapters in total. Null while that is not known.

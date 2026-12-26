@@ -8,6 +8,7 @@ import 'package:hoshi/core/preferences/preferences.dart';
 import 'package:hoshi/core/sources/open_unit.dart';
 import 'package:hoshi/core/widgets/image_store.dart';
 import 'package:hoshi/features/reader/cropped_image.dart';
+import 'package:hoshi/features/reader/reader_look.dart';
 import 'package:hoshi/features/reader/tap_areas.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -33,21 +34,59 @@ void main() {
   });
 
   test('taps follow the direction and the settings', () {
-    String areas(ReadingMode mode, {bool tap = true, bool swap = false}) {
+    String areas(
+      ReaderDirection direction, {
+      ReaderLayout layout = ReaderLayout.paged,
+      bool tap = true,
+      bool swap = false,
+    }) {
       final preferences = const AppPreferences()
-          .having(Settings.readingMode, mode)
           .having(Settings.tapToTurn, tap)
           .having(Settings.swapTaps, swap);
       return [
-        for (final x in [.1, .5, .9]) tapAreaAt(x, preferences).name[0],
+        for (final x in [.1, .5, .9])
+          tapAreaAt(x, ReaderLook(layout, direction), preferences).name[0],
       ].join();
     }
 
-    expect(areas(ReadingMode.leftToRight), 'bmf');
-    expect(areas(ReadingMode.rightToLeft), 'fmb');
-    expect(areas(ReadingMode.rightToLeft, swap: true), 'bmf');
-    expect(areas(ReadingMode.rightToLeft, tap: false), 'mmm');
-    expect(areas(ReadingMode.vertical), 'mmm');
+    const left = ReaderDirection.rightToLeft;
+    expect(areas(ReaderDirection.leftToRight), 'bmf');
+    expect(areas(ReaderDirection.down), 'bmf');
+    expect(areas(left), 'fmb');
+    expect(areas(left, layout: ReaderLayout.flowing), 'fmb');
+    expect(areas(left, swap: true), 'bmf');
+    expect(areas(left, tap: false), 'mmm');
+    expect(areas(ReaderDirection.down, layout: ReaderLayout.strip), 'mmm');
+  });
+
+  test('what was one setting before is kept', () {
+    AppPreferences of(Map<String, String> values) =>
+        AppPreferences(renewed(values));
+    expect(ReaderLook.of(of({'readingMode': 'vertical'})), ReaderLook.webtoon);
+    expect(
+      ReaderLook.of(of({'readingMode': 'leftToRight'})),
+      const ReaderLook(ReaderLayout.paged, ReaderDirection.leftToRight),
+    );
+    // Only until something else is chosen.
+    expect(
+      of({'readingMode': 'vertical', 'reader.layout': 'flowing'})
+          .get(Settings.readerLayout),
+      ReaderLayout.flowing,
+    );
+    expect(of({'player.skipIntros': 'true'}).get(Settings.skipEndings), isTrue);
+    expect(of({}).get(Settings.skipEndings), isFalse);
+  });
+
+  test('a title can open in its own way', () {
+    const title = (sourceId: 's', entryId: '/a', type: MediaType.manga);
+    const look = ReaderLook(ReaderLayout.flowing, ReaderDirection.up);
+    const none = AppPreferences();
+    expect(ownLook(none, title), isNull);
+    final set = none.having(settingOfLook(title), look.encode());
+    expect(ownLook(set, title), look);
+    expect(ownLook(set.having(settingOfLook(title), ''), title), isNull);
+    expect(isStripShaped(1.45), isFalse);
+    expect(isStripShaped(4), isTrue);
   });
 
   test('the next chapter can skip what is finished or double', () {

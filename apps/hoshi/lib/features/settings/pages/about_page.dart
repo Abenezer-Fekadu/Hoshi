@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,10 +8,11 @@ import '../../../app/router.dart';
 import '../../../core/preferences/preferences.dart';
 import '../../../core/updates/updates.dart';
 import '../../../core/widgets/floating_sheet.dart';
+import '../../../core/widgets/motion.dart';
+import '../../about/words.dart';
+import '../../about/words_page.dart';
 import '../../updates/version_tile.dart';
 import '../settings_widgets.dart';
-
-const _sourceCode = 'https://github.com/Abenezer-Fekadu/Hoshi';
 
 class AboutPage extends ConsumerWidget {
   const AboutPage({super.key});
@@ -25,24 +27,7 @@ class AboutPage extends ConsumerWidget {
       title: 'About',
       children: [
         const SizedBox(height: 12),
-        Container(
-          width: 92,
-          height: 92,
-          decoration: ShapeDecoration(
-            color: theme.colorScheme.primary,
-            shape: const StarBorder(
-              points: 8,
-              innerRadiusRatio: .82,
-              pointRounding: .5,
-              valleyRounding: .5,
-            ),
-          ),
-          child: Icon(
-            Icons.star_rounded,
-            size: 48,
-            color: theme.colorScheme.onPrimary,
-          ),
-        ),
+        const _Star(),
         const SizedBox(height: 16),
         Text('Hoshi', style: theme.textTheme.headlineMedium),
         Text(
@@ -64,19 +49,33 @@ class AboutPage extends ConsumerWidget {
         SettingsSection('Help', [
           LinkRow('How does this work?', onTap: () => _explain(context)),
           LinkRow(
+            AboutTopic.questions.title,
+            subtitle: 'When something does not do what you expect',
+            onTap: () => context.push(Routes.about(AboutTopic.questions)),
+          ),
+          LinkRow(
             'Report a problem',
             subtitle: 'Opens GitHub',
             icon: Icons.open_in_new_rounded,
-            onTap: () => open('$_sourceCode/issues'),
+            onTap: () => open('$sourceCode/issues'),
           ),
         ]),
         SettingsSection(
           'Behind the app',
           [
+            for (final topic in const [
+              AboutTopic.developer,
+              AboutTopic.privacy,
+              AboutTopic.disclaimer,
+            ])
+              LinkRow(
+                topic.title,
+                onTap: () => context.push(Routes.about(topic)),
+              ),
             LinkRow(
               'Source code',
               icon: Icons.open_in_new_rounded,
-              onTap: () => open(_sourceCode),
+              onTap: () => open(sourceCode),
             ),
             LinkRow(
               'Open source licences',
@@ -128,4 +127,53 @@ class AboutPage extends ConsumerWidget {
       ),
     ),
   );
+}
+
+/// The sign of the app. There is more to it.
+class _Star extends StatefulWidget {
+  const _Star();
+
+  @override
+  State<_Star> createState() => _StarState();
+}
+
+class _StarState extends State<_Star> {
+  static const _needed = 7;
+
+  var _taps = 0;
+
+  void _tap() {
+    HapticFeedback.selectionClick().ignore();
+    setState(() => _taps++);
+    if (_taps % _needed == 0) context.push(Routes.sky).ignore();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return ExcludeSemantics(
+      child: GestureDetector(
+        onTap: _tap,
+        child: AnimatedRotation(
+          turns: _taps / 8,
+          duration: Motion.of(context, Motion.glide),
+          curve: Motion.spring,
+          child: Container(
+            width: 92,
+            height: 92,
+            decoration: ShapeDecoration(
+              color: colors.primary,
+              shape: const StarBorder(
+                points: 8,
+                innerRadiusRatio: .82,
+                pointRounding: .5,
+                valleyRounding: .5,
+              ),
+            ),
+            child: Icon(Icons.star_rounded, size: 48, color: colors.onPrimary),
+          ),
+        ),
+      ),
+    );
+  }
 }

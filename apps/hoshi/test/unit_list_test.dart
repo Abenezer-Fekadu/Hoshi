@@ -4,6 +4,7 @@ import 'package:hoshi/app/theme.dart';
 import 'package:hoshi/core/downloads/downloads.dart';
 import 'package:hoshi/core/library_repository.dart';
 import 'package:hoshi/core/preferences/preferences.dart';
+import 'package:hoshi/core/sources/episode_facts.dart';
 import 'package:hoshi/core/sources/source_providers.dart';
 import 'package:hoshi/features/details/unit_list.dart';
 import 'package:material_ui/material_ui.dart';
@@ -65,6 +66,9 @@ void main() {
           initialPreferencesProvider.overrideWithValue(preferences),
           progressProvider.overrideWith((_, _) => Stream.value(const {})),
           titleDownloadsProvider.overrideWith((_, _) => Stream.value(const {})),
+          episodeKindsProvider.overrideWith(
+            (_, _) async => const EpisodeKinds(filler: {2}),
+          ),
           bookmarksProvider.overrideWith((_, _) => Stream.value(const {'2'})),
         ],
         child: MaterialApp(

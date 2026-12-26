@@ -6,12 +6,13 @@ import 'package:source_api/json.dart';
 import 'package:source_api/source_api.dart' show MediaType, RemoteFile;
 
 import '../catalogue.dart';
+import '../community.dart';
 import '../exceptions.dart';
 import '../media.dart';
 import '../tracker.dart';
 
 /// https://myanimelist.net/apiconfig/references/api/v2
-class MyAnimeList implements Tracker {
+class MyAnimeList implements Tracker, Profiles {
   /// MyAnimeList says little about a title, so [catalogue] describes the ones
   /// on a list.
   MyAnimeList(
@@ -112,17 +113,47 @@ class MyAnimeList implements Tracker {
   // The list
 
   @override
-  Future<Account> account(String token) => _send(
+  Future<Account> account(String token) =>
+      _send('GET', _at(_api, ['users', '@me']), _account, token: token);
+
+  static Account _account(Json json) => Account(
+    id: _int(json, 'id'),
+    name: json.string('name'),
+    avatar: switch (json.httpUriOrNull('picture')) {
+      null => null,
+      final url => RemoteFile(url),
+    },
+  );
+
+  /// It tells only about the person who is signed in, and counts no manga.
+  @override
+  Future<Profile> profile(String token, {int? id}) => _send(
     'GET',
-    _at(_api, ['users', '@me']),
-    (json) => Account(
-      id: _int(json, 'id'),
-      name: json.string('name'),
-      avatar: switch (json.httpUriOrNull('picture')) {
+    _at(_api, ['users', '@me'], {'fields': 'anime_statistics,joined_at'}),
+    (json) {
+      final counted = switch (json['anime_statistics']) {
         null => null,
-        final url => RemoteFile(url),
-      },
-    ),
+        final value => asJson(value, 'statistics'),
+      };
+      final mean = counted?.numberOrNull('mean_score') ?? 0;
+      final name = json.string('name');
+      return Profile(
+        account: _account(json),
+        link: Uri.https('myanimelist.net', '/profile/$name'),
+        since: DateTime.tryParse(json.stringOrNull('joined_at') ?? ''),
+        anime: counted == null
+            ? null
+            : ProfileFigures(
+                titles: counted.numberOrNull('num_items')?.round() ?? 0,
+                units: counted.numberOrNull('num_episodes')?.round() ?? 0,
+                minutes: switch (counted.numberOrNull('num_days_watched')) {
+                  null => null,
+                  final days => (days * 24 * 60).round(),
+                },
+                meanScore: mean == 0 ? null : mean * 10,
+              ),
+      );
+    },
     token: token,
   );
 

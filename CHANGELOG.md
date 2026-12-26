@@ -3,6 +3,34 @@
 Each version's part of this file becomes its release notes, in the app and on
 GitHub. Write for the people who use the app.
 
+## 0.10.0
+
+- **Profiles and stories.** Tap your picture on Home for your profile: numbers,
+  favourite genres and titles, and who you follow. What people you follow at AniList did
+  in the last two days shows as stories on Home. You can like a story or open its title.
+  MyAnimeList has no stories, so there you only see your own numbers.
+- **Offline mode**, from Settings. Hoshi then only uses what is on this device. It
+  also goes offline by itself on a phone without a connection, shows what you
+  downloaded, and updates your list once you are back.
+- **Skip without asking**: openings, endings, recaps and filler episodes, each with its
+  own switch under Settings → Player. Filler and recap episodes are marked in the
+  list. AniSkip and Jikan know where they are, though not for every anime.
+- **A new reader.** Choose layout and direction from pictures. New are two pages side
+  by side, cutting off empty borders, turning wide pages, pulling past the end for the
+  next chapter, volume buttons, opening a page by holding it, a slider at the side, and
+  webtoons that open as a long strip by themselves. A title can have a look of its own.
+- **Your downloads, where you want them.** Settings → Downloads shows where they are and
+  how much space is left. Move them to another folder or memory card, in folders named
+  after the title and chapter.
+- **Use your download manager** for episodes, such as 1DM, ADM or Seal on Android.
+- **Lock Hoshi with a PIN**, with your fingerprint in its place if you like.
+- **The next extension is asked by itself** when one does not have a title, or has
+  nothing to open. Switch it off under Settings → Extensions.
+- **When something counts as finished** is up to you: choose the percentage for episodes
+  and chapters. Hoshi can also ask for each title before it updates your list.
+- **Questions and answers, a privacy policy, a disclaimer and a page about the
+  developer**, under Settings → About. And a few things you have to find yourself.
+
 ## 0.9.0
 
 - **A calendar**, from the top of Home. See which episodes and chapters come in the

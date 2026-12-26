@@ -18,6 +18,7 @@ import '../../core/widgets/page_header.dart';
 import '../../core/widgets/remote_image.dart';
 import '../settings/settings_topic.dart';
 import 'download_button.dart';
+import 'download_place.dart';
 import 'download_queue.dart';
 
 enum _View { queue, kept }
@@ -133,6 +134,10 @@ class _Kept extends StatelessWidget {
     return ListView(
       padding: EdgeInsets.only(bottom: BottomClearance.of(context)),
       children: [
+        const Padding(
+          padding: EdgeInsets.fromLTRB(gutter, 0, gutter, 10),
+          child: Card(child: DownloadPlaceCard()),
+        ),
         for (final (index, group) in groups.values.indexed)
           Entrance(
             key: ValueKey(group.first.title.key),

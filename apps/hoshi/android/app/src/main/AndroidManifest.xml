@@ -125,5 +125,13 @@
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
         </intent>
+        <!-- Apps that can download episodes; see Storage.kt. -->
+        <package android:name="idm.internet.download.manager.plus"/>
+        <package android:name="idm.internet.download.manager"/>
+        <package android:name="idm.internet.download.manager.adm.lite"/>
+        <package android:name="com.dv.adm"/>
+        <package android:name="com.dv.adm.pay"/>
+        <package android:name="org.freedownloadmanager.fdm"/>
+        <package android:name="com.junkfood.seal"/>
     </queries>
 </manifest>
