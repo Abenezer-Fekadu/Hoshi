@@ -10,7 +10,9 @@ import 'package:hoshi/core/providers.dart';
 import 'package:hoshi/core/sources/extension_service.dart';
 import 'package:hoshi/core/sources/source_providers.dart';
 import 'package:hoshi/features/extensions/extension_providers.dart';
+import 'package:hoshi/features/extensions/extension_widgets.dart';
 import 'package:hoshi/features/extensions/extensions_page.dart';
+import 'package:hoshi/features/extensions/language_sheet.dart';
 import 'package:hoshi/features/extensions/repository_actions.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart';
@@ -187,5 +189,114 @@ void main() {
       page('http://localhost:8080/extensions/index.json'),
       'http://localhost:8080/extensions/index.json',
     );
+  });
+
+  testWidgets('builds only what is in view of a large repository', (
+    tester,
+  ) async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final listings = [
+      for (var i = 0; i < 3000; i++)
+        ExtensionListing(
+          manifest: SourceManifest.fromJson({
+            'id': 'e$i',
+            'name': 'Number $i',
+            'version': 1,
+            'apiVersion': sourceApiVersion,
+            'language': 'en',
+            'types': [i.isEven ? 'manga' : 'anime'],
+            'hosts': <String>[],
+          }),
+          scriptUrl: Uri.parse('https://example.com/a.js'),
+          sha256: '',
+        ),
+    ];
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(database),
+          installedExtensionsProvider.overrideWith((ref) => Stream.value([])),
+          repositoriesProvider.overrideWith(
+            (ref) => Stream.value([
+              const Repository(url: 'r', name: 'One'),
+              const Repository(url: 'q', name: 'Two'),
+            ]),
+          ),
+          repositoryIndexProvider.overrideWith(
+            (ref, url) => RepositoryIndex(
+              url: Uri.parse(url),
+              name: url,
+              extensions: listings,
+            ),
+          ),
+        ],
+        child: const MaterialApp(home: Scaffold(body: ExtensionsPage())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Not installed 6000'), findsOneWidget);
+    expect(
+      find.byType(ExtensionTile, skipOffstage: false).evaluate().length,
+      lessThan(20),
+    );
+
+    await tester.tap(find.text('Anime'));
+    await tester.pumpAndSettle();
+    expect(find.text('Not installed 3000'), findsOneWidget);
+    expect(find.text('Number 0'), findsNothing);
+    expect(find.text('Local sources'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'number 2999');
+    await tester.pumpAndSettle();
+    expect(find.text('Number 2999'), findsWidgets);
+    expect(find.text('Number 0'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'zzz');
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Nothing here fits what you are looking for.',
+        skipOffstage: false,
+      ),
+      findsWidgets,
+    );
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('a long list of languages begins short', (tester) async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    String? chosen;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(database)],
+        child: MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () async => chosen = await pickLanguage(
+                  context,
+                  title: 'In',
+                  languages: 'en fr de es it pt ja ko zh ru'.split(' '),
+                  current: 'en',
+                ),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Show 5 more'), findsOneWidget);
+    expect(find.text(languageName('ja')), findsNothing);
+    await tester.enterText(find.byType(TextField), languageName('ja'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, languageName('ja')));
+    await tester.pumpAndSettle();
+    expect(chosen, 'ja');
+    expect(fewLanguages(['en', 'fr', 'de', 'es']), contains('and 2 more'));
   });
 }

@@ -115,7 +115,12 @@ void main() {
     await tester.tap(find.text('Install'));
     await tester.pumpAndSettle();
     expect(find.text('Install Moon?'), findsOneWidget);
-    expect(find.widgetWithText(ChoiceChip, 'Français'), findsWidgets);
+    await tester.tap(find.text('Language to use'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Français').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Install Moon?'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'Français'), findsOneWidget);
     await close(tester);
   });
 }

@@ -11,6 +11,7 @@ import '../../core/sources/extension_service.dart';
 import '../../core/widgets/floating_sheet.dart';
 import '../../core/widgets/message_view.dart';
 import 'extension_providers.dart';
+import 'language_sheet.dart';
 
 /// "Anime and manga"
 String typesLabel(SourceManifest manifest) {
@@ -241,7 +242,7 @@ class ExtensionFacts extends StatelessWidget {
         manifest.languages.length > 1 ? 'Languages' : 'Language',
         switch (manifest.languages) {
           [] => languageName(manifest.language),
-          final several => several.map(languageName).join(', '),
+          final several => fewLanguages(several),
         },
       ),
       ('Version', '${manifest.version}'),
@@ -381,17 +382,25 @@ class _InstallQuestionState extends State<_InstallQuestion> {
           if (manifest.description != null) Text(manifest.description!),
           ExtensionFacts(manifest),
           if (manifest.languages.length > 1)
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final code in manifest.languages)
-                  ChoiceChip(
-                    label: Text(languageName(code)),
-                    selected: code == _language,
-                    onSelected: (_) => setState(() => _language = code),
-                  ),
-              ],
+            Card(
+              margin: EdgeInsets.zero,
+              child: ListTile(
+                leading: const Icon(Icons.translate_rounded),
+                title: Text(languageName(_language ?? manifest.language)),
+                subtitle: const Text('Language to use'),
+                trailing: const Icon(Icons.expand_more_rounded),
+                onTap: () async {
+                  final chosen = await pickLanguage(
+                    context,
+                    title: '${manifest.name} in',
+                    languages: mineFirst(manifest.languages, [?_language]),
+                    current: _language,
+                  );
+                  if (chosen != null && mounted) {
+                    setState(() => _language = chosen);
+                  }
+                },
+              ),
             ),
           HostList(HostPolicy.forManifest(manifest, const {})),
         ],

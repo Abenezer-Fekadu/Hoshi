@@ -111,6 +111,10 @@ abstract final class Routes {
   /// Browses the extensions themselves, without the catalogue.
   static const sources = '/sources';
 
+  /// Looks for [words] inside all extensions, or waits for them if empty.
+  static String findInside([String words = '']) =>
+      Uri(path: sources, queryParameters: {'find': words}).toString();
+
   /// Titles in the catalogue, by words and filters.
   static String search({String? genre, bool filters = false}) => Uri(
     path: '/search',
@@ -423,7 +427,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: Routes.sources,
-        pageBuilder: (context, state) => _page(state, const BrowsePage()),
+        pageBuilder: (context, state) =>
+            _page(state, BrowsePage(query: state.uri.queryParameters['find'])),
       ),
       GoRoute(
         path: '/web',

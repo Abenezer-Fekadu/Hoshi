@@ -17,6 +17,11 @@ GitHub. Write for the people who use the app.
   statistics and lists.
 - **Choose your languages**, put your extensions **in your order**, and narrow the list to
   what is installed, needs an update or is not installed, one or several at a time.
+- **Extensions stays quick** with thousands of them, where it froze or closed the app before.
+- **Extensions has two searches**: one finds an extension, the other finds a title inside all of
+  them. The second asks a few at a time and says how far it is. You can also show only those for
+  anime or for manga.
+- **Languages are a short list** with a search, no longer a page full of them.
 - **Repositories** can be copied, opened and deleted, from their list or next to their name.
 - **My files** is now called **Local sources**.
 - The page of a source opens inside Hoshi even if the site does not encrypt it. An open

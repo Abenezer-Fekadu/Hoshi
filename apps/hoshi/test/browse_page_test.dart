@@ -6,6 +6,7 @@ import 'package:hoshi/core/providers.dart';
 import 'package:hoshi/core/sources/extension_service.dart';
 import 'package:hoshi/core/sources/source_providers.dart';
 import 'package:hoshi/features/browse/browse_page.dart';
+import 'package:hoshi/features/browse/everywhere_view.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart';
 
@@ -17,6 +18,11 @@ class FakeSource implements MediaSource {
   bool healthy = true;
   List<SourceFilter> offered = const [];
   FilterChoices? asked;
+  int searches = 0;
+
+  /// How many searches run now, in all sources, and the most there were.
+  static int running = 0;
+  static int most = 0;
 
   @override
   Future<MediaPage> browse(
@@ -48,8 +54,15 @@ class FakeSource implements MediaSource {
     FilterChoices filters = const FilterChoices.none(),
   }) async {
     asked = filters;
+    searches++;
+    if (++running > most) most = running;
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    running--;
+    if (query == 'broken') throw SourceException('$name is down');
     return MediaPage(
       entries: [
+        if (query == 'owl' && name.endsWith('7'))
+          MediaEntry(id: 'o', type: type, title: 'Owl of $name'),
         if (filters['genre'].contains('drama'))
           MediaEntry(id: 'd', type: type, title: 'A drama'),
       ],
@@ -176,5 +189,38 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
     expect(find.text('No results for “zzz”'), findsOneWidget);
+  });
+
+  testWidgets('searches many extensions a few at a time', (tester) async {
+    final sources = {for (var i = 0; i < 60; i++) 's$i': FakeSource('s$i')};
+    await open(tester, sources);
+    Future<void> find_(String words) async {
+      await tester.enterText(find.byType(TextField), words);
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+    }
+
+    FakeSource.most = 0;
+    await find_('owl');
+    expect(find.text('Found in 6 of 60 extensions'), findsOneWidget);
+    expect(find.text('Owl of s7'), findsOneWidget);
+    expect(FakeSource.most, 4);
+    // Scrolling there and back asks nobody again.
+    await tester.scrollUntilVisible(
+      find.textContaining('and 46 more.'),
+      400,
+      scrollable: find
+          .descendant(
+            of: find.byType(EverywhereView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('and 46 more.'), findsOneWidget);
+    expect(sources.values.every((s) => s.searches == 1), isTrue);
+
+    await find_('broken');
+    expect(find.text('55 more did not answer.'), findsOneWidget);
   });
 }

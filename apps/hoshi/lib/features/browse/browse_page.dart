@@ -18,22 +18,27 @@ import '../../core/widgets/message_view.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/page_header.dart';
 import '../../core/widgets/title_tile.dart';
+import '../extensions/language_sheet.dart';
 import '../extensions/open_link.dart';
 import '../lists/list_picker.dart';
+import 'everywhere_view.dart';
 import 'feed.dart';
 import 'source_filters.dart';
 
 /// Popular, latest and search, for one source or for all of them at once.
 class BrowsePage extends ConsumerStatefulWidget {
-  const BrowsePage({super.key});
+  const BrowsePage({super.key, this.query});
+
+  /// Words to begin with. Empty begins in the search field.
+  final String? query;
 
   @override
   ConsumerState<BrowsePage> createState() => _BrowsePageState();
 }
 
 class _BrowsePageState extends ConsumerState<BrowsePage> {
-  final _search = TextEditingController();
-  var _query = '';
+  late final _search = TextEditingController(text: widget.query);
+  late var _query = widget.query?.trim() ?? '';
   var _listing = SourceListing.popular;
 
   /// Null means all sources.
@@ -67,7 +72,7 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
         child: Column(
           children: [
             const PageHeader(
-              title: 'Sources',
+              title: 'Titles',
               back: true,
               trailing: MediaTypeSwitch(),
             ),
@@ -102,6 +107,25 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
           child: const Text('Get extensions'),
         ),
       );
+
+  Future<void> _chooseSource(
+    List<InstalledExtension> sources,
+    String? selected,
+  ) async {
+    final chosen = await pickFromList(
+      context,
+      title: 'Look in',
+      icon: Icons.extension_rounded,
+      hint: 'Find an extension',
+      names: {
+        '': 'All of them',
+        for (final source in sources) source.id: source.manifest.name,
+      },
+      current: selected ?? '',
+    );
+    if (chosen == null || !mounted) return;
+    setState(() => _sourceId = chosen.isEmpty ? null : chosen);
+  }
 
   Widget _content(
     BuildContext context,
@@ -140,11 +164,15 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
             valueListenable: _search,
             builder: (context, value, _) => TextField(
               controller: _search,
+              autofocus: widget.query?.isEmpty ?? false,
               onSubmitted: _submit,
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
-                hintText: 'Search ${type.name}',
-                prefixIcon: const Icon(Icons.search_rounded),
+                hintText: selected == null
+                    ? 'Find ${type.name} in ${sources.length} extensions'
+                    : 'Find ${type.name} in '
+                          '${sources.firstWhere((s) => s.id == selected).manifest.name}',
+                prefixIcon: const Icon(Icons.travel_explore_rounded),
                 suffixIcon: value.text.isEmpty
                     ? null
                     : IconButton(
@@ -213,19 +241,35 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
               if (sources.length > 1) ...[
                 if (!searching || filters.isNotEmpty)
                   const SizedBox(height: 24, child: VerticalDivider(width: 9)),
-                ChoiceChip(
-                  label: const Text('All sources'),
-                  showCheckmark: false,
-                  selected: selected == null,
-                  onSelected: (_) => setState(() => _sourceId = null),
-                ),
-                for (final source in sources)
+                // A button for each would be a long way to scroll.
+                if (sources.length > 5)
+                  ActionChip(
+                    avatar: const Icon(Icons.expand_more_rounded, size: 18),
+                    label: Text(
+                      sources
+                              .where((s) => s.id == selected)
+                              .firstOrNull
+                              ?.manifest
+                              .name ??
+                          'All ${sources.length} extensions',
+                    ),
+                    onPressed: () => _chooseSource(sources, selected),
+                  )
+                else ...[
                   ChoiceChip(
-                    label: Text(source.manifest.name),
+                    label: const Text('All extensions'),
                     showCheckmark: false,
-                    selected: selected == source.id,
-                    onSelected: (_) => setState(() => _sourceId = source.id),
+                    selected: selected == null,
+                    onSelected: (_) => setState(() => _sourceId = null),
                   ),
+                  for (final source in sources)
+                    ChoiceChip(
+                      label: Text(source.manifest.name),
+                      showCheckmark: false,
+                      selected: selected == source.id,
+                      onSelected: (_) => setState(() => _sourceId = source.id),
+                    ),
+                ],
               ],
             ],
           ),
@@ -234,20 +278,27 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
           child: FadeSwitcher(
             child: selected != null
                 ? _FeedGrid(keyFor(selected), key: ValueKey(keyFor(selected)))
-                : ListView(
-                    key: ValueKey((type, _listing, _query)),
+                : _query.isNotEmpty
+                ? EverywhereView(
+                    (query: _query, type: type),
+                    key: ValueKey((type, _query)),
+                    onShowAll: (id) => setState(() => _sourceId = id),
+                  )
+                : ListView.builder(
+                    key: ValueKey((type, _listing)),
                     padding: EdgeInsets.only(
                       bottom: BottomClearance.of(context),
                     ),
-                    children: [
-                      for (final source in sources)
-                        _FeedShelf(
-                          keyFor(source.id),
-                          name: source.manifest.name,
-                          onShowAll: () =>
-                              setState(() => _sourceId = source.id),
-                        ),
-                    ],
+                    itemCount: sources.length,
+                    itemBuilder: (_, index) {
+                      final source = sources[index];
+                      return _FeedShelf(
+                        keyFor(source.id),
+                        key: ValueKey(source.id),
+                        name: source.manifest.name,
+                        onShowAll: () => setState(() => _sourceId = source.id),
+                      );
+                    },
                   ),
           ),
         ),
@@ -256,7 +307,7 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
   }
 }
 
-TitleTile _tile(BuildContext context, String sourceId, MediaEntry entry) {
+TitleTile sourceTile(BuildContext context, String sourceId, MediaEntry entry) {
   final key = (sourceId: sourceId, entryId: entry.id, type: entry.type);
   final flight = CoverFlight(
     from: 'browse',
@@ -314,7 +365,7 @@ class _FeedGrid extends ConsumerWidget {
               TitleGrid(
                 count: feed.entries.length,
                 itemBuilder: (index) =>
-                    _tile(context, feedKey.sourceId, feed.entries[index]),
+                    sourceTile(context, feedKey.sourceId, feed.entries[index]),
               ),
               if (feed.nextPage != null)
                 SliverToBoxAdapter(
@@ -335,17 +386,34 @@ class _FeedGrid extends ConsumerWidget {
   }
 }
 
-/// The start of one source's list, for the "All sources" view. One source
+/// The start of one source's list, for the "All extensions" view. One source
 /// failing does not affect the others.
-class _FeedShelf extends ConsumerWidget {
-  const _FeedShelf(this.feedKey, {required this.name, required this.onShowAll});
+class _FeedShelf extends ConsumerStatefulWidget {
+  const _FeedShelf(
+    this.feedKey, {
+    super.key,
+    required this.name,
+    required this.onShowAll,
+  });
 
   final FeedKey feedKey;
   final String name;
   final VoidCallback onShowAll;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_FeedShelf> createState() => _FeedShelfState();
+}
+
+class _FeedShelfState extends ConsumerState<_FeedShelf>
+    with AutomaticKeepAliveClientMixin {
+  /// Its site is not asked again each time it comes back into view.
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final _FeedShelf(:feedKey, :name, :onShowAll) = widget;
     final feed = ref.watch(feedProvider(feedKey));
     return Column(
       children: [
@@ -365,7 +433,7 @@ class _FeedShelf extends ConsumerWidget {
           AsyncValue(value: Feed(:final entries)) => TitleShelf(
             count: entries.length,
             itemBuilder: (index) =>
-                _tile(context, feedKey.sourceId, entries[index]),
+                sourceTile(context, feedKey.sourceId, entries[index]),
           ),
           _ => const Padding(
             padding: EdgeInsets.symmetric(horizontal: gutter),

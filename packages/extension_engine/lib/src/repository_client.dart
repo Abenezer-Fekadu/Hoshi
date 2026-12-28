@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:isolate';
 
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
@@ -80,8 +81,12 @@ class RepositoryClient {
 
   Future<RepositoryIndex> fetchIndex(Uri url) async {
     final body = await _get(url);
+    RepositoryIndex read() =>
+        RepositoryIndex.fromJson(url, jsonDecode(utf8.decode(body)));
     try {
-      return RepositoryIndex.fromJson(url, jsonDecode(utf8.decode(body)));
+      // Large ones have thousands of pictures in them. The app would stand
+      // still while it reads those.
+      return body.length < 50000 ? read() : await Isolate.run(read);
     } on FormatException catch (error) {
       throw SourceException(
         'That address is not a Hoshi extension repository.',
