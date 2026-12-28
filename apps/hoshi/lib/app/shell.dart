@@ -98,7 +98,10 @@ class _AppShellState extends ConsumerState<AppShell> {
     super.initState();
     _lifecycle = AppLifecycleListener(onResume: _resumed);
     HardwareKeyboard.instance.addHandler(_secret);
-    _router = ref.read(routerProvider)..routerDelegate.addListener(_question);
+    _router = ref.read(routerProvider);
+    _router.routerDelegate
+      ..addListener(_question)
+      ..addListener(_untuck);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _resumed();
       final notifications = ref.read(notificationsProvider);
@@ -116,12 +119,23 @@ class _AppShellState extends ConsumerState<AppShell> {
   void dispose() {
     _lifecycle.dispose();
     _trimming?.cancel();
-    _router.routerDelegate.removeListener(_question);
+    _router.routerDelegate
+      ..removeListener(_question)
+      ..removeListener(_untuck);
     HardwareKeyboard.instance.removeHandler(_secret);
     super.dispose();
   }
 
   late final GoRouter _router;
+
+  /// Another page may be too short to bring the dock back by scrolling.
+  void _untuck() {
+    if (!_tucked) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _tucked = false);
+    });
+  }
+
   var _asking = false;
 
   /// Asks whether to keep the lists up to date with a title, but not on top of

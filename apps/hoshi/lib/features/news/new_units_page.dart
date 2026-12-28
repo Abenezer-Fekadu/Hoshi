@@ -39,15 +39,15 @@ class UpdatesButton extends ConsumerWidget {
   }
 }
 
-enum _View { latest, calendar, news }
+enum _View { news, latest, calendar }
 
-/// Episodes and chapters that came out lately, a calendar of them, and what
-/// was announced.
+/// What was announced, episodes and chapters that came out lately, and a
+/// calendar of them.
 class NewUnitsPage extends ConsumerStatefulWidget {
-  const NewUnitsPage({super.key, this.notices = false});
+  const NewUnitsPage({super.key, this.latest = false});
 
-  /// Whether to begin with the announcements.
-  final bool notices;
+  /// Whether to begin with the episodes and chapters.
+  final bool latest;
 
   @override
   ConsumerState<NewUnitsPage> createState() => _NewUnitsPageState();
@@ -63,7 +63,7 @@ class _NewUnitsPageState extends ConsumerState<NewUnitsPage> {
   /// been seen.
   var _wasAway = false;
 
-  late var _view = widget.notices ? _View.news : _View.latest;
+  late var _view = widget.latest ? _View.latest : _View.news;
   MediaType? _type;
 
   @override
@@ -162,9 +162,9 @@ class _NewUnitsPageState extends ConsumerState<NewUnitsPage> {
               alignment: Alignment.centerLeft,
               child: PillSwitch(
                 options: {
+                  _View.news: label('News', _freshNotices.length),
                   _View.latest: label('Latest', _fresh.length),
                   _View.calendar: 'Calendar',
-                  _View.news: label('News', _freshNotices.length),
                 },
                 optionWidth: 112,
                 value: _view,
@@ -174,13 +174,13 @@ class _NewUnitsPageState extends ConsumerState<NewUnitsPage> {
           ),
           Expanded(
             child: switch (_view) {
+              _View.news => NoticeList(fresh: _freshNotices),
               _View.latest => _latest(value),
               _View.calendar => CalendarView(
                 span: Settings.updatesSpan,
                 mine: true,
                 onRefresh: () => checkNow(context, ref),
               ),
-              _View.news => NoticeList(fresh: _freshNotices),
             },
           ),
         ],
@@ -400,9 +400,9 @@ String notificationRoute(String payload) {
         entryId: Uri.decodeComponent(entry),
         type: MediaType.parse(type),
       )),
-      [noticesPayload] => Routes.newsOf(notices: true),
+      [noticesPayload] => Routes.news,
       [downloadsPayload] => Routes.downloads,
-      _ => Routes.news,
+      _ => Routes.latest,
     };
   } on FormatException {
     return Routes.news;

@@ -5,6 +5,7 @@ import 'package:source_api/source_api.dart';
 import '../../app/router.dart';
 import '../../core/library_repository.dart';
 import '../../core/widgets/card_carousel.dart';
+import '../../core/widgets/page_header.dart';
 import '../history/history_page.dart' show progressLabel;
 
 /// Whatever is unfinished on this device, to pick it up with one tap.
@@ -15,10 +16,24 @@ class ContinueCarousel extends StatelessWidget {
   final ValueChanged<int> onFocused;
 
   @override
-  Widget build(BuildContext context) => CardCarousel(
-    count: items.length,
-    onFocused: onFocused,
-    itemBuilder: (index, drift) => _card(context, items[index], drift),
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      SectionTitle(
+        items.first.title.type == MediaType.manga
+            ? 'Continue reading'
+            : 'Continue watching',
+        trailing: TextButton(
+          onPressed: () => context.go(Routes.history),
+          child: const Text('History'),
+        ),
+      ),
+      CardCarousel(
+        count: items.length,
+        onFocused: onFocused,
+        itemBuilder: (index, drift) => _card(context, items[index], drift),
+      ),
+    ],
   );
 
   Widget _card(BuildContext context, HistoryItem item, double drift) {

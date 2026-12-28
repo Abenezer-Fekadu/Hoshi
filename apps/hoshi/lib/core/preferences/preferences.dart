@@ -28,7 +28,19 @@ class AppPreferences {
 
   AppPreferences having<T extends Object>(Setting<T> setting, T value) =>
       AppPreferences({..._values, setting.key: setting.encode(value)});
+
+  /// Whether to leave no trace of what is opened from an extension, because of
+  /// incognito mode or because the person said so about that one.
+  bool isPrivate(String sourceId) =>
+      get(Settings.incognito) ||
+      idsIn(get(Settings.privateExtensions)).contains(sourceId);
 }
+
+/// What is in a setting that holds several, such as [Settings.extensionOrder].
+List<String> idsIn(String text) => [
+  for (final id in text.split(','))
+    if (id.isNotEmpty) id,
+];
 
 /// See `PlayerStorage`.
 const playerKeyPrefix = 'lumen:';

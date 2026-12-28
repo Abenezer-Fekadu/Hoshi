@@ -2,6 +2,8 @@ import 'package:source_api/source_api.dart';
 
 import '../../core/database/database.dart';
 import '../../core/tracking/tracked.dart';
+import '../settings/settings_widgets.dart' show plainNumber;
+import 'next_unit.dart';
 import 'unit_view.dart';
 
 /// The units that [view] shows, in its order.
@@ -40,6 +42,45 @@ List<MediaUnit> arrangeUnits(
     });
   }
   return view.newestFirst ? shown.reversed.toList() : shown;
+}
+
+/// What to download when somebody asks for the [most] next ones of [units]:
+/// from their place on, without those that are there or were finished.
+/// [downloads] has what is on this device or on its way.
+///
+/// A chapter that several groups translated is taken once.
+List<MediaUnit> unitsToDownload(
+  List<MediaUnit> units, {
+  required Map<String, UnitProgress> progress,
+  required Map<String, Download> downloads,
+  Tracked tracked = nothingTracked,
+  int? most,
+  bool duplicates = true,
+}) {
+  final place = placeIn(units, progress, tracked: tracked);
+  final numbers = {
+    for (final unit in units)
+      if (downloads.containsKey(unit.id)) unit.number,
+  };
+  final wanted = [
+    for (final unit in units.skip(place))
+      if (!downloads.containsKey(unit.id) &&
+          !isFinished(unit, progress[unit.id], tracked) &&
+          (duplicates || unit.number == null || numbers.add(unit.number)))
+        unit,
+  ];
+  return most == null ? wanted : wanted.take(most).toList();
+}
+
+/// "Chapter 6 to 10", or the title of a single one.
+String spanOf(MediaType type, List<MediaUnit> units) {
+  if (units.length == 1) return units.single.title;
+  final (first, last) = (units.first, units.last);
+  if (first.number == null || last.number == null) {
+    return '${first.title} to ${last.title}';
+  }
+  final word = type == MediaType.manga ? 'Chapter' : 'Episode';
+  return '$word ${plainNumber(first.number!)} to ${plainNumber(last.number!)}';
 }
 
 /// The rows for [units], which are in the order of [view].

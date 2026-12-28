@@ -9,7 +9,7 @@ const localSourceId = '@files';
 
 const localManifest = SourceManifest(
   id: localSourceId,
-  name: 'Files on this device',
+  name: 'Local source',
   version: 1,
   apiVersion: sourceApiVersion,
   language: 'all',

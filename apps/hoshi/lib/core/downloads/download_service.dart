@@ -143,7 +143,7 @@ class DownloadService {
     final preferences = _preferences();
     final most = preferences.get(Settings.downloadAhead).round();
     // Downloads would tell what was opened.
-    if (most == 0 || preferences.get(Settings.incognito)) return;
+    if (most == 0 || preferences.isPrivate(key.sourceId)) return;
     final index = details.units.indexWhere((unit) => unit.id == from.id);
     if (index < 0) return;
     await add(
@@ -306,7 +306,7 @@ class DownloadService {
         id: key.entryId,
         type: key.type,
         title: title.name,
-        cover: title.cover,
+        cover: await cover(key) ?? title.cover,
       ),
       units: [
         for (final row in rows)
@@ -383,6 +383,7 @@ class DownloadService {
       final files = row.type == MediaType.manga
           ? await _savePages(row, job, source, folder)
           : await _saveVideo(row, job, source, folder);
+      await _keepCover(row.titleKey, folder.parent);
       var bytes = 0;
       await for (final file in folder.list()) {
         if (file is File) bytes += await file.length();
@@ -725,10 +726,86 @@ class DownloadService {
     return Directory(p.join(root.path, name)).create(recursive: true);
   }
 
-  /// Removes the folder of a title once nothing is in it any more.
-  Future<void> _leaveNoEmpty(Directory folder) async {
-    if (p.equals(folder.path, (await _root()).path)) return;
+  /// The cover goes next to the chapters, where other apps look for it too.
+  static const _coverName = 'cover.jpg';
+
+  /// Saves the cover of a title in its [folder], to have it without a
+  /// connection. A download is worth having without one.
+  Future<void> _keepCover(TitleKey key, Directory folder) async {
     try {
+      if (p.equals(folder.path, (await _root()).path)) return;
+      final file = File(p.join(folder.path, _coverName));
+      if (await file.exists()) return;
+      final cover = (await _library.watchTitle(key).first)?.cover;
+      if (cover == null || !cover.url.scheme.startsWith('http')) return;
+      final response = await _client
+          .get(cover.url, headers: cover.headers)
+          .timeout(_patience);
+      if (response.statusCode != 200 ||
+          response.bodyBytes.isEmpty ||
+          _isText(response.headers)) {
+        return;
+      }
+      if (await folder.exists()) await file.writeAsBytes(response.bodyBytes);
+    } on Object catch (error) {
+      debugPrint('No cover: $error');
+    }
+  }
+
+  /// Gets the covers of what was downloaded before they were kept.
+  Future<void> keepCovers() async {
+    if (!await _mayUseNetwork()) return;
+    final rows =
+        await (_db.select(_db.downloads)..where(
+              (t) =>
+                  t.state.equalsValue(DownloadState.done) &
+                  t.folder.isNotNull(),
+            ))
+            .get();
+    final folders = {
+      for (final row in rows) row.titleKey: (await _folder(row)).parent,
+    };
+    for (final MapEntry(:key, :value) in folders.entries) {
+      if (_closed) return;
+      await _keepCover(key, value);
+    }
+  }
+
+  /// The cover of a title as far as it is on this device: the one that was
+  /// kept or, for a manga without one, its first page.
+  Future<RemoteFile?> cover(TitleKey key) async {
+    final rows =
+        await (_db.select(_db.downloads)..where(
+              (t) => _isOf(t, key) & t.state.equalsValue(DownloadState.done),
+            ))
+            .get();
+    for (final row in rows) {
+      if (row.folder == null) continue;
+      final folder = (await _folder(row)).parent;
+      final file = File(p.join(folder.path, _coverName));
+      if (await file.exists()) return RemoteFile(file.uri);
+    }
+    if ((await _library.watchTitle(key).first)?.cover != null) return null;
+    rows.sort(byNumber);
+    return rows.isEmpty ? null : pictureOf(rows.first);
+  }
+
+  /// The first page of a chapter on this device.
+  Future<RemoteFile?> pictureOf(Download row) async =>
+      row.type != MediaType.manga
+      ? null
+      : (await pages((sourceId: row.sourceId, unitId: row.unitId)))
+            ?.firstOrNull;
+
+  /// Removes the folder of a title once nothing but its cover is in it.
+  Future<void> _leaveNoEmpty(Directory folder, {Directory? root}) async {
+    if (p.equals(folder.path, (root ?? await _root()).path)) return;
+    try {
+      final left = await folder.list().toList();
+      if (left case [final File file]
+          when p.basename(file.path) == _coverName) {
+        await file.delete();
+      }
       // Only works for empty folders.
       await folder.delete();
     } on FileSystemException {
@@ -780,14 +857,16 @@ class DownloadService {
             throw FileSystemException('Not all of it was copied', copy.path);
           }
         }
+        final cover = File(p.join(folder.parent.path, _coverName));
+        if (row.folder != null && await cover.exists()) {
+          await cover.copy(p.join(target.parent.path, _coverName));
+        }
         moved.add(folder);
       }
       await use();
       for (final folder in moved) {
         await folder.delete(recursive: true);
-        if (!p.equals(folder.parent.path, from.path)) {
-          await folder.parent.delete().then<void>((_) {}, onError: (_) {});
-        }
+        await _leaveNoEmpty(folder.parent, root: from);
       }
     } finally {
       moving.value = null;

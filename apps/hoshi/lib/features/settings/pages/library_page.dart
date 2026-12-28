@@ -85,7 +85,7 @@ class LibraryPage extends ConsumerWidget {
               'poster.',
         ),
         SettingsSection(
-          'My files',
+          'Local sources',
           [
             LinkRow(
               'Manga on this device',

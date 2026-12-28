@@ -12,13 +12,10 @@ import '../../core/widgets/floating.dart';
 import '../../core/widgets/message_view.dart';
 import '../extensions/open_link.dart';
 
-/// Whether this device can show [url] inside the app. The system refuses what
-/// is not encrypted there, except from this device itself.
+/// Whether this device can show [url] inside the app.
 bool showsInside(Uri url) =>
     WebViewPlatform.instance != null &&
-    (url.isScheme('https') ||
-        (url.isScheme('http') &&
-            const {'localhost', '127.0.0.1', '10.0.2.2'}.contains(url.host)));
+    (url.isScheme('https') || url.isScheme('http'));
 
 /// Opens a page in the app, or in the browser where that does not work.
 Future<void> openWebPage(
@@ -110,6 +107,9 @@ class _WebPageState extends ConsumerState<WebPage> {
     _set(() => _error = null);
     _web.reload().ignore();
   }
+
+  void _openInBrowser() =>
+      launchUrl(_at, mode: LaunchMode.externalApplication).ignore();
 
   Future<void> _forget() async {
     await WebViewCookieManager().clearCookies();
@@ -209,9 +209,20 @@ class _WebPageState extends ConsumerState<WebPage> {
                         icon: Icons.cloud_off_rounded,
                         title: 'This page did not open',
                         message: _error!.description,
-                        action: FilledButton(
-                          onPressed: _reload,
-                          child: const Text('Try again'),
+                        action: Wrap(
+                          spacing: 10,
+                          runSpacing: 10,
+                          alignment: WrapAlignment.center,
+                          children: [
+                            OutlinedButton(
+                              onPressed: _openInBrowser,
+                              child: const Text('Open in the browser'),
+                            ),
+                            FilledButton(
+                              onPressed: _reload,
+                              child: const Text('Try again'),
+                            ),
+                          ],
                         ),
                       ),
               ),
@@ -232,8 +243,7 @@ class _WebPageState extends ConsumerState<WebPage> {
         child: const Text('Find this title in Hoshi'),
       ),
       PopupMenuItem(
-        value: () =>
-            launchUrl(_at, mode: LaunchMode.externalApplication).ignore(),
+        value: _openInBrowser,
         child: const Text('Open in the browser'),
       ),
       PopupMenuItem(

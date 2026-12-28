@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart' show MediaType, RemoteFile;
 import 'package:tracker_api/tracker_api.dart';
 
+import '../../app/card_style.dart';
 import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../core/database/database.dart' show NewUnit, catalogueId;
@@ -13,6 +14,7 @@ import '../../core/releases/calendar.dart';
 import '../../core/releases/releases.dart';
 import '../../core/tracking/catalogue_providers.dart';
 import '../../core/tracking/my_list.dart';
+import '../../core/widgets/card_carousel.dart' show FeatureCard;
 import '../../core/widgets/cover_flight.dart';
 import '../../core/widgets/floating.dart';
 import '../../core/widgets/message_view.dart';
@@ -757,68 +759,117 @@ class _Row extends ConsumerWidget {
         onLongPress: media == null
             ? null
             : () => editListEntry(context, ref, media, item.name),
-        child: Card(
+        radius: cornerRadius,
+        child: ClipRRect(
+          borderRadius: context.corner(cornerRadius),
           child: SizedBox(
-            height: 88,
-            child: Row(
+            height: 112,
+            child: Stack(
+              fit: StackFit.expand,
               children: [
-                SizedBox(
-                  width: 68,
-                  child: Center(
-                    child: Text(
-                      time,
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: out ? colors.onSurfaceVariant : colors.primary,
-                      ),
-                    ),
-                  ),
-                ),
+                _Backdrop(item),
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: CoverImage(
-                    cover: item.cover,
-                    title: item.name,
-                    radius: 12,
-                    heroTag: flight.tag,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
+                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: out
+                              ? FeatureCard.text.withValues(alpha: .18)
+                              : colors.primary,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          time,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: out ? FeatureCard.text : colors.onPrimary,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      const Spacer(),
                       Text(
                         item.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: FeatureCard.text,
+                        ),
                       ),
-                      Text(
-                        item.label,
+                      Text.rich(
+                        TextSpan(
+                          text: item.label,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                          children: [
+                            if (state.isNotEmpty)
+                              TextSpan(
+                                text: '  $state',
+                                style: TextStyle(
+                                  color: FeatureCard.mutedText,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                          ],
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                      if (state.isNotEmpty)
-                        Text(
-                          state,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: FeatureCard.text,
                         ),
+                      ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 12),
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The picture of a title behind its card: the wide one if there is one, else
+/// the upper part of the cover, where the faces are. Dark in every theme, so
+/// that white text can be read on it.
+class _Backdrop extends StatelessWidget {
+  const _Backdrop(this.item);
+
+  final _Item item;
+
+  @override
+  Widget build(BuildContext context) {
+    final banner = item.media?.banner;
+    final picture = banner ?? item.cover;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const ColoredBox(color: Color(0xFF14171E)),
+        if (picture != null)
+          Image(
+            image: remoteImageProvider(picture),
+            fit: BoxFit.cover,
+            alignment: banner == null
+                ? const Alignment(0, -.5)
+                : Alignment.center,
+            errorBuilder: (_, _, _) => CoverWash(cover: item.cover),
+          ),
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.bottomLeft,
+              end: Alignment.topRight,
+              colors: [Color(0xF20B0D12), Color(0xA60B0D12), Color(0x260B0D12)],
+              stops: [0, .5, 1],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

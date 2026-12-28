@@ -177,7 +177,9 @@ class _ItemState extends ConsumerState<_Item> {
               SizedBox(
                 height: 84,
                 child: CoverImage(
-                  cover: title.cover,
+                  cover:
+                      ref.watch(keptCoverProvider(title.key)).value ??
+                      title.cover,
                   title: title.name,
                   radius: 14,
                 ),

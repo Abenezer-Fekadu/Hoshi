@@ -9,11 +9,30 @@ import '../local/local_source.dart';
 import '../log/app_log.dart';
 import '../net/names.dart';
 import '../net/offline.dart';
+import '../preferences/preferences.dart';
 import 'extension_service.dart';
 
-final installedExtensionsProvider = StreamProvider<List<InstalledExtension>>(
-  (ref) => ref.watch(extensionServiceProvider).watchInstalled(),
-);
+/// Everything that is installed, in the person's order.
+final installedExtensionsProvider = StreamProvider<List<InstalledExtension>>((
+  ref,
+) {
+  final order = ref.watch(
+    preferencesProvider.select((p) => p.get(Settings.extensionOrder)),
+  );
+  return ref
+      .watch(extensionServiceProvider)
+      .watchInstalled()
+      .map((installed) => inOrder(installed, idsIn(order)));
+});
+
+/// [installed] as [ids] has them. New ones come last.
+List<InstalledExtension> inOrder(
+  List<InstalledExtension> installed,
+  List<String> ids,
+) {
+  final byId = {for (final extension in installed) extension.id: extension};
+  return [for (final id in ids) ?byId.remove(id), ...byId.values];
+}
 
 /// One installed extension, or null. Changes only when that extension does.
 final installedExtensionProvider =

@@ -35,7 +35,7 @@ class HistoryItem {
 final libraryRepositoryProvider = Provider<LibraryRepository>(
   (ref) => LibraryRepository(
     ref.watch(databaseProvider),
-    isPrivate: () => ref.read(preferencesProvider).get(Settings.incognito),
+    isPrivate: (key) => ref.read(preferencesProvider).isPrivate(key.sourceId),
     onFinished: (key, unit) =>
         ref.read(progressSyncProvider).finished(key, unit),
   ),
@@ -75,8 +75,8 @@ class LibraryRepository {
   /// Called the first time an episode or chapter is finished.
   final void Function(TitleKey key, MediaUnit unit)? onFinished;
 
-  /// Whether nothing is to be remembered right now.
-  final bool Function()? isPrivate;
+  /// Whether nothing is to be remembered of a title right now.
+  final bool Function(TitleKey key)? isPrivate;
 
   Stream<List<SavedTitle>> watchLibrary(MediaType type) =>
       (_db.select(_db.titles)
@@ -161,7 +161,7 @@ class LibraryRepository {
     required bool completed,
     bool asked = false,
   }) async {
-    if (!asked && (isPrivate?.call() ?? false)) return;
+    if (!asked && (isPrivate?.call(key) ?? false)) return;
     final first = await _db.transaction(() async {
       await remember(key, entry);
       final previous =

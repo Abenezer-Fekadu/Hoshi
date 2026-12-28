@@ -8,6 +8,7 @@ import '../../../app/router.dart';
 import '../../../core/preferences/preferences.dart';
 import '../../../core/sources/source_providers.dart';
 import '../../../core/tracking/source_match.dart';
+import '../../extensions/arrange_extensions.dart';
 import '../../extensions/extension_providers.dart';
 import '../../extensions/language_sheet.dart';
 import '../../extensions/repositories_sheet.dart';
@@ -74,6 +75,12 @@ class ExtensionSettingsPage extends ConsumerWidget {
                 : '${installed.length} on this device',
             onTap: () => context.go(Routes.extensions),
           ),
+          if (installed.length > 1)
+            LinkRow(
+              'Order',
+              subtitle: installed.map((e) => e.manifest.name).join(', '),
+              onTap: () => arrangeExtensions(context),
+            ),
           LinkRow(
             'Repositories',
             subtitle: repositories.isEmpty
@@ -91,7 +98,9 @@ class ExtensionSettingsPage extends ConsumerWidget {
           const ToggleRow(
             Settings.showAdult,
             'Show extensions for adults',
-            subtitle: 'Those that say they are not for children',
+            subtitle:
+                'Those that say they are 18+. Those with some of it are always '
+                'listed, and say so',
           ),
         ]),
       ],

@@ -220,7 +220,7 @@ class _HomeState extends ConsumerState<_Home> {
                           if (type == MediaType.manga)
                             OutlinedButton(
                               onPressed: () => context.push(Routes.files),
-                              child: const Text('Your files'),
+                              child: const Text('Local sources'),
                             ),
                         ],
                       ),

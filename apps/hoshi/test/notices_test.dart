@@ -131,7 +131,7 @@ void main() {
   });
 
   test('notifications lead to their pages', () {
-    expect(notificationRoute(noticesPayload), '/new?show=notices');
+    expect(notificationRoute(noticesPayload), '/new');
     expect(notificationRoute(downloadsPayload), contains('downloads'));
   });
 

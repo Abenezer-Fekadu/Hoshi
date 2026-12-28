@@ -43,7 +43,7 @@ void main() {
     final finished = <String>[];
     final library = LibraryRepository(
       database,
-      isPrivate: () => private,
+      isPrivate: (_) => private,
       onFinished: (_, unit) => finished.add(unit.id),
     );
     const key = (sourceId: 's', entryId: '/a', type: MediaType.manga);

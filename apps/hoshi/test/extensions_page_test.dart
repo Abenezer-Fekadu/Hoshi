@@ -1,12 +1,19 @@
+import 'dart:convert';
+
 import 'package:drift/native.dart';
+import 'package:extension_engine/extension_engine.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hoshi/core/database/database.dart';
+import 'package:hoshi/core/preferences/preferences.dart';
 import 'package:hoshi/core/providers.dart';
+import 'package:hoshi/core/sources/extension_service.dart';
 import 'package:hoshi/core/sources/source_providers.dart';
 import 'package:hoshi/features/extensions/extension_providers.dart';
 import 'package:hoshi/features/extensions/extensions_page.dart';
+import 'package:hoshi/features/extensions/repository_actions.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:source_api/source_api.dart';
 
 void main() {
   testWidgets('own files can be reached before there is any extension', (
@@ -26,6 +33,159 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Add a repository to begin'), findsOneWidget);
-    expect(find.text('My files'), findsOneWidget);
+    expect(find.text('Local sources'), findsOneWidget);
+  });
+
+  testWidgets('narrows the list, and marks what is private or for adults', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(500, 1600)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    SourceManifest manifest(
+      String id, {
+      int version = 1,
+      String language = 'en',
+      String? content,
+    }) => SourceManifest.fromJson({
+      'id': id,
+      'name': id.toUpperCase(),
+      'version': version,
+      'apiVersion': sourceApiVersion,
+      'language': language,
+      'types': ['manga'],
+      'hosts': <String>[],
+      'content': ?content,
+    });
+    InstalledExtension installed(SourceManifest manifest) => InstalledExtension(
+      Extension(
+        id: manifest.id,
+        manifest: jsonEncode(manifest.raw),
+        script: '',
+        repositoryUrl: 'r',
+        enabled: true,
+        settings: '{}',
+      ),
+    );
+    ExtensionListing listing(SourceManifest manifest) => ExtensionListing(
+      manifest: manifest,
+      scriptUrl: Uri.parse('https://example.com/a.js'),
+      sha256: '',
+    );
+    final container = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(database),
+        installedExtensionsProvider.overrideWith(
+          (ref) => Stream.value([
+            installed(manifest('one')),
+            installed(manifest('two', content: 'mixed')),
+          ]),
+        ),
+        repositoriesProvider.overrideWith(
+          (ref) => Stream.value([const Repository(url: 'r', name: 'Repo')]),
+        ),
+        repositoryIndexProvider.overrideWith(
+          (ref, url) => RepositoryIndex(
+            url: Uri.parse(url),
+            name: 'Repo',
+            extensions: [
+              listing(manifest('one', version: 2)),
+              listing(manifest('english')),
+              listing(manifest('french', language: 'fr')),
+              listing(manifest('grown', content: 'adult')),
+            ],
+          ),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: Scaffold(body: ExtensionsPage())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Installed 2'), findsOneWidget);
+    expect(find.text('Needs update 1'), findsOneWidget);
+    expect(find.text('Not installed 2'), findsOneWidget);
+    expect(find.text('Some 18+'), findsOneWidget);
+    expect(find.text('GROWN'), findsNothing);
+
+    await tester.tap(find.text('Needs update 1'));
+    await tester.pumpAndSettle();
+    expect(find.text('ONE'), findsOneWidget);
+    expect(find.text('TWO'), findsNothing);
+    expect(find.text('ENGLISH'), findsNothing);
+
+    // Two at once.
+    await tester.tap(find.text('Not installed 2'));
+    await tester.pumpAndSettle();
+    expect(find.text('ONE'), findsOneWidget);
+    expect(find.text('ENGLISH'), findsOneWidget);
+    expect(find.text('FRENCH'), findsOneWidget);
+
+    final preferences = container.read(preferencesProvider.notifier);
+    await preferences.set(Settings.extensionLanguages, 'fr');
+    await preferences.set(Settings.privateExtensions, 'one');
+    await tester.pumpAndSettle();
+    expect(find.text('ENGLISH'), findsNothing);
+    expect(find.text('FRENCH'), findsOneWidget);
+    expect(find.text('Not installed 1'), findsOneWidget);
+    expect(find.byIcon(Icons.visibility_off_rounded), findsOneWidget);
+    expect(container.read(preferencesProvider).isPrivate('one'), isTrue);
+    expect(container.read(preferencesProvider).isPrivate('two'), isFalse);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  test('keeps the order of the person, with new ones last', () {
+    InstalledExtension extension(String id) => InstalledExtension(
+      Extension(
+        id: id,
+        manifest: jsonEncode({
+          'id': id,
+          'name': id,
+          'version': 1,
+          'apiVersion': 1,
+          'language': 'en',
+          'types': ['manga'],
+          'hosts': <String>[],
+        }),
+        script: '',
+        repositoryUrl: 'r',
+        enabled: true,
+        settings: '{}',
+      ),
+    );
+    final all = [
+      for (final id in ['a', 'b', 'c']) extension(id),
+    ];
+    expect(inOrder(all, ['c', 'gone', 'a']).map((e) => e.id), ['c', 'a', 'b']);
+    expect(inOrder(all, const []).map((e) => e.id), ['a', 'b', 'c']);
+  });
+
+  test('knows the page of a repository', () {
+    String page(String address) => '${repositoryPage(address)}';
+    expect(
+      page('https://raw.githubusercontent.com/some/thing/main/index.json'),
+      'https://github.com/some/thing',
+    );
+    expect(
+      page('https://github.com/some/thing/raw/repo/index.json'),
+      'https://github.com/some/thing',
+    );
+    expect(
+      page('https://some.github.io/thing/index.json'),
+      'https://github.com/some/thing',
+    );
+    expect(
+      page('http://localhost:8080/extensions/index.json'),
+      'http://localhost:8080/extensions/index.json',
+    );
   });
 }

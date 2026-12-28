@@ -5,8 +5,9 @@
       "manifest": {
         "id": "archive",
         "name": "Internet Archive",
-        "version": 3,
+        "version": 4,
         "changes": {
+          "4": "Says who its titles are for.",
           "3": "Has a picture of its own.",
           "2": "Choose the language of comics with the new language button."
         },
@@ -20,6 +21,7 @@
           "anime",
           "manga"
         ],
+        "content": "everyone",
         "description": "Early animation and comics from archive.org: the curated cartoon collection, and works published up to 1930.",
         "author": "Hoshi",
         "icon": "館",
@@ -97,8 +99,9 @@
       "manifest": {
         "id": "peppercarrot",
         "name": "Pepper&Carrot",
-        "version": 3,
+        "version": 4,
         "changes": {
+          "4": "Says who its titles are for.",
           "3": "Has a picture of its own.",
           "2": "The language is now chosen with the new language button."
         },
@@ -115,6 +118,7 @@
         "types": [
           "manga"
         ],
+        "content": "everyone",
         "description": "The open webcomic by David Revoy about a young witch and her cat. Published under CC BY 4.0.",
         "author": "Hoshi",
         "icon": "P",
@@ -132,8 +136,9 @@
       "manifest": {
         "id": "tsukimi",
         "name": "Tsukimi",
-        "version": 5,
+        "version": 6,
         "changes": {
+          "6": "Says who its titles are for.",
           "5": "Has a picture of its own.",
           "4": "Genres and status to filter by, and links open from the search.",
           "2": "Now in English, French and Spanish, with a choice of servers. The quality is chosen in the player.",
@@ -150,6 +155,7 @@
           "anime",
           "manga"
         ],
+        "content": "everyone",
         "description": "The practice site that ships with Hoshi. Original art, made to be scraped.",
         "author": "Hoshi",
         "icon": "月",

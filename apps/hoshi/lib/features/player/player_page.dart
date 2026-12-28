@@ -183,7 +183,7 @@ class _PlayerState extends ConsumerState<_Player> {
       swipeBrightness: swipe,
       swipeVolume: swipe,
       background: preferences.get(Settings.playInBackground),
-      incognito: preferences.get(Settings.incognito),
+      incognito: preferences.isPrivate(widget.open.key.sourceId),
       rememberPosition: false,
       rememberHistory: false,
       // On computers the button is ours, because it has to resize the window.

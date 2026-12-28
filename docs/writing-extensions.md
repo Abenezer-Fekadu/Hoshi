@@ -57,7 +57,7 @@ tools/try_extension.sh example "words to search for"
 | --- | --- |
 | `browse` | The popular and the latest titles |
 | `search` | Takes over from `browse` whatever it does not say itself |
-| `details` | The page of a title. `units` are its episodes or chapters |
+| `details` | The page of a title. `units` are its episodes or chapters, the first one first. A list with the newest first is turned around |
 | `pages` | The images of a chapter |
 | `servers` | The places an episode can be watched, if there are several |
 | `streams` | The videos of an episode: qualities and subtitles |
@@ -238,8 +238,9 @@ read it. There is no `fetch`, `document` or `window`.
   `toggle` and `select`. Languages and qualities do not belong there. With
   `"secret": true`, a `text` is hidden while it is typed and left out of backups.
   Use that for keys and passwords.
-- `adult` marks an extension that is not for children. Only people who ask for
-  those see it.
+- `content` says who the titles are for: `"everyone"`, `"mixed"` when some are 18+, or
+  `"adult"`. Only people who ask for the last kind see it. Add `"adult": true` to it for
+  versions of Hoshi before 0.14.
 
 ## Publish it
 

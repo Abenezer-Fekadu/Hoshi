@@ -1,8 +1,9 @@
 {
   "id": "archive",
   "name": "Internet Archive",
-  "version": 3,
+  "version": 4,
   "changes": {
+    "4": "Says who its titles are for.",
     "3": "Has a picture of its own.",
     "2": "Choose the language of comics with the new language button."
   },
@@ -10,6 +11,7 @@
   "language": "all",
   "languages": ["en", "all"],
   "types": ["anime", "manga"],
+  "content": "everyone",
   "description": "Early animation and comics from archive.org: the curated cartoon collection, and works published up to 1930.",
   "author": "Hoshi",
   "icon": "館",

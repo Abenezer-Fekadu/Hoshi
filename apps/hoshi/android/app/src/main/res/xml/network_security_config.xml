@@ -1,10 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Videos must come over HTTPS, except from this device and, in the emulator,
-     the computer it runs on. That is where the practice site is. -->
+<!-- Everything that is Hoshi's own goes over HTTPS. The sites of extensions do
+     not always: some send phones to a page without it. The page in the app says
+     so with an open lock. -->
 <network-security-config>
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="false">localhost</domain>
-        <domain includeSubdomains="false">127.0.0.1</domain>
-        <domain includeSubdomains="false">10.0.2.2</domain>
-    </domain-config>
+    <base-config cleartextTrafficPermitted="true" />
 </network-security-config>

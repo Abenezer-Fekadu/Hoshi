@@ -18,7 +18,6 @@ import '../../core/widgets/motion.dart';
 import '../../core/widgets/page_header.dart';
 import '../../core/widgets/remote_image.dart';
 import '../settings/settings_topic.dart';
-import 'download_button.dart';
 import 'download_place.dart';
 import 'download_queue.dart';
 
@@ -174,6 +173,28 @@ class _Title extends ConsumerStatefulWidget {
 class _TitleState extends ConsumerState<_Title> {
   var _open = false;
 
+  /// Ids of what is about to be deleted. Holding one begins with it.
+  final _picked = <String>{};
+
+  Future<void> _delete(List<Download> rows, String what) async {
+    final service = ref.read(downloadServiceProvider);
+    final size = formatBytes(rows.fold(0, (sum, row) => sum + row.bytes));
+    if (!await confirm(
+      context,
+      title: rows.length == 1
+          ? 'Delete this download?'
+          : 'Delete these downloads?',
+      message: '$what. That frees $size, and your place is kept.',
+      action: 'Delete',
+      icon: Icons.delete_rounded,
+      danger: true,
+    )) {
+      return;
+    }
+    if (mounted) setState(_picked.clear);
+    await service.remove(rows);
+  }
+
   @override
   Widget build(BuildContext context) {
     final title = widget.items.first.title;
@@ -183,6 +204,10 @@ class _TitleState extends ConsumerState<_Title> {
     final unit = title.type == MediaType.manga ? 'chapter' : 'episode';
     final count = '${rows.length} $unit${rows.length == 1 ? '' : 's'}';
     final bytes = rows.fold(0, (sum, row) => sum + row.bytes);
+    final picked = [
+      for (final row in rows)
+        if (_picked.contains(row.unitId)) row,
+    ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(gutter, 0, gutter, 10),
       child: Card(
@@ -201,7 +226,9 @@ class _TitleState extends ConsumerState<_Title> {
                       Padding(
                         padding: const EdgeInsets.all(8),
                         child: CoverImage(
-                          cover: title.cover,
+                          cover:
+                              ref.watch(keptCoverProvider(title.key)).value ??
+                              title.cover,
                           title: title.name,
                           radius: 14,
                         ),
@@ -229,21 +256,8 @@ class _TitleState extends ConsumerState<_Title> {
                         tooltip: 'Delete all of ${title.name}',
                         icon: const Icon(Icons.delete_outline_rounded),
                         color: colors.onSurfaceVariant,
-                        onPressed: () async {
-                          final service = ref.read(downloadServiceProvider);
-                          if (await confirm(
-                            context,
-                            title: 'Delete these downloads?',
-                            message:
-                                '$count of ${title.name}. '
-                                'Your place in them is kept.',
-                            action: 'Delete',
-                            icon: Icons.delete_rounded,
-                            danger: true,
-                          )) {
-                            await service.remove(rows);
-                          }
-                        },
+                        onPressed: () =>
+                            _delete(rows, '$count of ${title.name}'),
                       ),
                       AnimatedRotation(
                         turns: open ? .5 : 0,
@@ -255,8 +269,49 @@ class _TitleState extends ConsumerState<_Title> {
                   ),
                 ),
               ),
+              if (open && picked.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+                  child: Row(
+                    children: [
+                      TextButton(
+                        onPressed: () => setState(_picked.clear),
+                        child: const Text('Cancel'),
+                      ),
+                      TextButton(
+                        onPressed: () => setState(
+                          () => _picked.addAll(rows.map((row) => row.unitId)),
+                        ),
+                        child: const Text('All'),
+                      ),
+                      const Spacer(),
+                      FilledButton.icon(
+                        onPressed: () => _delete(
+                          picked,
+                          picked.length == 1
+                              ? picked.single.unitTitle
+                              : '${picked.length} ${unit}s of ${title.name}',
+                        ),
+                        icon: const Icon(Icons.delete_rounded, size: 20),
+                        label: Text('Delete ${picked.length}'),
+                      ),
+                    ],
+                  ),
+                ),
               if (open)
-                for (final row in rows) _Unit(row),
+                for (final row in rows)
+                  _Unit(
+                    row,
+                    picked: picked.isEmpty
+                        ? null
+                        : _picked.contains(row.unitId),
+                    onPick: () => setState(
+                      () => _picked.remove(row.unitId)
+                          ? null
+                          : _picked.add(row.unitId),
+                    ),
+                    onDelete: () => _delete([row], row.unitTitle),
+                  ),
             ],
           ),
         ),
@@ -265,20 +320,60 @@ class _TitleState extends ConsumerState<_Title> {
   }
 }
 
-class _Unit extends StatelessWidget {
-  const _Unit(this.row);
+class _Unit extends ConsumerWidget {
+  const _Unit(
+    this.row, {
+    required this.picked,
+    required this.onPick,
+    required this.onDelete,
+  });
 
   final Download row;
 
+  /// Null while nothing is being picked.
+  final bool? picked;
+  final VoidCallback onPick;
+  final VoidCallback onDelete;
+
   @override
-  Widget build(BuildContext context) => ListTile(
-    contentPadding: const EdgeInsets.only(left: 16, right: 6),
-    title: Text(row.unitTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-    subtitle: Text(
-      formatBytes(row.bytes),
-      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-    ),
-    trailing: DownloadButton(row),
-    onTap: () => context.push(Routes.unit(row.titleKey, row.unitId)),
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = Theme.of(context).colorScheme;
+    final picture = ref.watch(unitPictureProvider(row)).value;
+    return ListTile(
+      contentPadding: const EdgeInsets.only(left: 16, right: 6),
+      selected: picked ?? false,
+      leading: row.type == MediaType.manga
+          ? SizedBox(
+              width: 36,
+              height: 50,
+              child: CoverImage(
+                cover: picture,
+                title: row.unitTitle,
+                radius: 8,
+              ),
+            )
+          : const SizedBox(
+              width: 36,
+              child: Icon(Icons.play_circle_outline_rounded),
+            ),
+      title: Text(row.unitTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(
+        formatBytes(row.bytes),
+        style: TextStyle(color: colors.onSurfaceVariant),
+      ),
+      trailing: switch (picked) {
+        null => IconButton(
+          tooltip: 'Delete ${row.unitTitle}',
+          icon: const Icon(Icons.delete_outline_rounded),
+          color: colors.onSurfaceVariant,
+          onPressed: onDelete,
+        ),
+        final picked => Checkbox(value: picked, onChanged: (_) => onPick()),
+      },
+      onLongPress: onPick,
+      onTap: picked != null
+          ? onPick
+          : () => context.push(Routes.unit(row.titleKey, row.unitId)),
+    );
+  }
 }

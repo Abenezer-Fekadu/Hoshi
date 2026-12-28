@@ -137,6 +137,7 @@ class ExtensionTile extends StatelessWidget {
     this.trailing,
     this.onTap,
     this.dimmed = false,
+    this.isPrivate = false,
     this.language,
   });
 
@@ -148,6 +149,9 @@ class ExtensionTile extends StatelessWidget {
   final VoidCallback? onTap;
   final bool dimmed;
 
+  /// Whether it leaves no trace.
+  final bool isPrivate;
+
   @override
   Widget build(BuildContext context) => Opacity(
     opacity: dimmed ? .55 : 1,
@@ -156,19 +160,119 @@ class ExtensionTile extends StatelessWidget {
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         leading: ExtensionBadge(manifest),
-        title: Text(manifest.name),
+        title: Row(
+          spacing: 8,
+          children: [
+            Flexible(
+              child: Text(
+                manifest.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            if (manifest.rating case final rating?
+                when rating != ContentRating.everyone)
+              RatingMark(rating),
+            if (isPrivate)
+              Icon(
+                Icons.visibility_off_rounded,
+                size: 17,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                semanticLabel: 'Incognito',
+              ),
+          ],
+        ),
         titleTextStyle: Theme.of(context).textTheme.titleMedium,
         subtitle: Text(
           '${typesLabel(manifest)}, '
           '${language == null ? languagesLabel(manifest) : languageName(language!)}, '
-          'version ${manifest.version}'
-          '${manifest.isAdult ? ', 18+' : ''}',
+          'version ${manifest.version}',
         ),
         trailing: trailing,
         onTap: onTap,
       ),
     ),
   );
+}
+
+/// Says that an extension has titles for adults.
+class RatingMark extends StatelessWidget {
+  const RatingMark(this.rating, {super.key});
+
+  final ContentRating rating;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final (back, front) = rating == ContentRating.adult
+        ? (colors.errorContainer, colors.onErrorContainer)
+        : (colors.secondaryContainer, colors.onSecondaryContainer);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: back,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(
+        rating.label,
+        style: Theme.of(context).textTheme.labelSmall
+            ?.copyWith(color: front, fontWeight: FontWeight.w700),
+      ),
+    );
+  }
+}
+
+/// What is worth knowing about an extension, a line each.
+class ExtensionFacts extends StatelessWidget {
+  const ExtensionFacts(this.manifest, {super.key, this.repository});
+
+  final SourceManifest manifest;
+
+  /// Where it came from.
+  final String? repository;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final facts = [
+      ('Has', typesLabel(manifest)),
+      ('Content', manifest.rating?.label ?? 'It does not say'),
+      (
+        manifest.languages.length > 1 ? 'Languages' : 'Language',
+        switch (manifest.languages) {
+          [] => languageName(manifest.language),
+          final several => several.map(languageName).join(', '),
+        },
+      ),
+      ('Version', '${manifest.version}'),
+      if (manifest.author case final author?) ('Made by', author),
+      if (repository case final repository?) ('From', repository),
+    ];
+    return Column(
+      spacing: 10,
+      children: [
+        for (final (name, value) in facts)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 100,
+                child: Text(
+                  name,
+                  style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  value,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
 }
 
 /// Asks before installing an extension, and shows progress in place.
@@ -275,6 +379,7 @@ class _InstallQuestionState extends State<_InstallQuestion> {
         spacing: 16,
         children: [
           if (manifest.description != null) Text(manifest.description!),
+          ExtensionFacts(manifest),
           if (manifest.languages.length > 1)
             Wrap(
               spacing: 8,

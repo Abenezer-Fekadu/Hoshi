@@ -97,31 +97,66 @@ class UnitList extends ConsumerWidget {
       tracked: tracked,
     );
 
-    void download(_Several choice) {
-      final wanted =
-          [
-            for (final unit in units)
-              if (!downloads.containsKey(unit.id) &&
-                  switch (choice) {
-                    _Several.all => true,
-                    _Several.bookmarked => bookmarks.contains(unit.id),
-                    _ => !isFinished(unit, progress[unit.id], tracked),
-                  })
-                unit,
-          ].take(switch (choice) {
-            _Several.next => 1,
-            _Several.next5 => 5,
-            _ => units.length,
-          }).toList();
-      if (wanted.isEmpty) {
-        showMessage(context, 'There is nothing left to download');
-        return;
-      }
+    List<MediaUnit> wanted(_Several choice) => switch (choice) {
+      _Several.next || _Several.next5 || _Several.unfinished => unitsToDownload(
+        units,
+        progress: progress,
+        downloads: downloads,
+        tracked: tracked,
+        duplicates:
+            !manga ||
+            !ref.read(preferencesProvider).get(Settings.skipDuplicates),
+        most: switch (choice) {
+          _Several.next => 1,
+          _Several.next5 => 5,
+          _ => null,
+        },
+      ),
+      _Several.bookmarked || _Several.all => [
+        for (final unit in units)
+          if (!downloads.containsKey(unit.id) &&
+              (choice == _Several.all || bookmarks.contains(unit.id)))
+            unit,
+      ],
+    };
+
+    void download(List<MediaUnit> wanted) {
       if (ref.read(preferencesProvider).get(Settings.downloadApp).isEmpty ||
           manga) {
-        showMessage(context, 'Downloading ${_count(wanted.length, manga)}');
+        showMessage(context, 'Downloading ${spanOf(type, wanted)}');
       }
       startDownloads(context, ref, titleKey, details.entry, wanted).ignore();
+    }
+
+    // Says which ones, because that depends on how far somebody is.
+    PopupMenuItem<List<MediaUnit>> several(String label, _Several choice) {
+      final found = wanted(choice);
+      return PopupMenuItem(
+        value: found,
+        enabled: found.isNotEmpty,
+        height: 60,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label),
+            Text(
+              found.isEmpty
+                  ? 'Nothing left'
+                  : choice == _Several.bookmarked
+                  ? _count(found.length, manga)
+                  : found.length > 5
+                  ? '${spanOf(type, found)}, ${found.length} in all'
+                  : spanOf(type, found),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      );
     }
 
     return SliverMainAxisGroup(
@@ -140,34 +175,17 @@ class UnitList extends ConsumerWidget {
                         openWebPage(context, url, title: details.entry.title),
                   ),
                 if (units.isNotEmpty && !local)
-                  PopupMenuButton<_Several>(
+                  PopupMenuButton<List<MediaUnit>>(
                     tooltip: 'Download several',
                     icon: const Icon(Icons.download_rounded),
                     onSelected: download,
                     itemBuilder: (_) => [
-                      const PopupMenuItem(
-                        value: _Several.next,
-                        child: Text('Download the next'),
-                      ),
-                      const PopupMenuItem(
-                        value: _Several.next5,
-                        child: Text('Download the next 5'),
-                      ),
-                      const PopupMenuItem(
-                        value: _Several.unfinished,
-                        child: Text('Download all unfinished'),
-                      ),
+                      several('Download the next', _Several.next),
+                      several('Download the next 5', _Several.next5),
+                      several('Download all unfinished', _Several.unfinished),
                       if (bookmarks.isNotEmpty)
-                        const PopupMenuItem(
-                          value: _Several.bookmarked,
-                          child: Text('Download the bookmarked'),
-                        ),
-                      PopupMenuItem(
-                        value: _Several.all,
-                        child: Text(
-                          'Download all ${_count(units.length, manga)}',
-                        ),
-                      ),
+                        several('Download the bookmarked', _Several.bookmarked),
+                      several('Download everything', _Several.all),
                     ],
                   ),
                 if (units.isNotEmpty)

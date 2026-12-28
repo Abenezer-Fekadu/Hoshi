@@ -84,8 +84,8 @@ abstract final class Routes {
   /// Episodes and chapters that came out lately.
   static const news = '/new';
 
-  static String newsOf({required bool notices}) =>
-      notices ? '$news?show=notices' : news;
+  /// The same, beginning with new episodes and chapters.
+  static const latest = '$news?show=latest';
 
   /// Episodes and chapters that are about to come out.
   static const calendar = '/calendar';
@@ -402,7 +402,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: Routes.news,
         pageBuilder: (context, state) => _page(
           state,
-          NewUnitsPage(notices: state.uri.queryParameters['show'] == 'notices'),
+          NewUnitsPage(latest: state.uri.queryParameters['show'] == 'latest'),
         ),
       ),
       GoRoute(

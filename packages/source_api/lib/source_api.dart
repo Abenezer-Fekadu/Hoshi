@@ -11,3 +11,4 @@ export 'src/languages.dart';
 export 'src/manifest.dart';
 export 'src/media.dart';
 export 'src/media_source.dart';
+export 'src/reading_order.dart';

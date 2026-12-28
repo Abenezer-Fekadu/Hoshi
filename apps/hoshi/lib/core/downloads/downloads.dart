@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:source_api/source_api.dart' show RemoteFile;
 
 import '../database/database.dart';
 import '../library_repository.dart';
@@ -71,7 +72,9 @@ final downloadServiceProvider = Provider<DownloadService>((ref) {
 /// app's frame.
 final downloadResumerProvider = Provider<void>((ref) {
   final service = ref.watch(downloadServiceProvider);
-  service.resumeAfterRestart().ignore();
+  service
+    ..resumeAfterRestart().ignore()
+    ..keepCovers().ignore();
   if (!knowsMobileData) return;
   final changes = Connectivity().onConnectivityChanged.listen(
     (_) => service.fill().ignore(),
@@ -87,4 +90,23 @@ final downloadsProvider = StreamProvider<List<DownloadItem>>(
 final titleDownloadsProvider = StreamProvider.autoDispose
     .family<Map<String, Download>, TitleKey>(
       (ref, key) => ref.watch(downloadServiceProvider).watchTitle(key),
+    );
+
+/// See [DownloadService.cover]. Asked again when there is more or less of it.
+final keptCoverProvider = FutureProvider.autoDispose
+    .family<RemoteFile?, TitleKey>((ref, key) async {
+      ref.watch(
+        titleDownloadsProvider(key).select(
+          (rows) => rows.value?.values
+              .where((row) => row.state == DownloadState.done)
+              .length,
+        ),
+      );
+      return ref.watch(downloadServiceProvider).cover(key);
+    });
+
+/// See [DownloadService.pictureOf].
+final unitPictureProvider = FutureProvider.autoDispose
+    .family<RemoteFile?, Download>(
+      (ref, row) => ref.watch(downloadServiceProvider).pictureOf(row),
     );

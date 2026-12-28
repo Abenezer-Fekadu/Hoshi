@@ -159,6 +159,36 @@ void main() {
     expect(await service.details(_manga), isNull);
   });
 
+  test('keeps the cover for as long as there is something of it', () async {
+    final entry = MediaEntry(
+      id: _manga.entryId,
+      type: MediaType.manga,
+      title: 'A title',
+      cover: RemoteFile(Uri.parse('http://localhost:${server.port}/cover')),
+    );
+    await service.add(_manga, entry, _units(2));
+    final rows = await until((rows) => allAre(rows, DownloadState.done));
+    final cover = await service.cover(_manga);
+    expect(cover!.url.isScheme('file'), isTrue);
+    expect(await File.fromUri(cover.url).readAsBytes(), [1, 2, 3]);
+    expect((await service.details(_manga))!.entry.cover!.url, cover.url);
+    expect(await service.pictureOf(rows.first), isNotNull);
+
+    // One goes, the rest stays.
+    await service.remove([rows.first]);
+    expect(await service.cover(_manga), isNotNull);
+    expect(await service.pages((sourceId: 's', unitId: 'u2')), isNotNull);
+
+    // Those from before get one later.
+    await File.fromUri(cover.url).delete();
+    expect(await service.cover(_manga), isNull);
+    await service.keepCovers();
+    expect(await service.cover(_manga), isNotNull);
+
+    await service.remove([rows.last]);
+    expect(await root.list().toList(), isEmpty);
+  });
+
   test('a lost connection continues where the video stopped', () async {
     intercept = (request) async {
       if (!request.uri.path.startsWith('/video') ||

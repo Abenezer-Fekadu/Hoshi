@@ -1,8 +1,9 @@
 {
   "id": "peppercarrot",
   "name": "Pepper&Carrot",
-  "version": 3,
+  "version": 4,
   "changes": {
+    "4": "Says who its titles are for.",
     "3": "Has a picture of its own.",
     "2": "The language is now chosen with the new language button."
   },
@@ -10,6 +11,7 @@
   "language": "all",
   "languages": ["en", "ja", "fr", "de", "es", "pt"],
   "types": ["manga"],
+  "content": "everyone",
   "description": "The open webcomic by David Revoy about a young witch and her cat. Published under CC BY 4.0.",
   "author": "Hoshi",
   "icon": "P",

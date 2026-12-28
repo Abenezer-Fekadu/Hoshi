@@ -149,7 +149,11 @@
     },
     "adult": {
       "type": "boolean",
-      "description": "Not for children. Only people who switch that on in the settings see it."
+      "description": "The same as \"content\": \"adult\", for versions of Hoshi before 0.14."
+    },
+    "content": {
+      "enum": ["everyone", "mixed", "adult"],
+      "description": "Who the titles are for. \"mixed\" has some for adults. Only people who switch it on in the settings see those that are \"adult\"."
     }
   }
 }

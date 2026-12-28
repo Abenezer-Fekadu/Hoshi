@@ -6,6 +6,7 @@ import 'package:tracker_api/tracker_api.dart';
 
 import '../../app/router.dart';
 import '../../app/theme.dart';
+import '../../core/preferences/preferences.dart';
 import '../../core/sources/extension_service.dart';
 import '../../core/sources/source_providers.dart';
 import '../../core/tracking/links.dart';
@@ -85,6 +86,12 @@ class SourceBar extends ConsumerWidget {
                     ? 'Looking for this title'
                     : missing
                     ? 'Not found here'
+                    : ref.watch(
+                        preferencesProvider.select(
+                          (p) => p.isPrivate(source.id),
+                        ),
+                      )
+                    ? '${found ?? 'Opening'}, incognito'
                     : found ?? 'Opening',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

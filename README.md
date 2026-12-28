@@ -10,7 +10,7 @@ and Saikou.
 - **Extensions** supply the episodes and chapters. Each one is a small
   JavaScript file for one website, installed from inside the app. Hoshi comes
   with none, and offers three.
-- **Your own files**: CBZ, ZIP, CBR, RAR, CB7, 7Z, CBT, TAR and folders of pictures.
+- **Local sources**, your own files: CBZ, ZIP, CBR, RAR, CB7, 7Z, CBT, TAR and folders of pictures.
   Chapters you read according to your list are greyed out.
 - **Servers in your order**, switched on and off, with languages and DNS over HTTPS.
 - **Updates**: what came out lately, a calendar of the week or month, and the news.
@@ -29,7 +29,8 @@ and Saikou.
 - **Profiles and stories**: what the people you follow at AniList watch and read.
 - **Downloads** in a folder you choose, or with your download manager, and an offline mode.
 - **Skips openings, endings, recaps and filler**, where volunteers know them.
-- **A PIN or your screen lock, statistics, backups and incognito mode.**
+- **A PIN or your screen lock, statistics, backups and incognito mode**, for everything or
+  for one extension.
 - **Eight themes**, each in light and dark, with cards, corners, text, effects and
   vibration to your liking.
 - **Storage and permissions** that show what Hoshi keeps and may do, and why.
@@ -152,7 +153,7 @@ that the same extension works on every platform.
 
 ## Read your own files
 
-Go to **Extensions → My files** and choose the folder you keep your manga in:
+Go to **Extensions → Local sources** and choose the folder you keep your manga in:
 
 ```
 Manga/

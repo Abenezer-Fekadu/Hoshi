@@ -167,7 +167,10 @@ class NotificationSettingsPage extends ConsumerWidget {
                 icon: Icons.refresh_rounded,
                 onTap: checking ? null : () => checkNow(context, ref),
               ),
-              LinkRow('What was found', onTap: () => context.push(Routes.news)),
+              LinkRow(
+                'What was found',
+                onTap: () => context.push(Routes.latest),
+              ),
             ],
             note: checksWhileClosed
                 ? 'This also happens while Hoshi is closed. Android decides '

@@ -17,8 +17,8 @@ const questions = <Part>[
         'Hoshi comes without any sites. AniList tells it about titles, and '
         'extensions bring the episodes and chapters. Open Extensions in the '
         'bar at the bottom to install one. Manga of your own in CBZ, ZIP or '
-        'folders of pictures work without any: add the folder under Your '
-        'files.',
+        'folders of pictures work without any: open Local sources at the '
+        'top of Extensions and add the folder.',
   ),
   (
     title: 'It opened the wrong title. What now?',
@@ -41,11 +41,19 @@ const questions = <Part>[
         'where it found it. You can turn that off under Settings, Extensions.',
   ),
   (
+    title: 'Which chapters does “Download the next 5” take?',
+    text:
+        'Those after the last one you opened here or finished on your list, '
+        'without what is already on this device. The menu says which. To '
+        'begin somewhere else, hold a chapter and choose Download from here.',
+  ),
+  (
     title: 'My list was not updated',
     text:
         'It is updated when you finish an episode or chapter. Settings, '
         'Tracking shows when that is, and whether something still waits to be '
-        'sent. Incognito mode pauses it.',
+        'sent. Incognito mode pauses it, for everything or for the '
+        'extensions you chose it for.',
   ),
   (
     title: 'How do I skip openings, endings, recaps and filler?',

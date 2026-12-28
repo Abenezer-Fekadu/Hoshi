@@ -1,8 +1,9 @@
 {
   "id": "tsukimi",
   "name": "Tsukimi",
-  "version": 5,
+  "version": 6,
   "changes": {
+    "6": "Says who its titles are for.",
     "5": "Has a picture of its own.",
     "4": "Genres and status to filter by, and links open from the search.",
     "2": "Now in English, French and Spanish, with a choice of servers. The quality is chosen in the player.",
@@ -12,6 +13,7 @@
   "language": "all",
   "languages": ["en", "fr", "es"],
   "types": ["anime", "manga"],
+  "content": "everyone",
   "description": "The practice site that ships with Hoshi. Original art, made to be scraped.",
   "author": "Hoshi",
   "icon": "月",

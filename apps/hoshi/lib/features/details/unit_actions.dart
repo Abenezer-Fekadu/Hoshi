@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart';
 
 import '../../core/database/database.dart';
+import '../../core/downloads/downloads.dart';
 import '../../core/haptics.dart';
 import '../../core/library_repository.dart';
 import '../../core/local/local_source.dart';
@@ -97,6 +98,7 @@ class UnitActions {
     final before = details.units
         .takeWhile((other) => other.id != unit.id)
         .toList();
+    final from = details.units.skip(before.length).take(5).toList();
     final word = key.type == MediaType.manga ? 'chapter' : 'episode';
     final chosen = await showFloatingSheet<Future<void> Function()>(
       page,
@@ -120,6 +122,29 @@ class UnitActions {
                 }),
                 onTap: () => Navigator.pop(context, () => perform(page, swipe)),
               ),
+          if (download case final row?)
+            ListTile(
+              leading: const Icon(Icons.delete_outline_rounded),
+              title: Text(
+                row.state == DownloadState.done
+                    ? 'Delete the download'
+                    : 'Do not download',
+              ),
+              onTap: () => Navigator.pop(
+                context,
+                () => ref.read(downloadServiceProvider).remove([row]),
+              ),
+            ),
+          if (key.sourceId != localSourceId && from.length > 1)
+            ListTile(
+              leading: const Icon(Icons.downloading_rounded),
+              title: const Text('Download from here'),
+              subtitle: Text('This $word and the ${from.length - 1} after it'),
+              onTap: () => Navigator.pop(
+                context,
+                () => startDownloads(page, ref, key, details.entry, from),
+              ),
+            ),
           if (before.isNotEmpty)
             ListTile(
               leading: const Icon(Icons.done_all_rounded),

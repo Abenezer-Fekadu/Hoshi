@@ -166,6 +166,16 @@ abstract final class Settings {
   /// What new extensions begin with. Empty means the language of the device.
   static const contentLanguage = TextSetting('contentLanguage');
 
+  /// Ids of extensions in the order to list and ask them. The rest follows by
+  /// name.
+  static const extensionOrder = TextSetting('extensions.order');
+
+  /// Ids of those that leave no trace. See `AppPreferences.isPrivate`.
+  static const privateExtensions = TextSetting('extensions.private');
+
+  /// Codes of the languages to offer extensions in, or nothing for all.
+  static const extensionLanguages = TextSetting('extensions.languages');
+
   /// The version of an extension the person did not want.
   static TextSetting skippedUpdate(String extension) =>
       TextSetting('skippedUpdate.$extension');
@@ -479,6 +489,9 @@ abstract final class Settings {
     // The files are there.
     downloadFolder,
     seenStories,
+    // Nobody expects these to begin to leave a trace.
+    privateExtensions,
+    extensionOrder,
   ];
 
   /// About this device, so not part of a backup.

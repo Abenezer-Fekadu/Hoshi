@@ -263,7 +263,8 @@ of the editor do, without widgets. Pictures in a note only come from https addre
 ## Web pages
 
 `openWebPage` shows a page inside the app where `webview_flutter` works, and otherwise in
-the browser. Such a page cannot open other apps, and extensions never see its cookies.
+the browser. Sites may send it to an address without HTTPS, so
+`network_security_config.xml` allows those; the page shows an open lock. Such a page cannot open other apps, and extensions never see its cookies.
 
 ## The log
 
@@ -279,6 +280,11 @@ those rows in order. `DownloadService` works through it, continues half-finished
 videos where the site allows it, and picks up again after a restart. The player
 and the reader ask for a finished download before they ask the extension.
 Downloads stop while the app is closed.
+
+What "the next" ones are is up to `unitsToDownload`, which begins at `placeIn`, like the
+large button of a title. Both need the units in reading order, so `inReadingOrder` turns
+the lists of extensions around that begin with the newest. The cover of a title is saved
+as `cover.jpg` next to its chapters and goes with the last of them.
 
 `places.dart` knows the folders to choose from. `DownloadService.moveTo` copies everything
 first, then changes the rows and deletes the old files, so stopping halfway loses nothing.
@@ -329,7 +335,8 @@ settings, or the `BackupPart`s that were chosen. It leaves out accounts and down
 `KeptBackups` makes one by itself every week or day and before each restore, and keeps
 five in the app's own folder. While incognito is on, playing
 and reading leave nothing in the history or on the tracker; changes made by hand
-still count. A PIN is kept in the keystore as a salted hash (`pin.dart`), which also counts
+still count. `AppPreferences.isPrivate` says so for a source, because people can have that
+for single extensions too. A PIN is kept in the keystore as a salted hash (`pin.dart`), which also counts
 wrong tries. Hiding the content and the lock are in
 `core/privacy` and, on Android, in `MainActivity`.
 
@@ -413,6 +420,10 @@ A new kind of setting must not be a new `SettingType`: apps before 0.12.0 refuse
 whole repository over one. That is why a key is a `text` that is marked `secret`.
 `BackupService` leaves those out, along with covers that need them.
 
+`installedExtensionsProvider` has the extensions in the person's order, which decides who is
+asked first. `ContentRating` is what an extension says about its titles: those for adults
+are listed only for whoever wants them, and mixed ones carry a mark.
+
 An update is never forced. `newUpdatesProvider` leaves out versions the person
 has turned down, and `announceExtensionUpdates` mentions each only once.
 
@@ -458,8 +469,6 @@ is the only store, and screens watch it, so a change appears everywhere.
 
 - Extensions run on the UI thread. Very large pages could cause a stutter; the
   fix is to run `JsMediaSource` in an isolate.
-- On Android, videos must come over HTTPS unless they are on the device itself
-  (`network_security_config.xml`).
 - Lumen cannot choose between audio languages inside a video on Linux and
   Windows.
 - Videos in the player do not use DNS over HTTPS.

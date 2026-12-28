@@ -89,6 +89,17 @@ class SourceSetting {
   }
 }
 
+/// Who the titles of an extension are for.
+enum ContentRating {
+  everyone('For everyone'),
+  mixed('Some 18+'),
+  adult('18+');
+
+  const ContentRating(this.label);
+
+  final String label;
+}
+
 /// Describes an extension: who it is, what it offers, what it may contact.
 class SourceManifest {
   const SourceManifest({
@@ -105,7 +116,7 @@ class SourceManifest {
     this.author,
     this.icon,
     this.image,
-    this.isAdult = false,
+    this.rating,
     this.minRequestIntervalMs = 0,
     this.settings = const [],
     required this.raw,
@@ -157,7 +168,9 @@ class SourceManifest {
       author: json.stringOrNull('author'),
       icon: json.stringOrNull('icon'),
       image: _pictureIn(json['image']),
-      isAdult: json['adult'] == true,
+      rating: json['adult'] == true
+          ? ContentRating.adult
+          : ContentRating.values.asNameMap()[json['content']],
       minRequestIntervalMs: (json.numberOrNull('minRequestIntervalMs') ?? 0)
           .toInt(),
       settings: json.list('settings').map(SourceSetting.fromJson).toList(),
@@ -196,8 +209,11 @@ class SourceManifest {
   /// `data:` address, so showing it contacts nobody.
   final Uint8List? image;
 
-  /// Not for children. The app shows those only to people who want them.
-  final bool isAdult;
+  /// Who the titles are for. Null when the extension does not say.
+  final ContentRating? rating;
+
+  /// The app shows those only to people who want them.
+  bool get isAdult => rating == ContentRating.adult;
   final int minRequestIntervalMs;
   final List<SourceSetting> settings;
 

@@ -42,7 +42,7 @@ class LocalFilesPage extends ConsumerWidget {
         child: Column(
           children: [
             PageHeader(
-              title: 'My files',
+              title: 'Local sources',
               back: true,
               trailing: switch (library.value) {
                 LocalLibrary(folders: [_, ...], :final scanning) =>

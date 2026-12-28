@@ -3,6 +3,30 @@
 Each version's part of this file becomes its release notes, in the app and on
 GitHub. Write for the people who use the app.
 
+## 0.14.0
+
+- **Download the next 5** begins where you are, also when a site lists its newest chapter
+  first. The menu says which ones it will take, and holding a chapter offers **Download
+  from here**.
+- **Delete single downloads**: each chapter or episode in Downloads has a bin next to it,
+  and holding one lets you pick several. Covers are kept with the downloads, and chapters
+  show their first page, so both are there without a connection.
+- **Extensions say more about themselves**: whether their titles are for everyone, partly or
+  only 18+, all their languages, who made them and where they came from.
+- **Incognito for one extension**: what you open there stays out of your history,
+  statistics and lists.
+- **Choose your languages**, put your extensions **in your order**, and narrow the list to
+  what is installed, needs an update or is not installed, one or several at a time.
+- **Repositories** can be copied, opened and deleted, from their list or next to their name.
+- **My files** is now called **Local sources**.
+- The page of a source opens inside Hoshi even if the site does not encrypt it. An open
+  lock says so.
+- **Updates** begins with the news.
+- The **calendar** shows the pictures of titles across its cards.
+- The cards at the top of Home say what they are: **Continue reading** or **Continue
+  watching**.
+- The bar at the bottom comes back when you leave a page that you scrolled down.
+
 ## 0.13.1
 
 - **Updates** has moved from the bar at the bottom to a button at the top of Home, with

@@ -8,6 +8,7 @@ import '../../core/sources/extension_service.dart';
 import '../../core/widgets/floating_sheet.dart';
 import '../../core/widgets/message_view.dart';
 import 'extension_providers.dart';
+import 'repository_actions.dart';
 
 /// The extensions made along with the app.
 const hoshiRepositoryUrl =
@@ -35,6 +36,9 @@ class _RepositoriesState extends ConsumerState<_Repositories> {
   final _address = TextEditingController();
   String? _error;
   var _busy = false;
+
+  /// The address that was copied last.
+  String? _copied;
 
   @override
   void dispose() {
@@ -76,19 +80,42 @@ class _RepositoriesState extends ConsumerState<_Repositories> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final repository in repositories)
+          for (final repository in repositories) ...[
             ListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(repository.name),
               subtitle: Text(repository.url),
-              trailing: IconButton(
-                tooltip: 'Remove ${repository.name}',
-                icon: const Icon(Icons.delete_outline),
-                onPressed: () => ref
-                    .read(extensionServiceProvider)
-                    .removeRepository(repository.url),
-              ),
             ),
+            Wrap(
+              spacing: 4,
+              children: [
+                for (final action in RepositoryAction.values)
+                  TextButton.icon(
+                    style: action == RepositoryAction.delete
+                        ? TextButton.styleFrom(
+                            foregroundColor: Theme.of(context)
+                                .colorScheme
+                                .error,
+                          )
+                        : null,
+                    onPressed: () async {
+                      await action.run(context, ref, repository);
+                      // A message would be behind this sheet.
+                      if (action == RepositoryAction.copy && mounted) {
+                        setState(() => _copied = repository.url);
+                      }
+                    },
+                    icon: Icon(action.icon, size: 18),
+                    label: Text(switch (action) {
+                      RepositoryAction.copy =>
+                        _copied == repository.url ? 'Copied' : 'Copy',
+                      RepositoryAction.open => 'Open',
+                      RepositoryAction.delete => 'Delete',
+                    }),
+                  ),
+              ],
+            ),
+          ],
           const SizedBox(height: 8),
           TextField(
             controller: _address,

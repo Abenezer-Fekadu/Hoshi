@@ -1,4 +1,5 @@
 import '../json.dart';
+import 'reading_order.dart';
 
 enum MediaType {
   anime,
@@ -129,7 +130,9 @@ class MediaDetails {
           PublishStatus.values.asNameMap()[json['status']] ??
           PublishStatus.unknown,
       webUrl: json.httpUriOrNull('webUrl'),
-      units: json.list('units').map(MediaUnit.fromJson).toList(),
+      units: inReadingOrder(
+        json.list('units').map(MediaUnit.fromJson).toList(),
+      ),
     );
   }
 

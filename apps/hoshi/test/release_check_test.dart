@@ -478,7 +478,7 @@ void main() {
       final new_ = unit(source, entry);
       expect(notificationRoute(payloadOf(new_)), newUnitRoute(new_));
     }
-    expect(notificationRoute(newPayload), '/new');
+    expect(notificationRoute(newPayload), '/new?show=latest');
     expect(notificationRoute('media|manga|x'), '/new');
   });
 }

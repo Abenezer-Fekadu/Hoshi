@@ -7,6 +7,7 @@ import 'package:source_api/source_api.dart';
 
 import '../../app/router.dart';
 import '../../app/theme.dart';
+import '../../core/preferences/preferences.dart';
 import '../../core/sources/extension_service.dart';
 import '../../core/sources/source_providers.dart';
 import '../../core/widgets/floating.dart';
@@ -74,13 +75,12 @@ class ExtensionPage extends ConsumerWidget {
                           manifest.name,
                           style: theme.textTheme.headlineSmall,
                         ),
-                        Text(
-                          '${typesLabel(manifest)}, version '
-                          '${manifest.version}',
-                          style: TextStyle(
-                            color: theme.colorScheme.onSurfaceVariant,
+                        if (manifest.rating case final rating?
+                            when rating != ContentRating.everyone)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: RatingMark(rating),
                           ),
-                        ),
                       ],
                     ),
                   ),
@@ -104,6 +104,19 @@ class ExtensionPage extends ConsumerWidget {
                 ),
               if (manifest.description != null)
                 Text(manifest.description!, style: theme.textTheme.bodyLarge),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: ExtensionFacts(
+                    manifest,
+                    repository:
+                        (ref.watch(repositoriesProvider).value ?? const [])
+                            .where((r) => r.url == extension.row.repositoryUrl)
+                            .firstOrNull
+                            ?.name,
+                  ),
+                ),
+              ),
               HostList(HostPolicy.forManifest(manifest, extension.settings)),
               Card(
                 child: SwitchListTile(
@@ -115,11 +128,15 @@ class ExtensionPage extends ConsumerWidget {
                   onChanged: (value) => service.setEnabled(id, value),
                 ),
               ),
+              Card(child: _PrivateSwitch(id)),
               if (manifest.languages.length > 1)
                 Card(
                   child: ListTile(
-                    title: const Text('Language'),
-                    subtitle: Text(languageName(extension.language!)),
+                    title: const Text('Language to use'),
+                    subtitle: Text(
+                      '${languageName(extension.language!)}, one of '
+                      '${manifest.languages.length}',
+                    ),
                     trailing: const Icon(Icons.expand_more_rounded),
                     onTap: () =>
                         chooseExtensionLanguage(context, ref, extension),
@@ -166,6 +183,35 @@ class ExtensionPage extends ConsumerWidget {
   }
 }
 
+/// Incognito mode for one extension.
+class _PrivateSwitch extends ConsumerWidget {
+  const _PrivateSwitch(this.id);
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ids = idsIn(ref.setting(Settings.privateExtensions));
+    return SwitchListTile(
+      secondary: const Icon(Icons.visibility_off_rounded),
+      title: const Text('Always incognito'),
+      subtitle: const Text(
+        'What you open here stays out of your history, your statistics and '
+        'your lists',
+      ),
+      value: ids.contains(id),
+      onChanged: (on) => ref.change(
+        Settings.privateExtensions,
+        [
+          for (final other in ids)
+            if (other != id) other,
+          if (on) id,
+        ].join(','),
+      ),
+    );
+  }
+}
+
 /// Asks which language [extension] should use from now on.
 Future<void> chooseExtensionLanguage(
   BuildContext context,
@@ -176,7 +222,11 @@ Future<void> chooseExtensionLanguage(
   final chosen = await pickLanguage(
     context,
     title: '${extension.manifest.name} in',
-    languages: extension.manifest.languages,
+    // Those that the person reads come first.
+    languages: mineFirst(
+      extension.manifest.languages,
+      idsIn(ref.read(preferencesProvider).get(Settings.extensionLanguages)),
+    ),
     current: extension.language,
   );
   if (chosen == null || chosen == extension.language) return;
