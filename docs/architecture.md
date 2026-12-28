@@ -117,7 +117,7 @@ device, which were seen.
 
 `homePartsProvider` in `core/home_sections.dart` gives the parts of Home in the
 person's order: what they are in the middle of, the tracker's lists, what is
-saved, and lists of their own. `titlesOf` finds the titles of any of them. Lists
+saved, and categories of their own. `titlesOf` finds the titles of any of them. Lists
 of their own are the `Categories` table. A title in one also gets a row in
 `Titles`, so that it can be shown without its extension or a connection. Titles
 of the catalogue have `catalogueId` as their source.
@@ -223,16 +223,18 @@ restart. On iPhones, files go into Hoshi's folder in the Files app.
    from their list to the `Follows` table.
 2. `ReleaseCheck` asks the catalogue about broadcasts, 50 titles at a time, and
    extensions about chapters, those that waited longest first. It compares with
-   `ReleaseMarks`. The first look at a title only takes note.
-3. What is new goes to `Releases`, which the bell on Home shows, and to
-   `Notifications`.
+   `ReleaseMarks`. The first look at a title takes note, and writes down what came out
+   in the last two weeks as something that was seen.
+3. What is new goes to `Releases`, which Updates shows, and to
+   `Notifications`. Somebody who asks for a check gets one for everything they follow,
+   but notifications only for what they want to be told about.
 
 `NoticeBoard` in `tracker_api` is what a tracker has to tell; AniList has one.
 MyAnimeList does not offer notifications to apps, so `MyAnimeListNews` reads its public
 news. `checkForNotices` runs in the same round and keeps what it found in `Notices`.
 Something older than the setting is listed, but not announced.
 
-The calendar (`calendar.dart`) asks AniList for broadcasts. Nobody announces chapters,
+`CalendarView` is both the calendar of its own and the one in Updates. It (`calendar.dart`) asks AniList for broadcasts. Nobody announces chapters,
 so `expectedNext` works out the next one from the dates of the last ones, which
 extensions are asked for once in some hours.
 
@@ -247,8 +249,21 @@ isolate with a database connection of its own. Elsewhere, and while the app is o
 ## The list of a title
 
 `UnitList` shows what `unit_outline.dart` works out without any widgets: filters, the
-numbers that are missing, and when to expect the next chapter. `UnitActions` is what
+order, numbers that are missing, and when to expect the next chapter. `UnitView` is how
+the person wants it: for a title if they changed it there, or else for all of its kind. `UnitActions` is what
 can be done with one of them, by sliding, holding or a button.
+
+## Categories and notes
+
+`TitleShelf` shows both on the page of a title. `NoteRepository` keeps one note for a
+title, whichever page it was written on: under the number of the catalogue if the title
+is linked to it, or else under the extension. `markdown_edit.dart` has what the buttons
+of the editor do, without widgets. Pictures in a note only come from https addresses.
+
+## Web pages
+
+`openWebPage` shows a page inside the app where `webview_flutter` works, and otherwise in
+the browser. Such a page cannot open other apps, and extensions never see its cookies.
 
 ## The log
 

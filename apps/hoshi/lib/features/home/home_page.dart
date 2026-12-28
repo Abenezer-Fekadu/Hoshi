@@ -28,7 +28,6 @@ import '../calendar/calendar_page.dart';
 import '../downloads/offline_view.dart';
 import '../lists/section_tabs.dart';
 import '../lists/section_titles.dart';
-import '../news/new_units_page.dart';
 import '../profile/story_row.dart';
 import 'arrange_sheet.dart';
 import 'continue_carousel.dart';
@@ -169,7 +168,6 @@ class _HomeState extends ConsumerState<_Home> {
                           onTap: () => context.push(Routes.search()),
                         ),
                         const CalendarButton(),
-                        const NewUnitsButton(),
                         if (wide) arrange,
                       ],
                     ),

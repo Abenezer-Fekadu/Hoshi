@@ -22,6 +22,7 @@ class ReleaseCheck {
     required this._catalogue,
     required this._sourceOf,
     required this._preferences,
+    this._types,
     this._now = DateTime.now,
   });
 
@@ -35,10 +36,17 @@ class ReleaseCheck {
   final AppPreferences _preferences;
   final DateTime Function() _now;
 
+  /// What to look for, if not what the person wants to be told about.
+  final Set<MediaType>? _types;
+
   /// How many could not be looked at in the last run.
   int failed = 0;
 
-  bool _wants(MediaType type) => _preferences.get(Settings.notify(type));
+  /// How far back the first look at a title goes.
+  static const _past = Duration(days: 14);
+
+  bool _wants(MediaType type) =>
+      _types?.contains(type) ?? _preferences.get(Settings.notify(type));
 
   /// Returns what is new. Stops asking extensions after [within].
   Future<List<NewUnit>> run({
@@ -89,6 +97,7 @@ class ReleaseCheck {
       return const [];
     }
     final language = _preferences.get(Settings.titleLanguage);
+    final past = await _lately(ids);
     return [
       for (final media in all)
         if (media.releasedAt(_now()) case final aired?)
@@ -97,6 +106,24 @@ class ReleaseCheck {
             entryId: '${media.ids.anilist}',
             highest: aired.toDouble(),
             count: aired,
+            past: _byDay(
+              {
+                for (final Airing(:episode, :at)
+                    in past[media.ids.anilist] ?? const <Airing>[])
+                  episode.toDouble(): at,
+              },
+              (label, at) => ReleasesCompanion.insert(
+                type: MediaType.anime,
+                sourceId: catalogueId,
+                entryId: '${media.ids.anilist}',
+                name: media.titles.of(language),
+                coverUrl: Value(media.cover?.url.toString()),
+                label: label,
+                foundAt: at,
+                seen: const Value(true),
+              ),
+              MediaType.anime,
+            ),
             release: (before) => ReleasesCompanion.insert(
               type: MediaType.anime,
               sourceId: catalogueId,
@@ -111,6 +138,61 @@ class ReleaseCheck {
               foundAt: _now(),
             ),
           ),
+    ];
+  }
+
+  /// What was broadcast of titles that were never looked at.
+  Future<Map<int, List<Airing>>> _lately(List<int> ids) async {
+    final known = {
+      for (final mark in await (_db.select(
+        _db.releaseMarks,
+      )..where((t) => t.sourceId.equals(catalogueId))).get())
+        mark.entryId,
+    };
+    final fresh = [
+      for (final id in ids)
+        if (!known.contains('$id')) id,
+    ];
+    if (fresh.isEmpty) return const {};
+    try {
+      final now = _now();
+      final past = <int, List<Airing>>{};
+      for (final airing in await _catalogue.airing(
+        now.subtract(_past),
+        now,
+        only: fresh,
+      )) {
+        (past[airing.media.ids.anilist] ??= []).add(airing);
+      }
+      return past;
+    } on TrackerException catch (error) {
+      // Only for a fuller page. What is new from now on is found anyway.
+      debugPrint('Broadcasts of the last days are not known: $error');
+      return const {};
+    }
+  }
+
+  /// One release for each day on which something came out.
+  static List<ReleasesCompanion> _byDay(
+    Map<double, DateTime> units,
+    ReleasesCompanion Function(String label, DateTime at) release,
+    MediaType type,
+  ) {
+    final days = <DateTime, List<MapEntry<double, DateTime>>>{};
+    for (final unit in units.entries) {
+      final at = unit.value.toLocal();
+      (days[DateTime(at.year, at.month, at.day)] ??= []).add(unit);
+    }
+    return [
+      for (final day in days.values)
+        release(
+          rangeLabel(
+            type,
+            day.map((unit) => unit.key).reduce((a, b) => a < b ? a : b),
+            day.map((unit) => unit.key).reduce((a, b) => a > b ? a : b),
+          ),
+          day.map((unit) => unit.value).reduce((a, b) => a.isAfter(b) ? a : b),
+        ),
     ];
   }
 
@@ -187,13 +269,34 @@ class ReleaseCheck {
       final number = (unit.number ?? 0).toDouble();
       return number > max ? number : max;
     });
+    final now = _now();
+    final cover = details.entry.cover;
     return _mark(
       sourceId: key.sourceId,
       entryId: key.entryId,
       highest: highest,
       count: units.length,
+      past: _byDay(
+        {
+          for (final unit in units)
+            if ((unit.number, unit.publishedAt) case (final number?, final at?)
+                when at.isAfter(now.subtract(_past)) && !at.isAfter(now))
+              number.toDouble(): at,
+        },
+        (label, at) => ReleasesCompanion.insert(
+          type: key.type,
+          sourceId: key.sourceId,
+          entryId: key.entryId,
+          name: details.entry.title,
+          coverUrl: Value(cover?.url.toString()),
+          coverHeaders: Value(jsonEncode(cover?.headers ?? const {})),
+          label: label,
+          foundAt: at,
+          seen: const Value(true),
+        ),
+        key.type,
+      ),
       release: (before) {
-        final cover = details.entry.cover;
         final numbers = [
           for (final unit in units)
             if ((unit.number ?? 0) > before.highest) unit.number!.toDouble(),
@@ -221,13 +324,15 @@ class ReleaseCheck {
   /// Writes down how far a title is. That it is new comes from the same
   /// transaction, so that two checks at once cannot both announce it.
   ///
-  /// The first look at a title only takes note. Numbers decide where there are
+  /// The first look at a title takes note, and writes down what came out in the
+  /// [past] days as something that is not new. Numbers decide where there are
   /// any: a site that adds another version of an old chapter has nothing new.
   Future<NewUnit?> _mark({
     required String sourceId,
     required String entryId,
     required double highest,
     required int count,
+    required List<ReleasesCompanion> past,
     required ReleasesCompanion Function(ReleaseMark before) release,
   }) => _db.transaction(() async {
     final before =
@@ -253,6 +358,11 @@ class ReleaseCheck {
             checkedAt: _now(),
           ),
         );
+    if (before == null) {
+      for (final one in past) {
+        await _db.into(_db.releases).insert(one);
+      }
+    }
     if (!isNew) return null;
     return _db.into(_db.releases).insertReturning(release(before));
   });

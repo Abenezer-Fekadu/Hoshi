@@ -1,9 +1,12 @@
+import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hoshi/app/theme.dart';
+import 'package:hoshi/core/database/database.dart';
 import 'package:hoshi/core/downloads/downloads.dart';
 import 'package:hoshi/core/library_repository.dart';
 import 'package:hoshi/core/preferences/preferences.dart';
+import 'package:hoshi/core/providers.dart';
 import 'package:hoshi/core/sources/episode_facts.dart';
 import 'package:hoshi/core/sources/source_providers.dart';
 import 'package:hoshi/core/tracking/favourites.dart';
@@ -56,6 +59,8 @@ void main() {
     NextEpisode? next,
   }) async {
     library = _Library();
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
     tester.view
       ..devicePixelRatio = 1
       ..physicalSize = const Size(360, 1200);
@@ -64,6 +69,7 @@ void main() {
       ProviderScope(
         overrides: [
           favouritesProvider.overrideWith((ref) => Stream.value(const [])),
+          databaseProvider.overrideWithValue(database),
           libraryRepositoryProvider.overrideWithValue(library),
           initialPreferencesProvider.overrideWithValue(preferences),
           progressProvider.overrideWith((_, _) => Stream.value(const {})),
@@ -165,16 +171,31 @@ void main() {
     expect(find.text('Chapters 3 to 4 are missing'), findsOneWidget);
     expect(find.text('Episode 6 comes in 1 day'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Filter and sort'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Bookmarked'));
-    await tester.pumpAndSettle();
+    Future<void> tap(Finder what) async {
+      await tester.tap(what);
+      await tester.pumpAndSettle();
+    }
+
+    await tap(find.byTooltip('Filter, sort and display'));
+    await tap(find.text('Only').at(1));
+    await tap(find.byTooltip('Close'));
     expect(find.text('Chapter 1', findRichText: true), findsNothing);
     expect(find.textContaining('missing'), findsNothing);
-    await tester.tap(find.text('Downloaded'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Show all chapters'));
-    await tester.pumpAndSettle();
+    expect(find.text('Showing 1 of 3 chapters'), findsOneWidget);
+
+    await tap(find.byTooltip('Filter, sort and display'));
+    await tap(find.text('Only').at(2));
+    await tap(find.byTooltip('Close'));
+    await tap(find.text('Show all chapters'));
     expect(find.text('Chapter 1', findRichText: true), findsOneWidget);
+
+    for (final layout in ['Compact', 'Numbers']) {
+      await tap(find.byTooltip('Filter, sort and display'));
+      await tap(find.text('Display'));
+      await tap(find.text(layout));
+      await tap(find.byTooltip('Close'));
+      expect(tester.takeException(), isNull);
+    }
+    expect(find.text('5'), findsOneWidget);
   });
 }

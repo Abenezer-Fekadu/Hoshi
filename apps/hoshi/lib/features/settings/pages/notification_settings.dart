@@ -41,7 +41,7 @@ class NotificationSettingsPage extends ConsumerWidget {
           showMessage(
             context,
             'Notifications are blocked for Hoshi. You still find what is new '
-            'under the bell on Home',
+            'under Updates',
           );
         }
       }

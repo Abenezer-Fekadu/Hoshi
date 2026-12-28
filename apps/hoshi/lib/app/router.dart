@@ -33,6 +33,7 @@ import '../features/media/media_page.dart';
 import '../features/media/surprise.dart';
 import '../features/news/marks_seen.dart';
 import '../features/news/new_units_page.dart';
+import '../features/notes/note_page.dart';
 import '../features/people/characters_page.dart';
 import '../features/people/person_page.dart';
 import '../features/player/player_page.dart';
@@ -60,6 +61,7 @@ import '../features/settings/settings_page.dart';
 import '../features/settings/settings_topic.dart';
 import '../features/statistics/statistics_page.dart';
 import '../features/updates/releases_page.dart';
+import '../features/web/web_page.dart';
 import 'links.dart';
 import 'shell.dart';
 
@@ -87,6 +89,19 @@ abstract final class Routes {
 
   /// Episodes and chapters that are about to come out.
   static const calendar = '/calendar';
+
+  /// What came out and what comes, as one of the main screens.
+  static const updates = '/updates';
+
+  /// A page of a site, inside the app.
+  static String web(Uri url, {String title = ''}) => Uri(
+    path: '/web',
+    queryParameters: {'url': '$url', 'title': title},
+  ).toString();
+
+  /// Where the person writes about a title.
+  static String note(TitleKey key, {String name = ''}) =>
+      _build('/note', key, {'name': name});
 
   /// What the app was doing.
   static const log = '/log';
@@ -218,6 +233,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         branches: [
           _branch(Routes.home, const HomePage()),
           _branch(Routes.discover, const DiscoverPage()),
+          _branch(Routes.updates, const NewUnitsPage(main: true)),
           _branch(Routes.history, const HistoryPage()),
           _branch(Routes.extensions, const ExtensionsPage(), [
             GoRoute(
@@ -412,6 +428,26 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.sources,
         pageBuilder: (context, state) => _page(state, const BrowsePage()),
+      ),
+      GoRoute(
+        path: '/web',
+        pageBuilder: (context, state) => _page(
+          state,
+          WebPage(
+            url: Uri.parse(state.uri.queryParameters['url']!),
+            title: state.uri.queryParameters['title'] ?? '',
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/note',
+        pageBuilder: (context, state) => _page(
+          state,
+          NotePage(
+            _keyOf(state),
+            name: state.uri.queryParameters['name'] ?? '',
+          ),
+        ),
       ),
       GoRoute(
         path: '/title',

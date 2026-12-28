@@ -5,7 +5,7 @@ import '../../core/releases/releases.dart';
 import '../../core/sources/source_providers.dart';
 
 /// Around whatever shows one title: what is new about it is seen once it
-/// opens, so the bell and the notifications of the system let go of it.
+/// opens, so the mark on Updates and the notifications of the system let go of it.
 class MarksSeen extends ConsumerStatefulWidget {
   const MarksSeen(this.titleKey, {super.key, required this.child});
 

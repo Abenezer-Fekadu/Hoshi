@@ -41,7 +41,7 @@ class Dock extends StatefulWidget {
 
 class _DockState extends State<Dock> with SingleTickerProviderStateMixin {
   static const _inset = 7.0;
-  static const _itemWidth = 54.0;
+  static const _itemWidth = 50.0;
 
   late final _controller = AnimationController(
     vsync: this,

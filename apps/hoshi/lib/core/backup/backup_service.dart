@@ -30,6 +30,7 @@ enum BackupPart {
     'categories',
     'categoryEntries',
     'favourites',
+    'notes',
   }),
   history('History and progress', {'progress'}),
   extensions('Extensions', {'repositories', 'extensions'}),
@@ -136,6 +137,7 @@ class BackupService {
         'categories': await all(_db.categories),
         'categoryEntries': await all(_db.categoryEntries),
         'favourites': await all(_db.favourites),
+        'notes': await all(_db.notes),
         'preferences': preferences,
       };
     },
@@ -244,6 +246,19 @@ class BackupService {
             // Whether the service has it is found out here anew.
             row.copyWith(state: FavouriteState.here),
             mode: InsertMode.insertOrIgnore,
+          );
+    }
+
+    for (final json in backup._rows('notes')) {
+      final row = TitleNote.fromJson(json);
+      await _db
+          .into(_db.notes)
+          .insert(
+            row,
+            onConflict: DoUpdate<$NotesTable, TitleNote>(
+              (_) => row.toCompanion(false),
+              where: (old) => old.updatedAt.isSmallerThanValue(row.updatedAt),
+            ),
           );
     }
 

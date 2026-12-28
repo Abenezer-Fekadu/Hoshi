@@ -9,7 +9,7 @@ enum SettingsTopic {
   ),
   library(
     'Library and lists',
-    'What Home shows, your own lists',
+    'What Home shows, your categories',
     Icons.collections_bookmark_rounded,
   ),
   player(

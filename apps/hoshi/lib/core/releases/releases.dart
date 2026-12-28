@@ -29,10 +29,24 @@ export 'release_check.dart' show NewUnitX, rangeLabel;
 final newUnitsProvider = StreamProvider<List<NewUnit>>((ref) {
   final db = ref.watch(databaseProvider);
   return (db.select(db.releases)
-        ..orderBy([(t) => OrderingTerm.desc(t.id)])
-        ..limit(200))
+        ..orderBy([
+          (t) => OrderingTerm.desc(t.foundAt),
+          (t) => OrderingTerm.desc(t.id),
+        ])
+        ..limit(500))
       .watch();
 });
+
+/// How much of what was found or announced the person has not seen.
+final unseenProvider = Provider<int>(
+  (ref) =>
+      (ref.watch(newUnitsProvider).value ?? const [])
+          .where((unit) => !unit.seen)
+          .length +
+      (ref.watch(noticesProvider).value ?? const [])
+          .where((notice) => !notice.seen)
+          .length,
+);
 
 /// How the last check went.
 class CheckResult {
@@ -142,16 +156,19 @@ void releaseWorker() => Workmanager().executeTask((_, _) async {
   return true;
 });
 
-/// Looks once and tells the person what is new.
+/// Looks once and tells the person what is new. [types] is for somebody who
+/// asks: also what they do not want notifications about.
 Future<CheckResult> checkForReleases(
-  T Function<T>(ProviderListenable<T> provider) read,
-) async {
+  T Function<T>(ProviderListenable<T> provider) read, {
+  Set<MediaType>? types,
+}) async {
   final database = read(databaseProvider);
   final check = ReleaseCheck(
     db: database,
     catalogue: read(catalogueProvider),
     sourceOf: (id) => read(sourceProvider(id).future),
     preferences: read(preferencesProvider),
+    types: types,
   );
   final found = await check.run();
   final notices = await checkForNotices(read);
@@ -172,7 +189,11 @@ Future<CheckResult> checkForReleases(
       ))
       .go();
   try {
-    await read(notificationsProvider).show(found);
+    final preferences = read(preferencesProvider);
+    await read(notificationsProvider).show([
+      for (final unit in found)
+        if (preferences.get(Settings.notify(unit.type))) unit,
+    ]);
     await read(notificationsProvider).showNotices(notices.found);
   } on Object catch (error) {
     debugPrint('The notification could not be shown: $error');
@@ -295,14 +316,56 @@ class ReleaseKeeper extends Notifier<bool> {
     if (ref.mounted) await check();
   }
 
-  Future<CheckResult> check() => _running ??= _check().whenComplete(() {
-    _running = null;
-    if (ref.mounted) state = false;
-  });
+  /// Looks for everything the person follows, whether or not they want to be
+  /// told about it.
+  Future<CheckResult> checkAll() async {
+    // One that is running may only be about a part of it.
+    await _running?.then<void>((_) {}, onError: (_) {});
+    return _run(MediaType.values.toSet());
+  }
 
-  Future<CheckResult> _check() async {
+  /// For the page that shows what came out: nobody should have to know about
+  /// a button there.
+  Future<void> checkIfOld() async {
+    final preferences = ref.read(preferencesProvider);
+    final last = CheckResult.parse(preferences.get(Settings.lastCheck));
+    if (last != null &&
+        DateTime.now().difference(last.at) < const Duration(hours: 6)) {
+      return;
+    }
+    if (preferences.get(Settings.notifyWifiOnly) &&
+        !await ref.read(networkCheckProvider)()) {
+      return;
+    }
+    if (ref.mounted) await checkAll();
+  }
+
+  Future<CheckResult> check() => _run(null);
+
+  Future<CheckResult> _run(Set<MediaType>? types) =>
+      _running ??= _check(types).whenComplete(() {
+        _running = null;
+        if (ref.mounted) state = false;
+      });
+
+  Future<CheckResult> _check(Set<MediaType>? types) async {
     state = true;
-    return checkForReleases(ref.read);
+    for (final type in types ?? const <MediaType>{}) {
+      if (ref.read(preferencesProvider).get(Settings.notify(type))) continue;
+      // Nobody copied the list so far.
+      final list = ref.listen(myListProvider(type).future, (_, _) {});
+      try {
+        await _follow(
+          type,
+          await list.read().timeout(const Duration(seconds: 30)),
+        );
+      } on Object catch (error) {
+        debugPrint('The list is as it was: $error');
+      } finally {
+        list.close();
+      }
+    }
+    return checkForReleases(ref.read, types: types);
   }
 
   /// The person looked at the page with everything that is new.

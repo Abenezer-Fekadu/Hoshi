@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart';
 import 'package:tracker_api/tracker_api.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/router.dart';
 import '../../app/theme.dart';
@@ -28,6 +27,8 @@ import '../details/next_unit.dart';
 import '../details/unit_list.dart';
 import '../favourites/favourite_button.dart';
 import '../lists/list_picker.dart';
+import '../notes/title_shelf.dart';
+import '../web/web_page.dart';
 import 'about_title.dart';
 import 'list_editor.dart';
 import 'quick_track.dart';
@@ -113,10 +114,6 @@ class _CatalogTitlePageState extends ConsumerState<CatalogTitlePage> {
             name: title,
             cover: media.cover,
           ),
-        if (media != null)
-          switch (keptMedia(media, title)) {
-            (final key, final entry) => ListsButton(key, entry),
-          },
         if (details?.webUrl case final url?)
           FloatingIconButton(
             icon: Icons.share_rounded,
@@ -129,12 +126,9 @@ class _CatalogTitlePageState extends ConsumerState<CatalogTitlePage> {
           ),
         if (details?.webUrl != null)
           FloatingIconButton(
-            icon: Icons.open_in_new_rounded,
-            label: 'Open in browser',
-            onTap: () => launchUrl(
-              details!.webUrl!,
-              mode: LaunchMode.externalApplication,
-            ),
+            icon: Icons.language_rounded,
+            label: 'Open its web page',
+            onTap: () => openWebPage(context, details!.webUrl!, title: title),
           ),
       ],
       slivers: [
@@ -235,6 +229,10 @@ class _CatalogTitlePageState extends ConsumerState<CatalogTitlePage> {
           const SizedBox(height: 20),
           TrackCard(ListItem(media, entry), title: title),
         ],
+        if (media != null)
+          switch (keptMedia(media, title)) {
+            (final key, final entry) => TitleShelf(key, entry),
+          },
         const SizedBox(height: 22),
         Align(
           alignment: wide ? Alignment.centerLeft : Alignment.center,

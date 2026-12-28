@@ -61,6 +61,13 @@ void main() {
     );
   });
 
+  test('a month ends where the next begins', () {
+    expect(daysOf(CalendarSpan.month, DateTime(2026, 12, 25), 1), (
+      from: DateTime(2027),
+      to: DateTime(2027, 2),
+    ));
+  });
+
   test('chapters that came out and the one that is likely next', () async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);

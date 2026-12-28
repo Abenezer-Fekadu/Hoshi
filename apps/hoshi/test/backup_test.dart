@@ -7,6 +7,7 @@ import 'package:hoshi/core/backup/backup_service.dart';
 import 'package:hoshi/core/category_repository.dart';
 import 'package:hoshi/core/database/database.dart';
 import 'package:hoshi/core/library_repository.dart';
+import 'package:hoshi/core/note_repository.dart';
 import 'package:hoshi/core/preferences/preferences.dart';
 import 'package:hoshi/core/sources/source_providers.dart';
 import 'package:source_api/source_api.dart';
@@ -69,6 +70,7 @@ void main() {
       'releases',
       'notices',
       'favourites',
+      'notes',
     ]) {
       await old.customStatement('DROP TABLE $table');
     }
@@ -89,6 +91,7 @@ void main() {
     await LibraryRepository(from).setSaved(_key, _entry, true);
     await read(from, 4);
     await LibraryRepository(from).setBookmark(_key, _entry, '/a/1', true);
+    await NoteRepository(from).write(_key, '# Mine');
     final categories = CategoryRepository(from);
     final cosy = await categories.create('Cosy');
     await categories.put((sourceId: 's', entryId: '/a'), cosy, inside: true);
@@ -103,6 +106,7 @@ void main() {
     final backup = await move();
     expect((backup.titles, backup.units, backup.categories), (1, 1, 1));
 
+    expect(await NoteRepository(to).read(_key), '# Mine');
     final library = LibraryRepository(to);
     final saved = await library.watchLibrary(MediaType.manga).first;
     expect(saved.single.name, 'A');

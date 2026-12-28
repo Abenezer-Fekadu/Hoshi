@@ -13,17 +13,17 @@ and Saikou.
 - **Your own files**: CBZ, ZIP, CBR, RAR, CB7, 7Z, CBT, TAR and folders of pictures.
   Chapters you read according to your list are greyed out.
 - **Servers in your order**, switched on and off, with languages and DNS over HTTPS.
-- **A calendar** of the coming week, with episode and chapter numbers.
+- **Updates**: what came out lately, a calendar of the week or month, and the news.
 - **Play on a TV** with Chromecast or DLNA, and use the phone as the remote.
 - **Notifications** for new episodes and chapters, announcements and downloads, also
   while the app is closed on Android.
-- **Bookmarks, filters and auto scroll** for long series.
+- **Bookmarks, filters, sorting and auto scroll** for long series.
 - **MyAnimeList** as well, or instead. Copy a list from one to the other, or
   export and import it as a file, and choose what goes along.
 - **Your list by hand**, too: status, progress, score, dates, notes and more.
 - **Search with filters** for genres, themes, years, seasons, length and more,
   and keep the searches you use often.
-- **Lists of your own** on your device, for any title, with a Home you arrange.
+- **Categories and notes in Markdown** for any title, with a Home you arrange.
 - **Characters, voices, staff, trailers and scores** on the page of a title.
 - **Favourites**: titles, characters and people, also on your AniList profile.
 - **Profiles and stories**: what the people you follow at AniList watch and read.
@@ -91,7 +91,7 @@ adb reverse tcp:8080 tcp:8080
 
 ## Connect AniList
 
-Browsing and your own lists work without an account. To connect one, people tap
+Browsing, categories and notes work without an account. To connect one, people tap
 **Connect AniList**, say yes on AniList's page and are back in the app.
 
 For that, the app has to be registered with AniList. Whoever publishes it does

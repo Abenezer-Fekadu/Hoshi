@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart';
 import 'package:tracker_api/tracker_api.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/router.dart';
 import '../../app/theme.dart';
@@ -23,8 +22,9 @@ import '../../core/widgets/expandable_text.dart';
 import '../../core/widgets/floating.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/title_scaffold.dart';
-import '../lists/list_picker.dart';
 import '../media/pick_title_sheet.dart';
+import '../notes/title_shelf.dart';
+import '../web/web_page.dart';
 import 'next_unit.dart';
 import 'unit_list.dart';
 
@@ -64,7 +64,6 @@ class DetailsPage extends ConsumerWidget {
                 ..invalidate(detailsProvider(titleKey)),
             ),
       actions: [
-        if (details != null) ListsButton(titleKey, details.entry),
         if (details != null)
           FloatingIconButton(
             icon: link == null ? Icons.add_link_rounded : Icons.stars_rounded,
@@ -75,10 +74,10 @@ class DetailsPage extends ConsumerWidget {
           ),
         if (webUrl != null)
           FloatingIconButton(
-            icon: Icons.open_in_new_rounded,
-            label: 'Open in browser',
+            icon: Icons.language_rounded,
+            label: 'Open its web page',
             onTap: () =>
-                launchUrl(webUrl, mode: LaunchMode.externalApplication),
+                openWebPage(context, webUrl, title: details!.entry.title),
           ),
         FloatingIconButton(
           icon: Icons.refresh_rounded,
@@ -108,6 +107,7 @@ class DetailsPage extends ConsumerWidget {
                 const SizedBox(height: 18),
                 ExpandableText(details!.description!),
               ],
+              if (details != null) TitleShelf(titleKey, details.entry),
             ],
           ),
         ),

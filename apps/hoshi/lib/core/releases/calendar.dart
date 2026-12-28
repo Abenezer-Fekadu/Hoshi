@@ -21,15 +21,21 @@ import 'next_chapter.dart';
 DateTime dayFrom(DateTime date, [int days = 0]) =>
     DateTime(date.year, date.month, date.day + days);
 
-/// The seven days to show. [weeks] goes back and forth.
+/// The days to show, seven or a month. [steps] goes back and forth.
 ({DateTime from, DateTime to}) daysOf(
   CalendarSpan span,
   DateTime now, [
-  int weeks = 0,
+  int steps = 0,
 ]) {
+  if (span == CalendarSpan.month) {
+    return (
+      from: DateTime(now.year, now.month + steps),
+      to: DateTime(now.year, now.month + steps + 1),
+    );
+  }
   final from = switch (span) {
-    CalendarSpan.ahead => dayFrom(now, weeks * 7),
-    CalendarSpan.week => dayFrom(now, weeks * 7 + 1 - now.weekday),
+    CalendarSpan.ahead => dayFrom(now, steps * 7),
+    _ => dayFrom(now, steps * 7 + 1 - now.weekday),
   };
   return (from: from, to: dayFrom(from, 7));
 }

@@ -285,6 +285,19 @@ class Favourites extends Table {
   Set<Column> get primaryKey => {kind, id};
 }
 
+/// What the person wrote about a title, as Markdown. [sourceId] is
+/// [catalogueId] for a title of the catalogue.
+@DataClassName('TitleNote')
+class Notes extends Table {
+  TextColumn get sourceId => text()();
+  TextColumn get entryId => text()();
+  TextColumn get body => text()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {sourceId, entryId};
+}
+
 class Preferences extends Table {
   TextColumn get key => text()();
   TextColumn get value => text()();
@@ -310,6 +323,7 @@ class Preferences extends Table {
     Releases,
     Notices,
     Favourites,
+    Notes,
     Preferences,
   ],
 )
@@ -318,7 +332,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// When a table changes, raise this and add a step to [migration].
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -358,6 +372,7 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(downloads, downloads.folder);
       }
       if (from < 8) await m.createTable(favourites);
+      if (from < 9) await m.createTable(notes);
     },
     beforeOpen: (_) async {
       // Off by default in SQLite. Deleting a category empties it.

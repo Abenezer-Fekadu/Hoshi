@@ -105,6 +105,13 @@ abstract final class Settings {
   static Choice<UnitLayout> layout(MediaType type) =>
       Choice('layout.${type.name}', UnitLayout.list, UnitLayout.values);
 
+  /// The rest of how episodes or chapters are shown, and how those of one
+  /// title are; see `unit_view.dart`.
+  static TextSetting unitView(MediaType type) =>
+      TextSetting('units.view.${type.name}');
+  static TextSetting unitViewOf(String sourceId, String entryId) =>
+      TextSetting('units.of.$sourceId/$entryId');
+
   // Search
   static const searchLook = Choice(
     'search.look',
@@ -131,6 +138,11 @@ abstract final class Settings {
   static const calendarSpan = Choice(
     'calendar.span',
     CalendarSpan.ahead,
+    CalendarSpan.values,
+  );
+  static const updatesSpan = Choice(
+    'updates.span',
+    CalendarSpan.month,
     CalendarSpan.values,
   );
   static const calendarMine = Toggle('calendar.mine', true);
@@ -645,6 +657,7 @@ enum StartPage {
 /// How the episodes or chapters of a title are laid out.
 enum UnitLayout {
   list('List'),
+  compact('Compact'),
   grid('Numbers');
 
   const UnitLayout(this.label);
@@ -692,7 +705,8 @@ enum NewsChoice {
 /// Which days the calendar shows.
 enum CalendarSpan {
   ahead('Next 7 days'),
-  week('Monday to Monday');
+  week('Monday to Monday'),
+  month('Month');
 
   const CalendarSpan(this.label);
 

@@ -348,7 +348,7 @@ class _EditorState extends ConsumerState<_Editor> {
                 ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Your own lists'),
+                  title: const Text('Categories'),
                   subtitle: const Text('Kept on this device'),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: widget.onOwnLists,

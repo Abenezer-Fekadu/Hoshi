@@ -1,7 +1,13 @@
+import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hoshi/core/database/database.dart';
+import 'package:hoshi/core/preferences/preferences.dart';
+import 'package:hoshi/core/providers.dart';
 import 'package:hoshi/core/releases/next_chapter.dart';
+import 'package:hoshi/core/sources/source_providers.dart';
 import 'package:hoshi/features/details/unit_outline.dart';
+import 'package:hoshi/features/details/unit_view.dart';
 import 'package:source_api/source_api.dart';
 
 List<MediaUnit> _units(List<double?> numbers) => [
@@ -55,10 +61,10 @@ void main() {
         updatedAt: DateTime(2026),
       ),
     };
-    List<String> ids(UnitFilter filter) => [
-      for (final unit in filterUnits(
+    List<String> ids(UnitView view) => [
+      for (final unit in arrangeUnits(
         units,
-        filter,
+        view,
         progress: progress,
         bookmarks: {'1', '2'},
         downloads: const {},
@@ -66,13 +72,85 @@ void main() {
       ))
         unit.id,
     ];
-    expect(ids(everything), ['0', '1', '2', '3']);
-    expect(ids((unfinished: true, bookmarked: false, downloaded: false)), [
+    const all = UnitView();
+    expect(ids(all), ['0', '1', '2', '3']);
+    expect(ids(all.copyWith(finished: Want.without)), ['2', '3']);
+    expect(ids(all.copyWith(finished: Want.only)), ['0', '1']);
+    expect(ids(all.copyWith(finished: Want.without, bookmarked: Want.only)), [
       '2',
-      '3',
     ]);
-    expect(ids((unfinished: true, bookmarked: true, downloaded: false)), ['2']);
-    expect(ids((unfinished: false, bookmarked: false, downloaded: true)), []);
+    expect(ids(all.copyWith(downloaded: Want.only)), []);
+  });
+
+  test('sorts, with what has no number or date at the end', () {
+    final units = [
+      const MediaUnit(id: 'extra', title: 'b'),
+      MediaUnit(id: '3', title: 'c', number: 3, publishedAt: DateTime(2026)),
+      MediaUnit(id: '1', title: 'A', number: 1, publishedAt: DateTime(2027)),
+    ];
+    List<String> ids(UnitView view) => [
+      for (final unit in arrangeUnits(
+        units,
+        view,
+        progress: const {},
+        bookmarks: const {},
+        downloads: const {},
+      ))
+        unit.id,
+    ];
+    expect(ids(const UnitView()), ['extra', '3', '1']);
+    expect(ids(const UnitView(sort: UnitSort.number)), ['1', '3', 'extra']);
+    expect(ids(const UnitView(sort: UnitSort.date)), ['3', '1', 'extra']);
+    expect(ids(const UnitView(sort: UnitSort.name)), ['1', 'extra', '3']);
+    expect(ids(const UnitView(newestFirst: true)), ['1', '3', 'extra']);
+
+    const byNumber = UnitView(sort: UnitSort.number, newestFirst: true);
+    final rows = rowsOf(MediaType.manga, _units([3, 1]), byNumber);
+    expect(
+      [for (final row in rows) row is MissingUnits ? 'gap' : 'unit'],
+      ['unit', 'gap', 'unit'],
+    );
+    expect(
+      rowsOf(
+        MediaType.manga,
+        _units([3, 1]),
+        byNumber.copyWith(missing: false),
+      ),
+      hasLength(2),
+    );
+  });
+
+  test('a title can look different from the others', () async {
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final container = ProviderContainer(
+      overrides: [databaseProvider.overrideWithValue(db)],
+    );
+    addTearDown(container.dispose);
+    const one = (sourceId: 's', entryId: '1', type: MediaType.manga);
+    const two = (sourceId: 's', entryId: '2', type: MediaType.manga);
+    final preferences = container.read(preferencesProvider.notifier);
+    UnitView of(TitleKey key) =>
+        UnitView.of(container.read(preferencesProvider), key);
+
+    await preferences.set(Settings.newestFirst(MediaType.manga), true);
+    expect(of(one), const UnitView(newestFirst: true));
+
+    const compact = UnitView(
+      layout: UnitLayout.compact,
+      names: false,
+      downloaded: Want.only,
+    );
+    await compact.saveFor(one, preferences);
+    expect(of(one), compact);
+    expect(of(two), const UnitView(newestFirst: true));
+
+    await compact.saveForAll(one, preferences);
+    expect((of(one), of(two)), (compact, compact));
+    // Chosen in the settings afterwards.
+    await preferences.set(Settings.layout(MediaType.manga), UnitLayout.grid);
+    expect(of(two).layout, UnitLayout.grid);
+    expect(UnitView.of(await loadPreferences(db), one).downloaded, Want.only);
   });
 
   test('expects the next chapter only where they come regularly', () {

@@ -114,7 +114,7 @@ const privacyPolicy = <Part>[
   (
     title: 'What stays on this device',
     text:
-        'Your history, saved titles, lists of your own, settings, downloads, '
+        'Your history, saved titles, categories, notes, settings, downloads, '
         'backups and the log. Sign-ins and the PIN are in the keychain or '
         'keystore of the device; of the PIN only something that it cannot be '
         'read back from. Removing Hoshi deletes this, except for downloads '
@@ -143,6 +143,13 @@ const privacyPolicy = <Part>[
         'An extension contacts the sites that are listed on its page, and no '
         'others. These see your address on the internet and what you open, as '
         'they would in a browser.',
+  ),
+  (
+    title: 'Web pages',
+    text:
+        'When you open the page of a title inside Hoshi, that site sees you as '
+        'it would in a browser, and can keep cookies here. “Sign out of all '
+        'sites” in the menu of such a page deletes them.',
   ),
   (
     title: 'Other requests',

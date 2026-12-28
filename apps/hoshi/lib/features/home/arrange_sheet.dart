@@ -60,10 +60,8 @@ class _Arrange extends ConsumerWidget {
       footer: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 20),
         leading: const Icon(Icons.add_rounded),
-        title: const Text('New list'),
-        subtitle: const Text(
-          'Fill it with the folder button on the page of any title',
-        ),
+        title: const Text('New category'),
+        subtitle: const Text('Fill it on the page of any title'),
         onTap: () async {
           final name = await askListName(context);
           if (name != null) {
@@ -98,7 +96,7 @@ class _Arrange extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (section.list case final list?)
-                  _ListMenu(list, section.label(type)),
+                  ListMenu(list, section.label(type)),
                 Switch(
                   value: shown,
                   onChanged: (on) => save([
@@ -114,43 +112,4 @@ class _Arrange extends ConsumerWidget {
       ],
     );
   }
-}
-
-class _ListMenu extends ConsumerWidget {
-  const _ListMenu(this.id, this.name);
-
-  final int id;
-  final String name;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) => PopupMenuButton<void>(
-    tooltip: 'Change $name',
-    icon: const Icon(Icons.more_vert_rounded),
-    itemBuilder: (_) => [
-      PopupMenuItem(
-        child: const Text('Rename'),
-        onTap: () async {
-          final repository = ref.read(categoryRepositoryProvider);
-          final changed = await askListName(context, current: name);
-          if (changed != null) await repository.rename(id, changed);
-        },
-      ),
-      PopupMenuItem(
-        child: const Text('Delete'),
-        onTap: () async {
-          final repository = ref.read(categoryRepositoryProvider);
-          if (await confirm(
-            context,
-            title: 'Delete $name?',
-            message: 'The titles in it stay in your other lists.',
-            action: 'Delete',
-            icon: Icons.delete_rounded,
-            danger: true,
-          )) {
-            await repository.delete(id);
-          }
-        },
-      ),
-    ],
-  );
 }

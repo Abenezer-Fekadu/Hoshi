@@ -23,14 +23,17 @@ import '../downloads/download_button.dart';
 import '../downloads/start_downloads.dart';
 import '../history/history_page.dart' show progressLabel;
 import '../settings/settings_widgets.dart' show plainNumber;
+import '../web/web_page.dart';
 import 'unit_actions.dart';
 import 'unit_outline.dart';
+import 'unit_view.dart';
+import 'unit_view_sheet.dart';
 
 /// How many downloads to ask for at once.
 enum _Several { next, next5, unfinished, bookmarked, all }
 
 /// The episodes or chapters of a title, as a sliver.
-class UnitList extends ConsumerStatefulWidget {
+class UnitList extends ConsumerWidget {
   const UnitList(
     this.titleKey,
     this.details, {
@@ -49,22 +52,14 @@ class UnitList extends ConsumerStatefulWidget {
   final NextEpisode? next;
 
   @override
-  ConsumerState<UnitList> createState() => _UnitListState();
-}
-
-class _UnitListState extends ConsumerState<UnitList> {
-  var _filter = everything;
-  var _filtering = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final UnitList(:titleKey, :details, :tracked) = widget;
+  Widget build(BuildContext context, WidgetRef ref) {
     final type = titleKey.type;
     final manga = type == MediaType.manga;
     final local = titleKey.sourceId == localSourceId;
     final units = details.units;
-    final list = ref.setting(Settings.layout(type)) == UnitLayout.list;
-    final newestFirst = ref.setting(Settings.newestFirst(type));
+    final view = ref.watch(
+      preferencesProvider.select((p) => UnitView.of(p, titleKey)),
+    );
     final progress =
         ref.watch(progressProvider(titleKey)).value ??
         const <String, UnitProgress>{};
@@ -77,23 +72,19 @@ class _UnitListState extends ConsumerState<UnitList> {
     final kinds =
         ref.watch(episodeKindsProvider(titleKey)).value ?? EpisodeKinds.none;
 
-    final filtered = _filter != everything;
-    final shown = filterUnits(
+    final shown = arrangeUnits(
       units,
-      _filter,
+      view,
       progress: progress,
       bookmarks: bookmarks,
       downloads: downloads,
       tracked: tracked,
     );
-    final outline = withMissing(type, units);
-    final missing = outline.whereType<MissingUnits>().fold(
-      0,
-      (sum, gap) => sum + gap.count,
-    );
-    // Between the ones that a filter leaves, every number seems to be missing.
-    var rows = filtered ? [for (final unit in shown) UnitItem(unit)] : outline;
-    if (newestFirst) rows = rows.reversed.toList();
+    final rows = rowsOf(type, shown, view);
+    final gaps = rows.whereType<MissingUnits>().toList();
+    void showAll() => view.unfiltered
+        .saveFor(titleKey, ref.read(preferencesProvider.notifier))
+        .ignore();
 
     UnitActions actionsOf(MediaUnit unit) => UnitActions(
       ref,
@@ -141,16 +132,12 @@ class _UnitListState extends ConsumerState<UnitList> {
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (units.isNotEmpty)
+                if (details.webUrl case final url?)
                   IconButton(
-                    tooltip: 'Filter and sort',
-                    isSelected: _filtering || filtered,
-                    icon: const Icon(Icons.tune_rounded),
-                    onPressed: () => setState(() {
-                      _filtering = !_filtering;
-                      // A filter out of sight would look like a short list.
-                      if (!_filtering) _filter = everything;
-                    }),
+                    tooltip: 'Open the page of the source',
+                    icon: const Icon(Icons.language_rounded),
+                    onPressed: () =>
+                        openWebPage(context, url, title: details.entry.title),
                   ),
                 if (units.isNotEmpty && !local)
                   PopupMenuButton<_Several>(
@@ -183,44 +170,45 @@ class _UnitListState extends ConsumerState<UnitList> {
                       ),
                     ],
                   ),
-                IconButton(
-                  tooltip: list ? 'Show as numbers' : 'Show as a list',
-                  icon: Icon(
-                    list ? Icons.grid_view_rounded : Icons.view_agenda_outlined,
+                if (units.isNotEmpty)
+                  IconButton(
+                    tooltip: 'Filter, sort and display',
+                    isSelected: view.isFiltered,
+                    icon: const Icon(Icons.tune_rounded),
+                    onPressed: () => showUnitViewSheet(context, titleKey),
                   ),
-                  onPressed: () => ref.change(
-                    Settings.layout(type),
-                    list ? UnitLayout.grid : UnitLayout.list,
-                  ),
-                ),
               ],
             ),
           ),
         ),
-        SliverToBoxAdapter(
-          child: AnimatedSize(
-            duration: Motion.of(context, Motion.standard),
-            curve: Motion.settle,
-            alignment: Alignment.topCenter,
-            child: _filtering
-                ? _Filters(
-                    _filter,
-                    local: local,
-                    newestFirst: newestFirst,
-                    onChanged: (filter) => setState(() => _filter = filter),
-                    onSorted: (on) =>
-                        ref.change(Settings.newestFirst(type), on),
-                  )
-                : const SizedBox(width: double.infinity),
+        // A filter out of sight would look like a short list.
+        if (view.isFiltered && shown.isNotEmpty)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(gutter, 0, gutter, 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Showing ${shown.length} of ${_count(units.length, manga)}',
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  TextButton(onPressed: showAll, child: const Text('Show all')),
+                ],
+              ),
+            ),
           ),
-        ),
-        SliverToBoxAdapter(child: _Upcoming(type, details, widget.next)),
-        if (missing > 0 && !filtered && !list)
+        SliverToBoxAdapter(child: _Upcoming(type, details, next)),
+        if (gaps.isNotEmpty && view.layout == UnitLayout.grid)
           SliverToBoxAdapter(
             child: _Missing(
-              outline.whereType<MissingUnits>().length == 1
-                  ? outline.whereType<MissingUnits>().first.label(type)
-                  : '${_count(missing, manga)} are missing here',
+              gaps.length == 1
+                  ? gaps.single.label(type)
+                  : '${_count(gaps.fold(0, (sum, gap) => sum + gap.count), manga)} '
+                        'are missing here',
             ),
           ),
         if (units.isEmpty)
@@ -236,12 +224,12 @@ class _UnitListState extends ConsumerState<UnitList> {
               icon: Icons.filter_alt_off_rounded,
               title: 'Nothing like that here',
               action: OutlinedButton(
-                onPressed: () => setState(() => _filter = everything),
+                onPressed: showAll,
                 child: Text(manga ? 'Show all chapters' : 'Show all episodes'),
               ),
             ),
           )
-        else if (list)
+        else if (view.layout != UnitLayout.grid)
           SliverList.builder(
             itemCount: rows.length,
             itemBuilder: (context, index) => Entrance(
@@ -255,6 +243,7 @@ class _UnitListState extends ConsumerState<UnitList> {
                 UnitItem(:final unit) => _UnitCard(
                   actionsOf(unit),
                   kind: kinds.labelOf(unit),
+                  view: view,
                 ),
                 final MissingUnits gap => _Missing(gap.label(type)),
               },
@@ -272,8 +261,7 @@ class _UnitListState extends ConsumerState<UnitList> {
               ),
               itemCount: shown.length,
               itemBuilder: (context, index) {
-                final unit =
-                    shown[newestFirst ? shown.length - 1 - index : index];
+                final unit = shown[index];
                 return _UnitNumber(
                   actionsOf(unit),
                   unit.number ?? units.indexOf(unit) + 1,
@@ -289,74 +277,6 @@ class _UnitListState extends ConsumerState<UnitList> {
 /// "1 chapter" or "12 episodes".
 String _count(int count, bool manga) =>
     '$count ${manga ? 'chapter' : 'episode'}${count == 1 ? '' : 's'}';
-
-class _Filters extends StatelessWidget {
-  const _Filters(
-    this.filter, {
-    required this.local,
-    required this.newestFirst,
-    required this.onChanged,
-    required this.onSorted,
-  });
-
-  final UnitFilter filter;
-  final bool local;
-  final bool newestFirst;
-  final ValueChanged<UnitFilter> onChanged;
-  final ValueChanged<bool> onSorted;
-
-  @override
-  Widget build(BuildContext context) {
-    final (:unfinished, :bookmarked, :downloaded) = filter;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(gutter, 0, gutter, 14),
-      child: SizedBox(
-        width: double.infinity,
-        child: Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            FilterChip(
-              label: const Text('Not finished'),
-              selected: unfinished,
-              onSelected: (on) => onChanged((
-                unfinished: on,
-                bookmarked: bookmarked,
-                downloaded: downloaded,
-              )),
-            ),
-            FilterChip(
-              label: const Text('Bookmarked'),
-              selected: bookmarked,
-              onSelected: (on) => onChanged((
-                unfinished: unfinished,
-                bookmarked: on,
-                downloaded: downloaded,
-              )),
-            ),
-            if (!local)
-              FilterChip(
-                label: const Text('Downloaded'),
-                selected: downloaded,
-                onSelected: (on) => onChanged((
-                  unfinished: unfinished,
-                  bookmarked: bookmarked,
-                  downloaded: on,
-                )),
-              ),
-            FilterChip(
-              avatar: const Icon(Icons.swap_vert_rounded),
-              showCheckmark: false,
-              label: const Text('Newest first'),
-              selected: newestFirst,
-              onSelected: onSorted,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 /// When there is more to come.
 class _Upcoming extends StatelessWidget {
@@ -488,7 +408,9 @@ class _Fill extends StatelessWidget {
 
 /// One episode or chapter. The card fills up as it is watched or read.
 class _UnitCard extends StatelessWidget {
-  const _UnitCard(this.actions, {this.kind});
+  const _UnitCard(this.actions, {required this.view, this.kind});
+
+  final UnitView view;
 
   /// Such as "Filler".
   final String? kind;
@@ -499,7 +421,8 @@ class _UnitCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final UnitActions(:key, :unit, :progress, :completed, :finished) = actions;
     final colors = Theme.of(context).colorScheme;
-    final date = unit.publishedAt;
+    final date = view.dates ? unit.publishedAt : null;
+    final compact = view.layout == UnitLayout.compact;
     final subtitle = [
       ?kind,
       if (date != null) MaterialLocalizations.of(context).formatShortDate(date),
@@ -507,10 +430,10 @@ class _UnitCard extends StatelessWidget {
         completed ? 'finished' : 'finished on your list'
       else if (progress != null)
         progressLabel(key.type, progress),
-    ].join(', ');
+    ].join(compact ? ' · ' : ', ');
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(gutter, 0, gutter, 10),
+      padding: EdgeInsets.fromLTRB(gutter, 0, gutter, compact ? 6 : 10),
       child: Card(
         child: SwipeUnit(
           actions,
@@ -526,7 +449,10 @@ class _UnitCard extends StatelessWidget {
                   type: MaterialType.transparency,
                   child: ListTile(
                     contentPadding: const EdgeInsets.only(left: 20, right: 8),
-                    minTileHeight: 70,
+                    minTileHeight: compact ? 44 : 70,
+                    minVerticalPadding: compact ? 2 : null,
+                    dense: compact,
+                    visualDensity: compact ? VisualDensity.compact : null,
                     title: Text.rich(
                       TextSpan(
                         children: [
@@ -543,9 +469,11 @@ class _UnitCard extends StatelessWidget {
                                 ),
                               ),
                             ),
-                          TextSpan(text: unit.title),
+                          TextSpan(text: unitName(key.type, unit, view)),
                         ],
                       ),
+                      maxLines: compact ? 1 : null,
+                      overflow: compact ? TextOverflow.ellipsis : null,
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
                         color: finished ? colors.outline : null,
@@ -555,6 +483,7 @@ class _UnitCard extends StatelessWidget {
                         ? null
                         : Text(
                             subtitle,
+                            maxLines: compact ? 1 : null,
                             style: finished
                                 ? TextStyle(color: colors.outline)
                                 : null,
@@ -597,6 +526,15 @@ class _UnitCard extends StatelessWidget {
     );
   }
 }
+
+/// "Chapter 5", or the whole name that the source gives it.
+String unitName(MediaType type, MediaUnit unit, UnitView view) =>
+    switch (unit.number) {
+      final number? when !view.names =>
+        '${type == MediaType.manga ? 'Chapter' : 'Episode'} '
+            '${plainNumber(number)}',
+      _ => unit.title,
+    };
 
 /// Just the number, for long series.
 class _UnitNumber extends StatelessWidget {

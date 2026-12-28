@@ -27,8 +27,8 @@ final categoryTitlesProvider = StreamProvider<Map<int, List<SavedTitle>>>(
   (ref) => ref.watch(categoryRepositoryProvider).watchTitles(),
 );
 
-/// The person's own lists. The app calls them lists; here they are categories
-/// to tell them apart from the lists of a tracker.
+/// The categories that the person made for titles, which are not the lists
+/// of a tracker.
 class CategoryRepository {
   const CategoryRepository(this._db);
 

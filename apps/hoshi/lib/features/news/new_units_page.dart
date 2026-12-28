@@ -16,40 +16,23 @@ import '../../core/widgets/message_view.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/page_header.dart';
 import '../../core/widgets/remote_image.dart';
+import '../calendar/calendar_page.dart';
 import '../settings/settings_topic.dart';
 import 'notice_list.dart';
 
-/// Leads to the page below, with a mark while there is something unseen.
-class NewUnitsButton extends ConsumerWidget {
-  const NewUnitsButton({super.key});
+enum _View { latest, calendar, news }
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final unseen =
-        (ref.watch(newUnitsProvider).value ?? const [])
-            .where((unit) => !unit.seen)
-            .length +
-        (ref.watch(noticesProvider).value ?? const [])
-            .where((notice) => !notice.seen)
-            .length;
-    return Badge.count(
-      count: unseen,
-      isLabelVisible: unseen > 0,
-      child: FloatingIconButton(
-        icon: Icons.notifications_rounded,
-        label: unseen == 0 ? 'New for you' : 'New for you: $unseen',
-        onTap: () => context.push(Routes.news),
-      ),
-    );
-  }
-}
-
-/// Episodes and chapters that came out lately.
+/// Episodes and chapters that came out lately, a calendar of them, and what
+/// was announced.
 class NewUnitsPage extends ConsumerStatefulWidget {
-  const NewUnitsPage({super.key, this.notices = false});
+  const NewUnitsPage({super.key, this.notices = false, this.main = false});
 
   /// Whether to begin with the announcements.
   final bool notices;
+
+  /// Whether it is one of the main screens. It also opens on top of others,
+  /// from a notification.
+  final bool main;
 
   @override
   ConsumerState<NewUnitsPage> createState() => _NewUnitsPageState();
@@ -57,11 +40,16 @@ class NewUnitsPage extends ConsumerStatefulWidget {
 
 class _NewUnitsPageState extends ConsumerState<NewUnitsPage> {
   /// Which ones had not been seen when the page was opened. They keep their
-  /// mark until it is closed.
+  /// mark until there are others.
   final _fresh = <int>{};
   final _freshNotices = <String>{};
 
-  late var _notices = widget.notices;
+  /// A main screen is kept while another one is shown. What is found then has
+  /// not been seen.
+  var _wasAway = false;
+
+  late var _view = widget.notices ? _View.news : _View.latest;
+  MediaType? _type;
 
   @override
   void initState() {
@@ -69,23 +57,33 @@ class _NewUnitsPageState extends ConsumerState<NewUnitsPage> {
     // Also when all of it was seen before: the notifications may still be
     // there.
     _see();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref
+          .read(releasesProvider.notifier)
+          .checkIfOld()
+          .catchError(
+            (Object error) => debugPrint('Did not look for updates: $error'),
+          );
+    });
   }
 
   /// Opening the page is enough. Nobody should have to visit both halves of it
-  /// to get rid of the mark on Home.
+  /// to get rid of the mark.
   void _see() => WidgetsBinding.instance.addPostFrameCallback((_) {
     if (mounted) ref.read(releasesProvider.notifier).markAllSeen().ignore();
   });
 
+  void _openSettings() =>
+      context.go(Routes.settingsOf(SettingsTopic.notifications));
+
   @override
   Widget build(BuildContext context) {
+    final visible = TickerMode.valuesOf(context).enabled;
     final checking = ref.watch(releasesProvider);
-    final on = MediaType.values.any((t) => ref.setting(Settings.notify(t)));
-    final checks = ref.watch(preferencesProvider.select(wantsChecks));
     final value = ref.watch(newUnitsProvider);
-    final units = value.value;
     final unseen = [
-      for (final unit in units ?? const <NewUnit>[])
+      for (final unit in value.value ?? const <NewUnit>[])
         if (!unit.seen) unit.id,
     ];
     final unseenNotices = [
@@ -93,125 +91,184 @@ class _NewUnitsPageState extends ConsumerState<NewUnitsPage> {
           in ref.watch(noticesProvider).value ?? const <StoredNotice>[])
         if (!notice.seen) notice.id,
     ];
-    if (unseen.isNotEmpty || unseenNotices.isNotEmpty) {
+    if (!visible) {
+      _wasAway = true;
+    } else if (unseen.isNotEmpty || unseenNotices.isNotEmpty) {
+      if (_wasAway) {
+        _fresh.clear();
+        _freshNotices.clear();
+        _wasAway = false;
+      }
       _fresh.addAll(unseen);
       _freshNotices.addAll(unseenNotices);
       _see();
     }
     // A check that ends while the page is open tells the system as well.
     ref.listen(releasesProvider, (before, now) {
-      if ((before ?? false) && !now) _see();
+      if ((before ?? false) && !now && visible) _see();
     });
     String label(String name, int count) => count == 0 ? name : '$name $count';
 
-    void openSettings() =>
-        context.go(Routes.settingsOf(SettingsTopic.notifications));
-
-    return Scaffold(
-      body: PageColumn(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            PageHeader(
-              title: 'New for you',
-              back: true,
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 10,
-                children: [
-                  if (checks)
-                    checking
-                        ? const Padding(
-                            padding: EdgeInsets.all(11),
-                            child: SizedBox.square(
-                              dimension: 24,
-                              child: CircularProgressIndicator(strokeWidth: 3),
-                            ),
-                          )
-                        : FloatingIconButton(
-                            icon: Icons.refresh_rounded,
-                            label: 'Look now',
-                            onTap: () => checkNow(context, ref),
-                          ),
-                  FloatingIconButton(
-                    icon: Icons.tune_rounded,
-                    label: 'Notification settings',
-                    onTap: openSettings,
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(gutter, 0, gutter, 4),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: PillSwitch(
-                  options: {
-                    false: label('Releases', _fresh.length),
-                    true: label('Announcements', _freshNotices.length),
-                  },
-                  optionWidth: 140,
-                  value: _notices,
-                  onChanged: (on) => setState(() => _notices = on),
+    final page = PageColumn(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PageHeader(
+            title: 'Updates',
+            back: !widget.main,
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 10,
+              children: [
+                checking
+                    ? const Padding(
+                        padding: EdgeInsets.all(11),
+                        child: SizedBox.square(
+                          dimension: 24,
+                          child: CircularProgressIndicator(strokeWidth: 3),
+                        ),
+                      )
+                    : FloatingIconButton(
+                        icon: Icons.refresh_rounded,
+                        label: 'Look now',
+                        onTap: () => checkNow(context, ref),
+                      ),
+                FloatingIconButton(
+                  icon: Icons.notifications_rounded,
+                  label: 'Notification settings',
+                  onTap: _openSettings,
                 ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(gutter, 0, gutter, 10),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: PillSwitch(
+                options: {
+                  _View.latest: label('Latest', _fresh.length),
+                  _View.calendar: 'Calendar',
+                  _View.news: label('News', _freshNotices.length),
+                },
+                optionWidth: 112,
+                value: _view,
+                onChanged: (view) => setState(() => _view = view),
               ),
             ),
-            if (_notices)
-              Expanded(child: NoticeList(fresh: _freshNotices))
-            else
-              Expanded(
-                child: AsyncView(
-                  value: value,
-                  data: (units) => units.isEmpty
-                      ? MessageView(
-                          icon: Icons.notifications_rounded,
-                          title: on ? 'Nothing new yet' : 'Never miss one',
-                          message: on
-                              ? 'New episodes and chapters of what you follow '
-                                    'appear here.'
-                              : 'Hoshi can tell you when there is a new episode '
-                                    'or chapter of what you follow.',
-                          action: on
-                              ? null
-                              : FilledButton(
-                                  onPressed: openSettings,
-                                  child: const Text('Choose what for'),
-                                ),
-                        )
-                      : ListView.builder(
-                          padding: EdgeInsets.only(
-                            bottom: BottomClearance.of(context),
-                          ),
-                          itemCount: units.length,
-                          itemBuilder: (context, index) {
-                            final unit = units[index];
-                            final day = formatDay(context, unit.foundAt);
-                            return Column(
-                              key: ValueKey(unit.id),
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                if (index == 0 ||
-                                    day !=
-                                        formatDay(
-                                          context,
-                                          units[index - 1].foundAt,
-                                        ))
-                                  SectionTitle(day),
-                                Entrance(
-                                  index: index,
-                                  child: _Row(
-                                    unit,
-                                    fresh: _fresh.contains(unit.id),
-                                  ),
-                                ),
-                              ],
-                            );
-                          },
+          ),
+          Expanded(
+            child: switch (_view) {
+              _View.latest => _latest(value),
+              _View.calendar => CalendarView(
+                span: Settings.updatesSpan,
+                mine: true,
+                onRefresh: () => checkNow(context, ref),
+              ),
+              _View.news => NoticeList(fresh: _freshNotices),
+            },
+          ),
+        ],
+      ),
+    );
+    return widget.main ? page : Scaffold(body: page);
+  }
+
+  Widget _latest(AsyncValue<List<NewUnit>> value) => RefreshIndicator(
+    onRefresh: () => checkNow(context, ref),
+    child: AsyncView(
+      value: value,
+      data: (all) {
+        final units = [
+          for (final unit in all)
+            if (_type == null || unit.type == _type) unit,
+        ];
+        final told = MediaType.values.any(
+          (t) => ref.setting(Settings.notify(t)),
+        );
+        return CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverToBoxAdapter(child: _filters(context)),
+            if (units.isEmpty)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: MessageView(
+                  icon: Icons.new_releases_rounded,
+                  title: all.isEmpty
+                      ? 'Nothing came out lately'
+                      : 'Nothing of this kind lately',
+                  message:
+                      'New episodes and chapters of what you follow or saved '
+                      'appear here.',
+                  action: told
+                      ? null
+                      : OutlinedButton(
+                          onPressed: _openSettings,
+                          child: const Text('Get notifications'),
                         ),
                 ),
+              )
+            else
+              SliverList.builder(
+                itemCount: units.length,
+                itemBuilder: (context, index) {
+                  final unit = units[index];
+                  final day = formatDay(context, unit.foundAt);
+                  return Column(
+                    key: ValueKey(unit.id),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (index == 0 ||
+                          day != formatDay(context, units[index - 1].foundAt))
+                        SectionTitle(day),
+                      Entrance(
+                        index: index < 10 ? index : 0,
+                        child: _Row(unit, fresh: _fresh.contains(unit.id)),
+                      ),
+                    ],
+                  );
+                },
               ),
+            const SliverToBoxAdapter(child: BottomClearance()),
           ],
-        ),
+        );
+      },
+    ),
+  );
+
+  Widget _filters(BuildContext context) {
+    final last = CheckResult.parse(
+      ref.watch(preferencesProvider.select((p) => p.get(Settings.lastCheck))),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: gutter),
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          PillSwitch<MediaType?>(
+            options: const {
+              null: 'All',
+              MediaType.anime: 'Anime',
+              MediaType.manga: 'Manga',
+            },
+            optionWidth: 66,
+            value: _type,
+            onChanged: (type) => setState(() => _type = type),
+          ),
+          if (last != null)
+            Text(
+              [
+                'Checked ${formatMoment(context, last.at)}',
+                if (last.failed > 0) '${last.failed} did not answer',
+              ].join('\n'),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -221,7 +278,7 @@ class _NewUnitsPageState extends ConsumerState<NewUnitsPage> {
 Future<void> checkNow(BuildContext context, WidgetRef ref) async {
   String message;
   try {
-    final result = await ref.read(releasesProvider.notifier).check();
+    final result = await ref.read(releasesProvider.notifier).checkAll();
     message = switch (result) {
       CheckResult(found: 0, failed: 0) => 'Nothing new',
       CheckResult(found: 0, :final failed) =>

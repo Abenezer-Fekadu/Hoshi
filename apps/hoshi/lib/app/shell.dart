@@ -367,6 +367,12 @@ class _AppShellState extends ConsumerState<AppShell> {
                             Icons.explore_outlined,
                             Icons.explore_rounded,
                           ),
+                          DockItem(
+                            'Updates',
+                            Icons.new_releases_outlined,
+                            Icons.new_releases_rounded,
+                            badge: ref.watch(unseenProvider),
+                          ),
                           const DockItem(
                             'History',
                             Icons.history_rounded,

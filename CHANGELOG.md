@@ -3,6 +3,25 @@
 Each version's part of this file becomes its release notes, in the app and on
 GitHub. Write for the people who use the app.
 
+## 0.13.0
+
+- **Updates** has its own place in the bar at the bottom. See the episodes and chapters
+  that came out, day by day, a calendar of the week or month, and the news. Pull down
+  or tap the arrow to look again; notifications do not have to be on for it. The bell on
+  Home has moved here.
+- **Your notes** on the page of any anime or manga, with headings, bold text, lists,
+  links, quotes and boxes to tick. They are kept while you type, stay on your device and
+  are part of backups.
+- **Categories** are what your own lists are called now. The page of a title shows which
+  ones it is in, and you can add, rename and delete them there.
+- **Filter, sort and display** for episodes and chapters, in one place. Show or leave out
+  what you read, bookmarked or downloaded; sort by number, date or name; choose a list, a
+  compact list or numbers, with or without names and dates. Hoshi remembers it for each
+  title, and one button uses it for all.
+- **The web page of a title** opens inside Hoshi on Android, with a way back to the title,
+  and in your browser on a computer. The globe above the chapters opens the page of the
+  source you chose.
+
 ## 0.12.0
 
 - **Filters for each source.** Browse a source on its own and tap **Filters**: genres,

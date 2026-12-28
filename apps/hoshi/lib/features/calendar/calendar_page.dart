@@ -6,9 +6,11 @@ import 'package:tracker_api/tracker_api.dart';
 
 import '../../app/router.dart';
 import '../../app/theme.dart';
+import '../../core/database/database.dart' show NewUnit, catalogueId;
 import '../../core/format.dart';
 import '../../core/preferences/preferences.dart';
 import '../../core/releases/calendar.dart';
+import '../../core/releases/releases.dart';
 import '../../core/tracking/catalogue_providers.dart';
 import '../../core/tracking/my_list.dart';
 import '../../core/widgets/cover_flight.dart';
@@ -18,6 +20,7 @@ import '../../core/widgets/motion.dart';
 import '../../core/widgets/page_header.dart';
 import '../../core/widgets/remote_image.dart';
 import '../media/list_editor.dart';
+import '../news/new_units_page.dart' show newUnitRoute;
 import '../settings/settings_widgets.dart' show plainNumber;
 
 /// Leads to the page below.
@@ -55,8 +58,11 @@ class _Item {
     this.media,
     this.expected = false,
     this.number,
+    this.ids = const {},
   });
 
+  /// The names that the title has in the app.
+  final Set<String> ids;
   final MediaType type;
   final String name;
   final RemoteFile? cover;
@@ -71,119 +77,181 @@ class _Item {
   final double? number;
 }
 
-/// What comes out this week, day by day.
-class CalendarPage extends ConsumerStatefulWidget {
+/// What comes out, day by day.
+class CalendarPage extends ConsumerWidget {
   const CalendarPage({super.key});
 
   @override
-  ConsumerState<CalendarPage> createState() => _CalendarPageState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lists = ref.watch(myListProvider(MediaType.anime));
+    // Without a list there is nothing to choose from.
+    final signedIn = !lists.hasValue || lists.value != null;
+    final mine = ref.setting(Settings.calendarMine) && signedIn;
+    return Scaffold(
+      body: PageColumn(
+        child: CalendarView(
+          span: Settings.calendarSpan,
+          mine: mine,
+          onShowAll: () => ref.change(Settings.calendarMine, false),
+          header: PageHeader(
+            title: 'Calendar',
+            back: true,
+            trailing: signedIn
+                ? PillSwitch(
+                    options: const {true: 'My list', false: 'All'},
+                    optionWidth: 68,
+                    value: mine,
+                    onChanged: (on) => ref.change(Settings.calendarMine, on),
+                  )
+                : null,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
-class _CalendarPageState extends ConsumerState<CalendarPage> {
+/// The calendar itself: some days, and below them what comes out then.
+class CalendarView extends ConsumerStatefulWidget {
+  const CalendarView({
+    super.key,
+    required this.span,
+    required this.mine,
+    this.header,
+    this.onShowAll,
+    this.onRefresh,
+  });
+
+  /// Which setting says what days to show.
+  final Choice<CalendarSpan> span;
+
+  /// Only what the person follows.
+  final bool mine;
+  final Widget? header;
+
+  /// Offered where there is nothing for this person.
+  final VoidCallback? onShowAll;
+
+  /// What else to do when the page is pulled down.
+  final Future<void> Function()? onRefresh;
+
+  @override
+  ConsumerState<CalendarView> createState() => _CalendarViewState();
+}
+
+class _CalendarViewState extends ConsumerState<CalendarView> {
   var _kind = _Kind.all;
-  var _weeks = 0;
+
+  /// Weeks or months from now.
+  var _steps = 0;
 
   /// The only day to show, or null for all of them.
   DateTime? _day;
 
-  void _move(int weeks) => setState(() {
-    _weeks += weeks;
+  void _move(int steps) => setState(() {
+    _steps += steps;
     _day = null;
   });
 
   @override
   Widget build(BuildContext context) {
-    final span = ref.setting(Settings.calendarSpan);
+    final span = ref.setting(widget.span);
+    final month = span == CalendarSpan.month;
+    final mine = widget.mine;
     final now = DateTime.now();
-    final (:from, :to) = daysOf(span, now, _weeks);
-    final lists = ref.watch(myListProvider(MediaType.anime));
-    // Without a list there is nothing to choose from.
-    final signedIn = !lists.hasValue || lists.value != null;
-    final mine = ref.setting(Settings.calendarMine) && signedIn;
+    final (:from, :to) = daysOf(span, now, _steps);
     final key = (from: from, to: to, mine: mine);
     final airing = ref.watch(airingProvider(key));
     final chapters = ref.watch(chapterDaysProvider);
-    final items = _items(airing.value ?? const [], chapters.value, from, to);
-    final days = [for (var i = 0; i < 7; i++) dayFrom(from, i)];
-    final shown = _day == null ? days : [_day!];
+    final items = _items(
+      airing.value ?? const [],
+      chapters.value,
+      mine ? ref.watch(newUnitsProvider).value ?? const [] : const [],
+      from,
+      to,
+    );
+    final today = dayFrom(now);
+    final days = [
+      for (var day = from; day.isBefore(to); day = dayFrom(day, 1)) day,
+    ];
+    final shown = _day != null
+        ? [_day!]
+        // A month begins with a lot that has been.
+        : month && _steps == 0
+        ? [
+            for (final day in days)
+              if (!day.isBefore(today)) day,
+          ]
+        : days;
+    int countOf(DateTime day) => items[day]?.length ?? 0;
+    void choose(DateTime day) =>
+        setState(() => _day = day == _day ? null : day);
 
-    return Scaffold(
-      body: PageColumn(
-        child: RefreshIndicator(
-          onRefresh: () => ref
-              .refresh(airingProvider(key).future)
-              .then<void>((_) {}, onError: (_) {}),
-          child: CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            slivers: [
-              SliverToBoxAdapter(
-                child: PageHeader(
-                  title: 'Calendar',
-                  back: true,
-                  trailing: signedIn
-                      ? PillSwitch(
-                          options: const {true: 'My list', false: 'All'},
-                          optionWidth: 68,
-                          value: mine,
-                          onChanged: (on) =>
-                              ref.change(Settings.calendarMine, on),
-                        )
-                      : null,
-                ),
-              ),
-              SliverToBoxAdapter(child: _spanBar(context, span, from, to)),
-              SliverToBoxAdapter(
-                child: _DayStrip(
-                  days: days,
-                  today: dayFrom(now),
-                  chosen: _day,
-                  countOf: (day) => items[day]?.length ?? 0,
-                  onChosen: (day) =>
-                      setState(() => _day = day == _day ? null : day),
-                ),
-              ),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(gutter, 14, gutter, 0),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: PillSwitch(
-                      options: {
-                        for (final kind in _Kind.values) kind: kind.label,
-                      },
-                      value: _kind,
-                      onChanged: (kind) => setState(() => _kind = kind),
-                    ),
+    return RefreshIndicator(
+      onRefresh: () => Future.wait([
+        ref
+            .refresh(airingProvider(key).future)
+            .then<void>((_) {}, onError: (_) {}),
+        ?widget.onRefresh?.call(),
+      ]),
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          if (widget.header case final header?)
+            SliverToBoxAdapter(child: header),
+          SliverToBoxAdapter(child: _spanBar(context, span, from, to)),
+          SliverToBoxAdapter(
+            child: month
+                ? _MonthGrid(
+                    days: days,
+                    today: today,
+                    chosen: _day,
+                    countOf: countOf,
+                    onChosen: choose,
+                  )
+                : _DayStrip(
+                    days: days,
+                    today: today,
+                    chosen: _day,
+                    countOf: countOf,
+                    onChosen: choose,
                   ),
-                ),
-              ),
-              if (airing.hasError && !airing.isLoading && _kind != _Kind.manga)
-                SliverToBoxAdapter(
-                  child: MessageView.error(
-                    airing.error!,
-                    onRetry: () => ref.invalidate(airingProvider(key)),
-                  ),
-                )
-              else if (!airing.hasValue && _kind != _Kind.manga)
-                SliverList.builder(
-                  itemCount: 6,
-                  itemBuilder: (_, _) => const Padding(
-                    padding: EdgeInsets.fromLTRB(gutter, 14, gutter, 0),
-                    child: Skeleton(height: 84, radius: cornerRadius),
-                  ),
-                ),
-              if (_kind == _Kind.manga || !airing.isLoading || airing.hasValue)
-                ..._agenda(context, shown, items, mine: mine),
-              SliverToBoxAdapter(
-                child: _ChapterNote(
-                  chapters.value,
-                  shown: _kind != _Kind.anime,
-                ),
-              ),
-              const SliverToBoxAdapter(child: BottomClearance()),
-            ],
           ),
-        ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(gutter, 14, gutter, 0),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: PillSwitch(
+                  options: {for (final kind in _Kind.values) kind: kind.label},
+                  value: _kind,
+                  onChanged: (kind) => setState(() => _kind = kind),
+                ),
+              ),
+            ),
+          ),
+          if (airing.hasError && !airing.isLoading && _kind != _Kind.manga)
+            SliverToBoxAdapter(
+              child: MessageView.error(
+                airing.error!,
+                onRetry: () => ref.invalidate(airingProvider(key)),
+              ),
+            )
+          else if (!airing.hasValue && _kind != _Kind.manga)
+            SliverList.builder(
+              itemCount: 6,
+              itemBuilder: (_, _) => const Padding(
+                padding: EdgeInsets.fromLTRB(gutter, 14, gutter, 0),
+                child: Skeleton(height: 84, radius: cornerRadius),
+              ),
+            ),
+          if (_kind == _Kind.manga || !airing.isLoading || airing.hasValue)
+            ..._agenda(context, shown, items, month: month),
+          SliverToBoxAdapter(
+            child: _ChapterNote(chapters.value, shown: _kind != _Kind.anime),
+          ),
+          const SliverToBoxAdapter(child: BottomClearance()),
+        ],
       ),
     );
   }
@@ -191,6 +259,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
   Map<DateTime, List<_Item>> _items(
     List<Airing> airings,
     ChapterDays? chapters,
+    List<NewUnit> found,
     DateTime from,
     DateTime to,
   ) {
@@ -216,6 +285,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
                 media: media,
                 number: episode.toDouble(),
                 route: Routes.media(MediaType.anime, media.ids.anilist),
+                ids: {'$catalogueId/${media.ids.anilist}'},
               ),
             );
       }
@@ -237,12 +307,42 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
                 day: chapter.day,
                 number: number,
                 expected: chapter.expected,
+                ids: {
+                  '${chapter.key.sourceId}/${chapter.key.entryId}',
+                  '$catalogueId/${chapter.catalogId}',
+                },
                 route: chapter.catalogId == null
                     ? Routes.title(chapter.key)
                     : Routes.media(MediaType.manga, chapter.catalogId!),
               ),
             );
       }
+    }
+    for (final unit in found) {
+      final day = dayFrom(unit.foundAt.toLocal());
+      if (day.isBefore(from) ||
+          !day.isBefore(to) ||
+          _kind == _Kind.anime && unit.type != MediaType.anime ||
+          _kind == _Kind.manga && unit.type != MediaType.manga) {
+        continue;
+      }
+      // Found some time after it came out, and that day is known already.
+      final id = '${unit.sourceId}/${unit.entryId}';
+      final known = [for (var i = 0; i < 7; i++) ...?items[dayFrom(day, -i)]]
+          .any((item) => !item.expected && item.ids.contains(id));
+      if (known) continue;
+      items
+          .putIfAbsent(day, () => [])
+          .add(
+            _Item(
+              type: unit.type,
+              name: unit.name,
+              cover: unit.cover,
+              label: unit.label,
+              day: day,
+              route: newUnitRoute(unit),
+            ),
+          );
     }
     return items;
   }
@@ -255,13 +355,14 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
   ) {
     final words = MaterialLocalizations.of(context);
     final last = span == CalendarSpan.week ? to : dayFrom(to, -1);
+    final month = span == CalendarSpan.month;
     return Padding(
       padding: const EdgeInsets.fromLTRB(gutter - 8, 0, gutter - 8, 10),
       child: Row(
         children: [
           IconButton(
-            tooltip: 'The week before',
-            onPressed: _weeks <= -4 ? null : () => _move(-1),
+            tooltip: month ? 'The month before' : 'The week before',
+            onPressed: _steps <= (month ? -2 : -4) ? null : () => _move(-1),
             icon: const Icon(Icons.chevron_left_rounded),
           ),
           Expanded(
@@ -269,9 +370,9 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
               tooltip: 'Choose the days',
               initialValue: span,
               onSelected: (span) {
-                ref.change(Settings.calendarSpan, span).ignore();
+                ref.change(widget.span, span).ignore();
                 setState(() {
-                  _weeks = 0;
+                  _steps = 0;
                   _day = null;
                 });
               },
@@ -292,8 +393,10 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
                       children: [
                         Flexible(
                           child: Text(
-                            '${words.formatShortMonthDay(from)} to '
-                            '${words.formatShortMonthDay(last)}',
+                            month
+                                ? words.formatMonthYear(from)
+                                : '${words.formatShortMonthDay(from)} to '
+                                      '${words.formatShortMonthDay(last)}',
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
                         ),
@@ -312,8 +415,8 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
             ),
           ),
           IconButton(
-            tooltip: 'The week after',
-            onPressed: _weeks >= 8 ? null : () => _move(1),
+            tooltip: month ? 'The month after' : 'The week after',
+            onPressed: _steps >= (month ? 2 : 8) ? null : () => _move(1),
             icon: const Icon(Icons.chevron_right_rounded),
           ),
         ],
@@ -325,8 +428,9 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
     BuildContext context,
     List<DateTime> days,
     Map<DateTime, List<_Item>> items, {
-    required bool mine,
+    required bool month,
   }) {
+    final mine = widget.mine;
     final full = [
       for (final day in days)
         if (items[day] case final list?) (day, list),
@@ -336,13 +440,19 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
         SliverToBoxAdapter(
           child: MessageView(
             icon: Icons.event_busy_rounded,
-            title: _day == null ? 'A quiet week' : 'Nothing on this day',
+            title: _day != null
+                ? 'Nothing on this day'
+                : !month
+                ? 'A quiet week'
+                : _steps == 0
+                ? 'Nothing more this month'
+                : 'A quiet month',
             message: mine
                 ? 'Nothing that you follow comes out then.'
                 : 'Nothing is known to come out then.',
-            action: mine
+            action: mine && widget.onShowAll != null
                 ? OutlinedButton(
-                    onPressed: () => ref.change(Settings.calendarMine, false),
+                    onPressed: widget.onShowAll,
                     child: const Text('Show everything'),
                   )
                 : null,
@@ -473,6 +583,127 @@ class _DayStrip extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// A month, a week in each row. Choosing a day hides the rest below.
+class _MonthGrid extends StatelessWidget {
+  const _MonthGrid({
+    required this.days,
+    required this.today,
+    required this.chosen,
+    required this.countOf,
+    required this.onChosen,
+  });
+
+  final List<DateTime> days;
+  final DateTime today;
+  final DateTime? chosen;
+  final int Function(DateTime day) countOf;
+  final ValueChanged<DateTime> onChosen;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final empty = days.first.weekday - 1;
+    final weeks = ((empty + days.length) / 7).ceil();
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: gutter),
+      child: Column(
+        spacing: 5,
+        children: [
+          ExcludeSemantics(
+            child: Row(
+              children: [
+                for (final name in _DayStrip._names)
+                  Expanded(
+                    child: Text(
+                      name,
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          for (var week = 0; week < weeks; week++)
+            Row(
+              spacing: 5,
+              children: [
+                for (var i = week * 7 - empty; i < week * 7 - empty + 7; i++)
+                  Expanded(
+                    child: i < 0 || i >= days.length
+                        ? const SizedBox(height: 50)
+                        : _cell(context, days[i], theme, colors),
+                  ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _cell(
+    BuildContext context,
+    DateTime day,
+    ThemeData theme,
+    ColorScheme colors,
+  ) {
+    final count = countOf(day);
+    final selected = day == chosen;
+    final color = selected
+        ? colors.onPrimary
+        : day == today
+        ? colors.primary
+        : count == 0
+        ? colors.onSurfaceVariant
+        : colors.onSurface;
+    return Pressable(
+      radius: 14,
+      selected: selected,
+      label:
+          '${MaterialLocalizations.of(context).formatFullDate(day)}'
+          ', $count',
+      onTap: () => onChosen(day),
+      child: AnimatedContainer(
+        duration: Motion.of(context, Motion.standard),
+        height: 50,
+        decoration: BoxDecoration(
+          color: selected
+              ? colors.primary
+              : count > 0
+              ? colors.surfaceContainerHighest
+              : colors.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: day == today ? colors.primary : Colors.transparent,
+            width: 1.5,
+          ),
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            children: [
+              Text(
+                '${day.day}',
+                style: theme.textTheme.titleMedium?.copyWith(color: color),
+              ),
+              Text(
+                count == 0 ? '' : '$count',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: selected ? color : colors.primary,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

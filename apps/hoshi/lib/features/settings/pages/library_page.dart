@@ -35,11 +35,11 @@ class LibraryPage extends ConsumerWidget {
               for (final order in ListOrder.values) order: order.label,
             }),
             LinkRow(
-              'New list',
+              'New category',
               subtitle: switch (lists.length) {
-                0 => 'Your own, on this device',
-                1 => 'You have 1 of your own',
-                final count => 'You have $count of your own',
+                0 => 'Your own groups of titles, on this device',
+                1 => 'You have 1',
+                final count => 'You have $count',
               },
               icon: Icons.add_rounded,
               onTap: () async {
@@ -80,9 +80,9 @@ class LibraryPage extends ConsumerWidget {
             ),
           ],
           note:
-              'Your own lists take any title, also from extensions, and need '
-              'no account. Fill them with the folder button on the page of a '
-              'title, or by holding a poster.',
+              'Categories take any title, also from extensions, and need no '
+              'account. Fill them on the page of a title, or by holding a '
+              'poster.',
         ),
         SettingsSection(
           'My files',

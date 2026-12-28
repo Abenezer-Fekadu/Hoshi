@@ -10,7 +10,6 @@ import '../../core/library_repository.dart';
 import '../../core/sources/source_providers.dart';
 import '../../core/tracking/favourites.dart';
 import '../../core/tracking/links.dart';
-import '../../core/widgets/floating.dart';
 import '../../core/widgets/floating_sheet.dart';
 import '../../core/widgets/motion.dart';
 import '../accounts/sign_in_sheet.dart';
@@ -36,32 +35,12 @@ Future<void> showListPicker(
   Tracker? connect,
 }) => showFloatingSheet<void>(
   context,
-  title: 'Add to your lists',
+  title: 'Categories',
   subtitle: entry.title,
   icon: Icons.folder_rounded,
   cover: entry.cover,
   builder: (_) => _Picker(key, entry, connect),
 );
-
-/// Opens [showListPicker]. For the corner of a title's page.
-class ListsButton extends ConsumerWidget {
-  const ListsButton(this.titleKey, this.entry, {super.key});
-
-  final TitleKey titleKey;
-  final MediaEntry entry;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final member = (sourceId: titleKey.sourceId, entryId: titleKey.entryId);
-    final inside = (ref.watch(categoryMembersProvider).value ?? const {}).values
-        .any((titles) => titles.contains(member));
-    return FloatingIconButton(
-      icon: inside ? Icons.folder_rounded : Icons.create_new_folder_outlined,
-      label: 'Your lists',
-      onTap: () => showListPicker(context, titleKey, entry),
-    );
-  }
-}
 
 class _Picker extends ConsumerWidget {
   const _Picker(this.titleKey, this.entry, this.connect);
@@ -114,11 +93,12 @@ class _Picker extends ConsumerWidget {
           count: members[list.id]?.length ?? 0,
           inside: members[list.id]?.contains(member) ?? false,
           onChanged: (inside) => put(list.id, inside),
+          menu: ListMenu(list.id, list.name),
         ),
       ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 24),
         leading: const Icon(Icons.add_rounded),
-        title: const Text('New list'),
+        title: const Text('New category'),
         onTap: () async {
           final name = await askListName(context);
           if (name != null) await put(await repository.create(name), true);
@@ -135,7 +115,7 @@ class _Picker extends ConsumerWidget {
       Padding(
         padding: const EdgeInsets.fromLTRB(24, 10, 24, 20),
         child: Text(
-          'Your lists stay on this device and in its backups. They work '
+          'Categories stay on this device and in its backups. They work '
           'without an account.',
           style: Theme.of(context).textTheme.bodySmall
               ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
@@ -160,8 +140,10 @@ class _ListRow extends StatelessWidget {
     required this.count,
     required this.inside,
     required this.onChanged,
+    this.menu,
   });
 
+  final Widget? menu;
   final IconData icon;
   final String name;
   final int? count;
@@ -171,7 +153,7 @@ class _ListRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return CheckboxListTile(
+    final row = CheckboxListTile(
       contentPadding: const EdgeInsets.fromLTRB(24, 0, 16, 0),
       secondary: Icon(
         icon,
@@ -182,6 +164,14 @@ class _ListRow extends StatelessWidget {
       value: inside,
       onChanged: (inside) => onChanged(inside!),
     );
+    if (menu == null) return row;
+    return Row(
+      children: [
+        Expanded(child: row),
+        menu!,
+        const SizedBox(width: 8),
+      ],
+    );
   }
 }
 
@@ -191,7 +181,7 @@ String titleCount(int count) => count == 1 ? '1 title' : '$count titles';
 Future<String?> askListName(BuildContext context, {String? current}) =>
     showFloatingSheet<String>(
       context,
-      title: current == null ? 'New list' : 'Rename list',
+      title: current == null ? 'New category' : 'Rename category',
       subtitle: current == null ? 'Only on this device' : null,
       icon: current == null
           ? Icons.create_new_folder_rounded
@@ -257,5 +247,45 @@ class _NameFormState extends State<_NameForm> {
           ),
       ],
     ),
+  );
+}
+
+/// Renames or deletes a category.
+class ListMenu extends ConsumerWidget {
+  const ListMenu(this.id, this.name, {super.key});
+
+  final int id;
+  final String name;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => PopupMenuButton<void>(
+    tooltip: 'Change $name',
+    icon: const Icon(Icons.more_vert_rounded),
+    itemBuilder: (_) => [
+      PopupMenuItem(
+        child: const Text('Rename'),
+        onTap: () async {
+          final repository = ref.read(categoryRepositoryProvider);
+          final changed = await askListName(context, current: name);
+          if (changed != null) await repository.rename(id, changed);
+        },
+      ),
+      PopupMenuItem(
+        child: const Text('Delete'),
+        onTap: () async {
+          final repository = ref.read(categoryRepositoryProvider);
+          if (await confirm(
+            context,
+            title: 'Delete $name?',
+            message: 'The titles in it stay where else they are.',
+            action: 'Delete',
+            icon: Icons.delete_rounded,
+            danger: true,
+          )) {
+            await repository.delete(id);
+          }
+        },
+      ),
+    ],
   );
 }

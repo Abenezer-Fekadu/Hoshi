@@ -42,12 +42,26 @@ class _Catalogue implements Catalogue {
     ];
   }
 
+  /// What was broadcast in the last days.
+  var past = <Airing>[];
+
+  @override
+  Future<List<Airing>> airing(
+    DateTime from,
+    DateTime to, {
+    List<int>? only,
+  }) async => [
+    for (final airing in past)
+      if (only!.contains(airing.media.ids.anilist)) airing,
+  ];
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _Source implements MediaSource {
   final numbers = <String, List<double>>{};
+  final dates = <double, DateTime>{};
   final asked = <String>[];
 
   @override
@@ -58,7 +72,12 @@ class _Source implements MediaSource {
       entry: MediaEntry(id: entryId, type: type, title: 'Manga $entryId'),
       units: [
         for (final number in numbers[entryId]!)
-          MediaUnit(id: '$number', title: 'Chapter $number', number: number),
+          MediaUnit(
+            id: '$number',
+            title: 'Chapter $number',
+            number: number,
+            publishedAt: dates[number],
+          ),
       ],
     );
   }
@@ -231,6 +250,46 @@ void main() {
     source.asked.clear();
     await check();
     expect(source.asked, ['linked']);
+  });
+
+  test('the first look fills in the last days, as nothing new', () async {
+    final today = DateTime.now();
+    DateTime ago(int days) => today.subtract(Duration(days: days));
+    source
+      ..numbers['saved'] = [1, 2, 3, 4]
+      ..dates.addAll({1: ago(40), 2: ago(9), 3: ago(2), 4: ago(2)});
+    await save('saved');
+    await follow(MediaType.anime, 1);
+    catalogue
+      ..next[1] = 5
+      ..past = [
+        Airing((await catalogue.byIds(MediaType.anime, [1])).single, 4, ago(3)),
+      ];
+    // Asked for, without wanting to be told.
+    final result = await checkForReleases(
+      container.read,
+      types: MediaType.values.toSet(),
+    );
+    expect((result.found, result.failed), (0, 0));
+    container.listen(newUnitsProvider, (_, _) {});
+    final found = await container.read(newUnitsProvider.future);
+    expect(
+      [for (final unit in found) '${unit.name}: ${unit.label}'],
+      [
+        'Manga saved: Chapters 3 to 4',
+        'Show 1: Episode 4',
+        'Manga saved: Chapter 2',
+      ],
+    );
+    expect(found.any((unit) => !unit.seen), isFalse);
+
+    source.numbers['saved'] = [1, 2, 3, 4, 5];
+    final next = await checkForReleases(
+      container.read,
+      types: MediaType.values.toSet(),
+    );
+    expect(next.found, 1);
+    expect(notifications.shown.expand((shown) => shown), isEmpty);
   });
 
   test('does not announce a saved title twice', () async {

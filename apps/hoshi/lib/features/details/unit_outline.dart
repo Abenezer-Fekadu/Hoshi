@@ -2,31 +2,59 @@ import 'package:source_api/source_api.dart';
 
 import '../../core/database/database.dart';
 import '../../core/tracking/tracked.dart';
+import 'unit_view.dart';
 
-/// What the person wants to see of a list of episodes or chapters.
-typedef UnitFilter = ({bool unfinished, bool bookmarked, bool downloaded});
-
-const UnitFilter everything = (
-  unfinished: false,
-  bookmarked: false,
-  downloaded: false,
-);
-
-/// The units that pass every part of [filter].
-List<MediaUnit> filterUnits(
+/// The units that [view] shows, in its order.
+List<MediaUnit> arrangeUnits(
   List<MediaUnit> units,
-  UnitFilter filter, {
+  UnitView view, {
   required Map<String, UnitProgress> progress,
   required Set<String> bookmarks,
   required Map<String, Download> downloads,
   Tracked tracked = nothingTracked,
-}) => [
-  for (final unit in units)
-    if (!(filter.unfinished && isFinished(unit, progress[unit.id], tracked)) &&
-        !(filter.bookmarked && !bookmarks.contains(unit.id)) &&
-        !(filter.downloaded && downloads[unit.id]?.state != DownloadState.done))
-      unit,
-];
+}) {
+  final shown = [
+    for (final unit in units)
+      if (view.finished.allows(isFinished(unit, progress[unit.id], tracked)) &&
+          view.bookmarked.allows(bookmarks.contains(unit.id)) &&
+          view.downloaded.allows(
+            downloads[unit.id]?.state == DownloadState.done,
+          ))
+        unit,
+  ];
+  Comparable<Object>? by(MediaUnit unit) => switch (view.sort) {
+    UnitSort.source => null,
+    UnitSort.number => unit.number as Comparable<Object>?,
+    UnitSort.date => unit.publishedAt as Comparable<Object>?,
+    UnitSort.name => unit.title.toLowerCase(),
+  };
+  if (view.sort != UnitSort.source) {
+    // Those that say nothing about it keep the order of the source, at the end.
+    final order = {for (final (index, unit) in units.indexed) unit.id: index};
+    shown.sort((a, b) {
+      final (first, second) = (by(a), by(b));
+      final result = first == null || second == null
+          ? (first == null ? 1 : 0) - (second == null ? 1 : 0)
+          : first.compareTo(second);
+      return result != 0 ? result : order[a.id]!.compareTo(order[b.id]!);
+    });
+  }
+  return view.newestFirst ? shown.reversed.toList() : shown;
+}
+
+/// The rows for [units], which are in the order of [view].
+List<UnitRow> rowsOf(MediaType type, List<MediaUnit> units, UnitView view) {
+  // Between the ones that a filter leaves, every number seems to be missing,
+  // and by date or name they do not follow each other.
+  if (!view.missing ||
+      view.isFiltered ||
+      (view.sort != UnitSort.source && view.sort != UnitSort.number)) {
+    return [for (final unit in units) UnitItem(unit)];
+  }
+  return view.newestFirst
+      ? withMissing(type, units.reversed.toList()).reversed.toList()
+      : withMissing(type, units);
+}
 
 /// A row of the list: something to open, or what the site does not have.
 sealed class UnitRow {

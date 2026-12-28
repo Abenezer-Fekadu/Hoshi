@@ -118,7 +118,7 @@ void main() {
       const MediaEntry(id: '/a', type: MediaType.manga, title: 'Moon Cats'),
     ).ignore();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('New list'));
+    await tester.tap(find.text('New category'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Weekend');
     await tester.tap(find.text('Create'));
