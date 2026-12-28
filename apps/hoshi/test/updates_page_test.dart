@@ -49,10 +49,7 @@ void main() {
     // Looked a moment ago, so the page does not begin with that.
     await container
         .read(preferencesProvider.notifier)
-        .set(
-          Settings.lastCheck,
-          '${CheckResult(now, found: 2, failed: 0)}',
-        );
+        .set(Settings.lastCheck, '${CheckResult(now, found: 2, failed: 0)}');
     container.listen(unseenProvider, (_, _) {});
 
     Future<void> show({required bool visible}) async {
