@@ -74,7 +74,7 @@
     },
     "icon": {
       "type": "string",
-      "description": "One character."
+      "description": "One character, for when there is no icon.png next to this file."
     },
     "hosts": {
       "type": "array",

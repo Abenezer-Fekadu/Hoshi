@@ -15,6 +15,7 @@ This makes a folder with two files:
 | File | What it says |
 | --- | --- |
 | `extensions/sources/example/manifest.json` | What the extension is: name, version, languages, the sites it may contact |
+| `extensions/sources/example/icon.png` | Its picture, square, best 128 pixels wide and at most 30 kB. Without one, the app shows the `icon` letter on a colour |
 | `extensions/sources/example/site.json` | Where on the site everything is |
 
 Editors such as VS Code complete and check both, because each names its schema

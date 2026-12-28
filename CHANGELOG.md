@@ -7,6 +7,9 @@ GitHub. Write for the people who use the app.
 
 - **Updates** has moved from the bar at the bottom to a button at the top of Home, with
   the number of new things on it. The bar has five places again.
+- **Extensions have pictures**, and a small mark that says whether they are for anime,
+  manga or both. Those without a picture get a colour of their own. Update the ones you
+  installed to see theirs.
 
 ## 0.13.0
 

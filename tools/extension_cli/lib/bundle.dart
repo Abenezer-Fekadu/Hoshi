@@ -42,6 +42,14 @@ class Bundler {
   Bundle bundle(String id) {
     final folder = 'sources/$id';
     final json = _json('$folder/manifest.json', _manifest);
+    final picture = file('$folder/icon.png');
+    if (picture.existsSync()) {
+      final bytes = picture.readAsBytesSync();
+      if (bytes.length > 30000) {
+        throw ExtensionProblem('$folder/icon.png is larger than 30 kB');
+      }
+      json['image'] = 'data:image/png;base64,${base64Encode(bytes)}';
+    }
     final SourceManifest manifest;
     try {
       manifest = SourceManifest.fromJson(json);

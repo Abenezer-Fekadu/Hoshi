@@ -6,6 +6,7 @@ import 'package:source_api/source_api.dart';
 
 import '../../app/router.dart';
 import '../../app/theme.dart';
+import '../../core/local/local_source.dart';
 import '../../core/sources/extension_service.dart';
 import '../../core/widgets/floating_sheet.dart';
 import '../../core/widgets/message_view.dart';
@@ -26,6 +27,8 @@ String languagesLabel(SourceManifest manifest) =>
       final count => '$count languages',
     };
 
+/// What an extension looks like: its picture, or a letter on a colour of its
+/// own, with a mark for whether it has anime, manga or both.
 class ExtensionBadge extends StatelessWidget {
   const ExtensionBadge(this.manifest, {super.key, this.size = 44});
 
@@ -35,24 +38,95 @@ class ExtensionBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: colors.secondaryContainer,
-        borderRadius: BorderRadius.circular(size * .27),
+    final local = manifest.id == localSourceId;
+    final own = _colorOf(manifest.id, colors.brightness);
+    final letter = ColoredBox(
+      color: local ? colors.secondaryContainer : own.back,
+      child: Center(
+        child: local
+            ? Icon(
+                Icons.folder_rounded,
+                size: size * .54,
+                color: colors.primary,
+              )
+            : Text(
+                (manifest.icon ?? manifest.name).characters.first,
+                textScaler: TextScaler.noScaling,
+                style: TextStyle(
+                  color: own.front,
+                  fontSize: size * .46,
+                  height: 1.1,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
       ),
-      child: Text(
-        (manifest.icon ?? manifest.name).characters.first,
-        style: TextStyle(
-          color: colors.primary,
-          fontSize: size * .46,
-          height: 1.1,
-          fontWeight: FontWeight.w800,
+    );
+    final mark = size * .44;
+    return Semantics(
+      label: typesLabel(manifest),
+      excludeSemantics: true,
+      child: SizedBox.square(
+        dimension: size,
+        child: Stack(
+          clipBehavior: Clip.none,
+          fit: StackFit.expand,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(size * .27),
+              child: switch (manifest.image) {
+                final image? => Image.memory(
+                  image,
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                  cacheWidth: (size * MediaQuery.devicePixelRatioOf(context))
+                      .round(),
+                  errorBuilder: (_, _, _) => letter,
+                ),
+                null => letter,
+              },
+            ),
+            Positioned(
+              right: -size * .14,
+              bottom: -size * .14,
+              child: Container(
+                height: mark,
+                padding: EdgeInsets.symmetric(horizontal: mark * .16),
+                decoration: BoxDecoration(
+                  color: colors.surface,
+                  borderRadius: BorderRadius.circular(mark / 2),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final type in MediaType.values)
+                      if (manifest.types.contains(type))
+                        Icon(
+                          type == MediaType.anime
+                              ? Icons.play_circle_rounded
+                              : Icons.menu_book_rounded,
+                          size: mark * .72,
+                          color: type == MediaType.anime
+                              ? colors.primary
+                              : colors.onSurface,
+                        ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
+  }
+
+  /// Always the same for an extension, so that people learn to know it.
+  static ({Color back, Color front}) _colorOf(String id, Brightness light) {
+    final hue = id.codeUnits.fold(7, (sum, unit) => (sum * 31 + unit) % 360);
+    Color shade(double lightness) =>
+        HSLColor.fromAHSL(1, hue.toDouble(), .5, lightness).toColor();
+    return light == Brightness.dark
+        ? (back: shade(.24), front: shade(.82))
+        : (back: shade(.86), front: shade(.28));
   }
 }
 

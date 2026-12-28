@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../json.dart';
 import 'media.dart';
 
@@ -102,6 +104,7 @@ class SourceManifest {
     this.description,
     this.author,
     this.icon,
+    this.image,
     this.isAdult = false,
     this.minRequestIntervalMs = 0,
     this.settings = const [],
@@ -153,6 +156,7 @@ class SourceManifest {
       description: json.stringOrNull('description'),
       author: json.stringOrNull('author'),
       icon: json.stringOrNull('icon'),
+      image: _pictureIn(json['image']),
       isAdult: json['adult'] == true,
       minRequestIntervalMs: (json.numberOrNull('minRequestIntervalMs') ?? 0)
           .toInt(),
@@ -185,8 +189,12 @@ class SourceManifest {
   final String? description;
   final String? author;
 
-  /// A single character shown on the extension's badge.
+  /// A single character shown on the extension's badge if it has no [image].
   final String? icon;
+
+  /// A small picture, PNG, WebP or JPEG. It comes inside the manifest, as a
+  /// `data:` address, so showing it contacts nobody.
+  final Uint8List? image;
 
   /// Not for children. The app shows those only to people who want them.
   final bool isAdult;
@@ -199,6 +207,20 @@ class SourceManifest {
   bool get isSupported => apiVersion == sourceApiVersion;
 
   static const languageKey = 'language';
+
+  /// Null for anything else than a small picture: an extension works without.
+  static Uint8List? _pictureIn(Object? value) {
+    if (value is! String ||
+        value.length > 100000 ||
+        !RegExp('^data:image/(png|webp|jpeg);base64,').hasMatch(value)) {
+      return null;
+    }
+    try {
+      return UriData.parse(value).contentAsBytes();
+    } on FormatException {
+      return null;
+    }
+  }
 
   /// Everything the extension can read from its settings: what the person
   /// [saved], the default of the rest, and the language.

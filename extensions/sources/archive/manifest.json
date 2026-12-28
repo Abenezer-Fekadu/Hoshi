@@ -1,8 +1,9 @@
 {
   "id": "archive",
   "name": "Internet Archive",
-  "version": 2,
+  "version": 3,
   "changes": {
+    "3": "Has a picture of its own.",
     "2": "Choose the language of comics with the new language button."
   },
   "apiVersion": 1,

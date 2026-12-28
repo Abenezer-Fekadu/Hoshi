@@ -2,7 +2,10 @@
   "$schema": "../../schema/manifest.schema.json",
   "id": "komga",
   "name": "Komga",
-  "version": 1,
+  "version": 2,
+  "changes": {
+    "2": "Has a picture of its own."
+  },
   "apiVersion": 1,
   "language": "all",
   "types": ["manga"],

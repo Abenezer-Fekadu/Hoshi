@@ -1,8 +1,9 @@
 {
   "id": "peppercarrot",
   "name": "Pepper&Carrot",
-  "version": 2,
+  "version": 3,
   "changes": {
+    "3": "Has a picture of its own.",
     "2": "The language is now chosen with the new language button."
   },
   "apiVersion": 1,
