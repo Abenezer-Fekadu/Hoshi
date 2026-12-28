@@ -58,10 +58,7 @@ void main() {
           container: container,
           child: MaterialApp(
             theme: buildTheme(Brightness.dark, Accent.vermilion),
-            home: TickerMode(
-              enabled: visible,
-              child: const Scaffold(body: NewUnitsPage(main: true)),
-            ),
+            home: TickerMode(enabled: visible, child: const NewUnitsPage()),
           ),
         ),
       );

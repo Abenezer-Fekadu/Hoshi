@@ -20,19 +20,34 @@ import '../calendar/calendar_page.dart';
 import '../settings/settings_topic.dart';
 import 'notice_list.dart';
 
+/// Leads to the page below, with how much of it is new.
+class UpdatesButton extends ConsumerWidget {
+  const UpdatesButton({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final unseen = ref.watch(unseenProvider);
+    return Badge.count(
+      count: unseen,
+      isLabelVisible: unseen > 0,
+      child: FloatingIconButton(
+        icon: Icons.new_releases_rounded,
+        label: unseen == 0 ? 'Updates' : 'Updates: $unseen new',
+        onTap: () => context.push(Routes.news),
+      ),
+    );
+  }
+}
+
 enum _View { latest, calendar, news }
 
 /// Episodes and chapters that came out lately, a calendar of them, and what
 /// was announced.
 class NewUnitsPage extends ConsumerStatefulWidget {
-  const NewUnitsPage({super.key, this.notices = false, this.main = false});
+  const NewUnitsPage({super.key, this.notices = false});
 
   /// Whether to begin with the announcements.
   final bool notices;
-
-  /// Whether it is one of the main screens. It also opens on top of others,
-  /// from a notification.
-  final bool main;
 
   @override
   ConsumerState<NewUnitsPage> createState() => _NewUnitsPageState();
@@ -44,8 +59,8 @@ class _NewUnitsPageState extends ConsumerState<NewUnitsPage> {
   final _fresh = <int>{};
   final _freshNotices = <String>{};
 
-  /// A main screen is kept while another one is shown. What is found then has
-  /// not been seen.
+  /// The page is kept while another one is on top. What is found then has not
+  /// been seen.
   var _wasAway = false;
 
   late var _view = widget.notices ? _View.news : _View.latest;
@@ -115,7 +130,7 @@ class _NewUnitsPageState extends ConsumerState<NewUnitsPage> {
         children: [
           PageHeader(
             title: 'Updates',
-            back: !widget.main,
+            back: true,
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               spacing: 10,
@@ -171,7 +186,7 @@ class _NewUnitsPageState extends ConsumerState<NewUnitsPage> {
         ],
       ),
     );
-    return widget.main ? page : Scaffold(body: page);
+    return Scaffold(body: page);
   }
 
   Widget _latest(AsyncValue<List<NewUnit>> value) => RefreshIndicator(

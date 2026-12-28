@@ -3,6 +3,11 @@
 Each version's part of this file becomes its release notes, in the app and on
 GitHub. Write for the people who use the app.
 
+## 0.13.1
+
+- **Updates** has moved from the bar at the bottom to a button at the top of Home, with
+  the number of new things on it. The bar has five places again.
+
 ## 0.13.0
 
 - **Updates** has its own place in the bar at the bottom. See the episodes and chapters

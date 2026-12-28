@@ -90,9 +90,6 @@ abstract final class Routes {
   /// Episodes and chapters that are about to come out.
   static const calendar = '/calendar';
 
-  /// What came out and what comes, as one of the main screens.
-  static const updates = '/updates';
-
   /// A page of a site, inside the app.
   static String web(Uri url, {String title = ''}) => Uri(
     path: '/web',
@@ -233,7 +230,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         branches: [
           _branch(Routes.home, const HomePage()),
           _branch(Routes.discover, const DiscoverPage()),
-          _branch(Routes.updates, const NewUnitsPage(main: true)),
           _branch(Routes.history, const HistoryPage()),
           _branch(Routes.extensions, const ExtensionsPage(), [
             GoRoute(
