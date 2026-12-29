@@ -109,8 +109,8 @@ void main() {
       {
         'episodes': {
           '1': {
-            'title': {'en': 'The first ferry'},
-            'overview': ' Umi leaves. ',
+            'title': {'en': 'The ferry`s end'},
+            'overview': ' Umi leaves.\nSource: Somewhere',
             'runtime': 48,
             'airdate': '2026-06-11',
             'image': 'nonsense',
@@ -124,7 +124,7 @@ void main() {
       MediaUnit(id: 'x', title: 'x', number: number, description: description),
     );
     final first = of(1);
-    expect(first.name, 'The first ferry');
+    expect(first.name, "The ferry's end");
     expect(first.description, 'Umi leaves.');
     expect(first.length, const Duration(minutes: 48));
     expect(first.airedOn, DateTime(2026, 6, 11));
@@ -138,8 +138,8 @@ void main() {
 
     String name(String title) =>
         episodeName(MediaUnit(id: 'x', title: title, number: 1), first);
-    expect(name('Episode 1'), '1. The first ferry');
-    expect(name('1'), '1. The first ferry');
+    expect(name('Episode 1'), "1. The ferry's end");
+    expect(name('1'), "1. The ferry's end");
     expect(name('The boat'), 'The boat');
   });
 }

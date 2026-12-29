@@ -87,13 +87,20 @@ class EpisodeNotes {
     );
   }
 
+  static final _source = RegExp(r'\n\s*\(?Source: [^\n]*\s*$');
+
   /// Nothing promises the form of this answer, so whatever looks different is
   /// left out.
   @visibleForTesting
   static Map<int, EpisodeNote> readNotes(Object? answer) {
     if (answer is! Map || answer['episodes'] is! Map) return {};
-    String? text(Object? value) =>
-        value is String && value.trim().isNotEmpty ? value.trim() : null;
+    String? text(Object? value) {
+      if (value is! String) return null;
+      // Apostrophes come as backticks, and some say where they are from.
+      final tidy = value.replaceAll('`', "'").replaceFirst(_source, '').trim();
+      return tidy.isEmpty ? null : tidy;
+    }
+
     final notes = <int, EpisodeNote>{};
     for (final MapEntry(:key, :value) in (answer['episodes'] as Map).entries) {
       // Specials are called S1 and so on.
