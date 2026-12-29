@@ -59,6 +59,14 @@ void main() {
     expect(await find(['Star Road'], []), isNull);
   });
 
+  test('a word more is another title', () async {
+    expect(await find(['Koimonogatari'], ['Hoshi no Koimonogatari']), isNull);
+    expect(
+      await find(['The Wandering Lighthouse'], ['Wandering Lighthouse']),
+      'Wandering Lighthouse',
+    );
+  });
+
   test('works with names in Japanese', () {
     expect(similarity('月の道', '月の道'), 1);
     expect(similarity('月の道', '海の家'), lessThan(.5));

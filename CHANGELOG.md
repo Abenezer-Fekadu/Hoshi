@@ -8,6 +8,10 @@ GitHub. Write for the people who use the app.
 - **Language lists are smooth.** Choosing a language no longer makes the whole Extensions page work
   behind it, and the list keeps its size while you search.
 - **Panels stay smooth** while the keyboard slides in.
+- **A filter no longer empties a title.** One that you use for all manga or anime is set aside
+  where nothing fits it, and the list says which filter is on.
+- **Fewer wrong matches**: a title at an extension with a word more in its name is no longer
+  taken for the same one.
 
 ## 0.14.0
 

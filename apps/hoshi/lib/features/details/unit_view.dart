@@ -78,6 +78,16 @@ class UnitView {
   bool get isFiltered =>
       finished != Want.any || bookmarked != Want.any || downloaded != Want.any;
 
+  /// What the filter leaves, such as "downloaded, not read".
+  String filterLabel(MediaType type) => [
+    for (final (want, name) in [
+      (finished, type == MediaType.manga ? 'read' : 'watched'),
+      (bookmarked, 'bookmarked'),
+      (downloaded, 'downloaded'),
+    ])
+      if (want != Want.any) want == Want.only ? name : 'not $name',
+  ].join(', ');
+
   UnitView get unfiltered =>
       copyWith(finished: Want.any, bookmarked: Want.any, downloaded: Want.any);
 

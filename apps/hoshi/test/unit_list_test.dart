@@ -163,6 +163,23 @@ void main() {
     expect(library.log, ['all 2']);
   });
 
+  testWidgets('a filter for all titles never hides a whole one', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      preferences: const AppPreferences().having(
+        Settings.unitView(MediaType.manga),
+        '{"downloaded":"only"}',
+      ),
+    );
+    expect(find.text('Chapter 1', findRichText: true), findsOneWidget);
+    expect(find.textContaining('“downloaded”'), findsOneWidget);
+    await tester.tap(find.text('Change'));
+    await tester.pumpAndSettle();
+    expect(find.text('Use for all manga'), findsOneWidget);
+  });
+
   testWidgets('shows gaps, filters and what comes next', (tester) async {
     await open(
       tester,
@@ -181,11 +198,13 @@ void main() {
     await tap(find.byTooltip('Close'));
     expect(find.text('Chapter 1', findRichText: true), findsNothing);
     expect(find.textContaining('missing'), findsNothing);
-    expect(find.text('Showing 1 of 3 chapters'), findsOneWidget);
+    expect(find.text('Showing 1 of 3 chapters: bookmarked'), findsOneWidget);
 
     await tap(find.byTooltip('Filter, sort and display'));
     await tap(find.text('Only').at(2));
     await tap(find.byTooltip('Close'));
+    expect(find.text('3 chapters are hidden'), findsOneWidget);
+    expect(find.textContaining('“bookmarked, downloaded”'), findsOneWidget);
     await tap(find.text('Show all chapters'));
     expect(find.text('Chapter 1', findRichText: true), findsOneWidget);
 

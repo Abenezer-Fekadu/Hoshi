@@ -32,6 +32,12 @@ double similarity(String a, String b) {
   if (x == y) return 1;
   // "Title 2" is one character away from "Title 3" and another season.
   if (_numbers(x) != _numbers(y)) return 0;
+  // One with a word more is another work: "Moon Story" is not "Red Moon Story".
+  final words = _words(x), otherWords = _words(y);
+  if (words.length != otherWords.length &&
+      (words.containsAll(otherWords) || otherWords.containsAll(words))) {
+    return 0;
+  }
   final pairs = _pairs(x), others = _pairs(y);
   final total = pairs.length + others.length;
   if (total == 0) return 0;
@@ -54,6 +60,17 @@ String _simplify(String text) => text
 
 String _numbers(String text) =>
     RegExp(r'\d+').allMatches(text).map((m) => m[0]).join(' ');
+
+/// Without those that some sites add and others leave out.
+Set<String> _words(String text) => text.split(' ').toSet().difference(const {
+  'the',
+  'a',
+  'an',
+  'and',
+  'tv',
+  'manga',
+  'official',
+});
 
 List<String> _pairs(String text) => [
   for (final word in text.split(' '))

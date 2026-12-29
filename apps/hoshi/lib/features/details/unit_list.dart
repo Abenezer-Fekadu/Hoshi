@@ -57,8 +57,16 @@ class UnitList extends ConsumerWidget {
     final manga = type == MediaType.manga;
     final local = titleKey.sourceId == localSourceId;
     final units = details.units;
-    final view = ref.watch(
+    final chosen = ref.watch(
       preferencesProvider.select((p) => UnitView.of(p, titleKey)),
+    );
+    // Whether that was set for all titles and not for this one.
+    final general = ref.watch(
+      preferencesProvider.select(
+        (p) => p
+            .get(Settings.unitViewOf(titleKey.sourceId, titleKey.entryId))
+            .isEmpty,
+      ),
     );
     final progress =
         ref.watch(progressProvider(titleKey)).value ??
@@ -72,7 +80,7 @@ class UnitList extends ConsumerWidget {
     final kinds =
         ref.watch(episodeKindsProvider(titleKey)).value ?? EpisodeKinds.none;
 
-    final shown = arrangeUnits(
+    List<MediaUnit> arrange(UnitView view) => arrangeUnits(
       units,
       view,
       progress: progress,
@@ -80,6 +88,14 @@ class UnitList extends ConsumerWidget {
       downloads: downloads,
       tracked: tracked,
     );
+    var view = chosen;
+    var shown = arrange(view);
+    // A filter for all titles would make those that are new look empty.
+    final setAside = general && shown.isEmpty && units.isNotEmpty;
+    if (setAside) {
+      view = chosen.unfiltered;
+      shown = arrange(view);
+    }
     final rows = rowsOf(type, shown, view);
     final gaps = rows.whereType<MissingUnits>().toList();
     void showAll() => view.unfiltered
@@ -191,7 +207,7 @@ class UnitList extends ConsumerWidget {
                 if (units.isNotEmpty)
                   IconButton(
                     tooltip: 'Filter, sort and display',
-                    isSelected: view.isFiltered,
+                    isSelected: chosen.isFiltered,
                     icon: const Icon(Icons.tune_rounded),
                     onPressed: () => showUnitViewSheet(context, titleKey),
                   ),
@@ -200,7 +216,7 @@ class UnitList extends ConsumerWidget {
           ),
         ),
         // A filter out of sight would look like a short list.
-        if (view.isFiltered && shown.isNotEmpty)
+        if (chosen.isFiltered && shown.isNotEmpty)
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(gutter, 0, gutter, 10),
@@ -208,13 +224,27 @@ class UnitList extends ConsumerWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      'Showing ${shown.length} of ${_count(units.length, manga)}',
+                      setAside
+                          ? 'Your filter is “${chosen.filterLabel(type)}”. '
+                                'Nothing here fits, so you see them all'
+                          : 'Showing ${shown.length} of '
+                                '${_count(units.length, manga)}: '
+                                '${view.filterLabel(type)}',
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ),
-                  TextButton(onPressed: showAll, child: const Text('Show all')),
+                  if (setAside)
+                    TextButton(
+                      onPressed: () => showUnitViewSheet(context, titleKey),
+                      child: const Text('Change'),
+                    )
+                  else
+                    TextButton(
+                      onPressed: showAll,
+                      child: const Text('Show all'),
+                    ),
                 ],
               ),
             ),
@@ -240,7 +270,12 @@ class UnitList extends ConsumerWidget {
           SliverToBoxAdapter(
             child: MessageView(
               icon: Icons.filter_alt_off_rounded,
-              title: 'Nothing like that here',
+              title: units.length == 1
+                  ? '1 ${manga ? 'chapter' : 'episode'} is hidden'
+                  : '${_count(units.length, manga)} are hidden',
+              message:
+                  'Your filter for this title is '
+                  '“${view.filterLabel(type)}”, and none of them fits.',
               action: OutlinedButton(
                 onPressed: showAll,
                 child: Text(manga ? 'Show all chapters' : 'Show all episodes'),
