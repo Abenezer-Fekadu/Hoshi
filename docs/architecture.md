@@ -288,7 +288,8 @@ Downloads stop while the app is closed.
 
 What "the next" ones are is up to `unitsToDownload`, which begins at `placeIn`, like the
 large button of a title. Both need the units in reading order, so `inReadingOrder` turns
-the lists of extensions around that begin with the newest. The cover of a title is saved
+the lists of extensions around that begin with the newest, by numbers it reads from the
+names where there are none. The cover of a title is saved
 as `cover.jpg` next to its chapters and goes with the last of them.
 
 `places.dart` knows the folders to choose from. `DownloadService.moveTo` copies everything

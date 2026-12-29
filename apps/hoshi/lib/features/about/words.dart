@@ -8,7 +8,7 @@ const developer = 'Abenezer-Fekadu';
 const sourceCode = 'https://github.com/Abenezer-Fekadu/Hoshi';
 
 /// The day the texts below were last changed.
-const wordsFrom = '26 December 2026';
+const wordsFrom = '29 December 2026';
 
 const questions = <Part>[
   (
@@ -139,11 +139,14 @@ const privacyPolicy = <Part>[
         'out under Settings, Tracking.',
   ),
   (
-    title: 'AniSkip and Jikan',
+    title: 'AniSkip, Jikan and ani.zip',
     text:
         'To find openings and filler, Hoshi sends the number of the anime and '
         'of the episode to AniSkip, and the number of the anime to Jikan. '
-        'Nothing about you is added. Turn it off under Settings, Player.',
+        'Pictures and descriptions of episodes come from ani.zip, which gets '
+        'the number of the anime too, and from TheTVDB, where it keeps the '
+        'pictures. Nothing about you is added. Turn these off under Settings, '
+        'Player.',
   ),
   (
     title: 'Extensions',

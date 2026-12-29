@@ -109,6 +109,17 @@ class MediaUnit {
     );
   }
 
+  MediaUnit withNumber(double number) => MediaUnit(
+    id: id,
+    title: title,
+    number: number,
+    volume: volume,
+    publishedAt: publishedAt,
+    image: image,
+    description: description,
+    length: length,
+  );
+
   final String id;
   final String title;
 

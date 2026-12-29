@@ -17,6 +17,9 @@ GitHub. Write for the people who use the app.
 - **Another server when a video fails**: the button for servers is now on that screen as well.
 - **Subtitles have a sensible size** with the phone upright, and stand in the picture instead of
   far below it.
+- **Downloads and reading begin at chapter 1** where a site lists its newest first and an extension
+  does not say the numbers. Hoshi now reads them from names such as “Ch.077”, so your list is
+  updated there as well.
 - **Language lists are smooth.** Choosing a language no longer makes the whole Extensions page work
   behind it, and the list keeps its size while you search.
 - **Panels stay smooth** while the keyboard slides in.

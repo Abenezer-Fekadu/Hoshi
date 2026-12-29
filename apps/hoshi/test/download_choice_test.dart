@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hoshi/core/database/database.dart';
+import 'package:hoshi/features/details/next_unit.dart';
 import 'package:hoshi/features/details/unit_outline.dart';
 import 'package:source_api/source_api.dart';
 
@@ -107,6 +108,32 @@ void main() {
     ];
     expect(inReadingOrder(dated), dated.reversed);
     expect(inReadingOrder([]), isEmpty);
+  });
+
+  test('reads the numbers from the names when an extension gives none', () {
+    MediaUnit named(String title) => MediaUnit(id: title, title: title);
+    final ordered = inReadingOrder([
+      for (var i = 77; i >= 1; i--) named('Ch.${'$i'.padLeft(3, '0')}'),
+    ]);
+    expect(ordered.first.title, 'Ch.001');
+    expect(next(3, of: ordered), [1, 2, 3]);
+    expect(nextUnit(MediaType.manga, ordered, const {})!.unit.title, 'Ch.001');
+
+    for (final (title, number) in [
+      ('Ch.077', 77),
+      ('Vol. 2 Chapter 12.5: 3 Days', 12.5),
+      ('Solo Leveling Episode 8', 8),
+      ('77', 77),
+      ('77 - The gate', 77),
+      ('100 years later', null),
+      ('Arch 5', null),
+      ('Special Episode 2', null),
+      ('Prologue', null),
+    ]) {
+      expect(numberIn(title), number, reason: title);
+    }
+    // One that gives some knows why the others have none.
+    expect(inReadingOrder([_unit(1), named('Ch.9')]).last.number, isNull);
   });
 
   test('says which ones', () {
