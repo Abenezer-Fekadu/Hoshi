@@ -15,6 +15,7 @@ import '../../core/downloads/downloads.dart';
 import '../../core/library_repository.dart';
 import '../../core/preferences/preferences.dart';
 import '../../core/providers.dart';
+import '../../core/sources/episode_notes.dart';
 import '../../core/sources/open_unit.dart';
 import '../../core/sources/source_providers.dart';
 import '../../core/widgets/message_view.dart';
@@ -151,6 +152,36 @@ class _PlayerState extends ConsumerState<_Player> {
     final speed = ref.read(preferencesProvider).get(Settings.speed);
     if (speed != 1) unawaited(_lumen.setRate(speed));
     unawaited(_lumen.openAll(_playlist.items, index: widget.index));
+    // The video does not wait for what its episodes are about.
+    ref.listenManual(episodeNotesProvider(widget.open.key), (_, notes) {
+      _notes = notes.value ?? _notes;
+      _describe().ignore();
+    }, fireImmediately: true);
+  }
+
+  /// Lumen has their own names, which not everybody can read.
+  static const _spoken = {
+    'ar': 'Arabic',
+    'hi': 'Hindi',
+    'ja': 'Japanese',
+    'ko': 'Korean',
+    'ru': 'Russian',
+    'th': 'Thai',
+    'zh': 'Chinese',
+  };
+
+  var _notes = EpisodeNotes.none;
+
+  Future<void> _describe() async {
+    final progress = await _library.watchProgress(widget.open.key).first;
+    if (!mounted) return;
+    _lumen.describe(
+      _playlist.describe(
+        _notes,
+        progress,
+        day: MaterialLocalizations.of(context).formatShortDate,
+      ),
+    );
   }
 
   @override
@@ -178,6 +209,11 @@ class _PlayerState extends ConsumerState<_Player> {
       autoplay: true,
       autoNext: preferences.get(Settings.autoplayNext),
       seekStep: preferences.get(Settings.seekStep).round(),
+      // For a video that has several languages in it.
+      preferredAudioLanguage: switch (preferences.get(Settings.audio)) {
+        VideoAudio.dub => 'en',
+        _ => 'ja',
+      },
       longPressRate: preferences.get(Settings.holdSpeed),
       doubleTapSeek: preferences.get(Settings.doubleTapSeek),
       swipeBrightness: swipe,
@@ -193,7 +229,7 @@ class _PlayerState extends ConsumerState<_Player> {
         onAccent: colors.onPrimary,
         foreground: colors.onSurface,
         surface: colors.surfaceContainer,
-        radius: 20,
+        radius: 20 * preferences.get(Settings.corners).share,
         fontFamily: 'Manrope',
         cueFont: 'Manrope',
         cueBold: true,
@@ -207,6 +243,9 @@ class _PlayerState extends ConsumerState<_Player> {
         },
       ),
       labels: {
+        for (final MapEntry(:key, :value) in _spoken.entries)
+          'language.$key': value,
+        if (_playlist.servers.length > 1) 'quality': 'Server and quality',
         // An extension explains what went wrong better than a general message.
         if (problem != null)
           for (final kind in LumenError.values) 'error.${kind.name}': problem,
@@ -216,6 +255,8 @@ class _PlayerState extends ConsumerState<_Player> {
 
   Future<MediaItem> _prepare(MediaItem item) async {
     if (item.ref != _lastUnit) {
+      // How far the last one was watched has changed.
+      if (_lastUnit != null) _describe().ignore();
       _lastPosition = null;
       _skipped.clear();
     }
@@ -369,6 +410,61 @@ class _PlayerState extends ConsumerState<_Player> {
         : defaultExitNativeFullscreen());
   }
 
+  /// Lumen knows the qualities and sounds inside one stream. Sites often offer
+  /// separate links and several servers instead, which these switch between.
+  List<LumenMenu> _menus() {
+    final EpisodePlaylist(:servers, :server, :streams, :current) = _playlist;
+    final kinds = {for (final option in servers) ?option.audio};
+    return [
+      LumenMenu(
+        id: 'quality',
+        label: servers.length > 1 ? 'Server and quality' : 'Quality',
+        icon: Icons.high_quality_rounded,
+        value: servers.length > 1 ? server?.name ?? '' : current?.label ?? '',
+        groups: [
+          if (servers.length > 1)
+            LumenChoices(title: 'Server', [
+              for (final option in servers)
+                LumenOption(
+                  option.name,
+                  detail: _playlist.failed.contains(option)
+                      ? 'Did not work'
+                      : option.audio?.label,
+                  selected: option == server,
+                  onSelected: () => _setServer(option),
+                ),
+            ]),
+          if (streams.length > 1)
+            LumenChoices(title: servers.length > 1 ? 'Quality' : null, [
+              for (final option in streams)
+                LumenOption(
+                  option.label,
+                  selected: option == current,
+                  onSelected: () => _setQuality(option),
+                ),
+            ]),
+        ],
+      ),
+      LumenMenu(
+        id: 'audio',
+        label: 'Audio',
+        icon: Icons.graphic_eq_rounded,
+        value: server?.audio?.label ?? '',
+        groups: [
+          if (kinds.length > 1)
+            LumenChoices(title: 'Version', [
+              for (final kind in kinds)
+                LumenOption(
+                  kind.label,
+                  selected: kind == server?.audio,
+                  onSelected: () => _setServer(_playlist.serverWith(kind)),
+                ),
+            ]),
+        ],
+      ),
+    ];
+  }
+
   void _leave() => unawaited(Navigator.of(context).maybePop());
 
   @override
@@ -390,130 +486,36 @@ class _PlayerState extends ConsumerState<_Player> {
       // Moving the mouse brings the controls back.
       child: MouseRegion(
         onHover: (_) => _lumen.poke(),
-        child: LumenPlayer(
-          controller: _lumen,
-          fullPage: true,
-          onClose: _leave,
-          bottomActions: [
-            LumenButton(
-              _lumen,
-              icon: Icons.cast_rounded,
-              label: 'Play on a TV',
-              onPressed: _cast,
-            ),
-            _VersionButton(
-              controller: _lumen,
-              playlist: _playlist,
-              onServer: _setServer,
-              onQuality: _setQuality,
-            ),
-            if (DesktopEngine.isNeeded)
+        // Which servers there are is known only once an episode opens.
+        child: ListenableBuilder(
+          listenable: _lumen,
+          builder: (context, _) => LumenPlayer(
+            controller: _lumen,
+            fullPage: true,
+            onClose: _leave,
+            menus: _menus(),
+            bottomActions: [
               LumenButton(
                 _lumen,
-                icon: _fullscreen
-                    ? Icons.fullscreen_exit_rounded
-                    : Icons.fullscreen_rounded,
-                label: _fullscreen ? 'Exit full screen (F)' : 'Full screen (F)',
-                onPressed: _toggleFullscreen,
+                icon: Icons.cast_rounded,
+                label: 'Play on a TV',
+                onPressed: _cast,
               ),
-          ],
+              if (DesktopEngine.isNeeded)
+                LumenButton(
+                  _lumen,
+                  icon: _fullscreen
+                      ? Icons.fullscreen_exit_rounded
+                      : Icons.fullscreen_rounded,
+                  label: _fullscreen
+                      ? 'Exit full screen (F)'
+                      : 'Full screen (F)',
+                  onPressed: _toggleFullscreen,
+                ),
+            ],
+          ),
         ),
       ),
     );
   }
-}
-
-/// Lumen lists the qualities inside one stream. Sites often offer separate
-/// links and several servers instead, and this switches between those.
-class _VersionButton extends StatelessWidget {
-  const _VersionButton({
-    required this.controller,
-    required this.playlist,
-    required this.onServer,
-    required this.onQuality,
-  });
-
-  final LumenController controller;
-  final EpisodePlaylist playlist;
-  final ValueChanged<VideoServer> onServer;
-  final ValueChanged<VideoStream> onQuality;
-
-  @override
-  Widget build(BuildContext context) {
-    final EpisodePlaylist(:servers, :server, :streams, :current) = playlist;
-    if (servers.length < 2 && streams.length < 2) {
-      return const SizedBox.shrink();
-    }
-    return MenuAnchor(
-      onOpen: () => controller.hold('version', true),
-      onClose: () => controller.hold('version', false),
-      menuChildren: [
-        if (servers.length > 1) ...[
-          const _MenuTitle('Server'),
-          for (final option in servers)
-            _option(
-              context,
-              option.label,
-              note: playlist.failed.contains(option) ? 'Did not work' : null,
-              chosen: option == server,
-              onPressed: () => onServer(option),
-            ),
-        ],
-        if (servers.length > 1 && streams.length > 1) const Divider(height: 9),
-        if (streams.length > 1) ...[
-          const _MenuTitle('Quality'),
-          for (final option in streams)
-            _option(
-              context,
-              option.label,
-              chosen: option == current,
-              onPressed: () => onQuality(option),
-            ),
-        ],
-      ],
-      builder: (context, menu, _) => LumenButton(
-        controller,
-        icon: Icons.high_quality_rounded,
-        label: servers.length > 1
-            ? 'Server and quality'
-            : 'Quality: ${current?.label}',
-        onPressed: () => menu.isOpen ? menu.close() : menu.open(),
-      ),
-    );
-  }
-
-  Widget _option(
-    BuildContext context,
-    String label, {
-    required bool chosen,
-    required VoidCallback onPressed,
-    String? note,
-  }) {
-    final accent = Theme.of(context).colorScheme.primary;
-    return MenuItemButton(
-      leadingIcon: Icon(
-        Icons.check_rounded,
-        color: chosen ? accent : Colors.transparent,
-      ),
-      trailingIcon: note == null ? null : Text(note),
-      onPressed: chosen ? () {} : onPressed,
-      child: Text(label, style: chosen ? TextStyle(color: accent) : null),
-    );
-  }
-}
-
-class _MenuTitle extends StatelessWidget {
-  const _MenuTitle(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-    child: Text(
-      text,
-      style: Theme.of(context).textTheme.labelMedium
-          ?.copyWith(color: Theme.of(context).colorScheme.primary),
-    ),
-  );
 }

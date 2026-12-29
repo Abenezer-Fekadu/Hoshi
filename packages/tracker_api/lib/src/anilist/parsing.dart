@@ -117,6 +117,46 @@ List<TagInfo> parseTags(Map<String, Object?> data) => [
         ),
 ];
 
+final _episodeTitle = RegExp(r'^Episode (\d+)(?:\s*[-:–]\s*(.+))?$');
+
+/// Where they can be watched officially, AniList has them as "Episode 3 - Name".
+EpisodeStills parseEpisodes(Object? value) {
+  final json = asJson(value, 'media');
+  final found = <int, EpisodeStill>{};
+  for (final item in _objects(json, 'streamingEpisodes')) {
+    final title = _episodeTitle.firstMatch(
+      item.stringOrNull('title')?.trim() ?? '',
+    );
+    if (title == null) continue;
+    final number = int.parse(title[1]!);
+    found[number] ??= EpisodeStill(
+      number,
+      title: title[2]?.trim(),
+      image: _file(item, 'thumbnail'),
+    );
+  }
+  var numbers = found.keys.toList()..sort();
+  // Some later seasons are counted on from the ones before.
+  final before = numbers.isEmpty ? 0 : numbers.first - 1;
+  final wholeSeason =
+      numbers.length == _int(json, 'episodes') &&
+      numbers.isNotEmpty &&
+      numbers.last - before == numbers.length;
+  return (
+    minutes: _int(json, 'duration'),
+    episodes: [
+      for (final number in numbers)
+        wholeSeason && before > 0
+            ? EpisodeStill(
+                number - before,
+                title: found[number]!.title,
+                image: found[number]!.image,
+              )
+            : found[number]!,
+    ],
+  );
+}
+
 CatalogMedia parseMedia(Object? value) {
   final json = asJson(value, 'media');
   final type = MediaType.parse('${json['type']}'.toLowerCase());

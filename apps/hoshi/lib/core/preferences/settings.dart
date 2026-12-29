@@ -234,6 +234,9 @@ abstract final class Settings {
   /// Asks AniSkip where openings and endings are, and Jikan which episodes
   /// are filler. See `episode_facts.dart`.
   static const episodeFacts = Toggle('player.episodeFacts', true);
+
+  /// Pictures, names and descriptions of episodes.
+  static const episodeNotes = Toggle('details.episodeNotes', true);
   static const speed = NumberSetting('player.speed', 1, [.75, 1, 1.25, 1.5, 2]);
   static const seekStep = NumberSetting('player.seekStep', 10, [5, 10, 15, 30]);
 

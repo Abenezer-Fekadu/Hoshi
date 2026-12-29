@@ -12,6 +12,7 @@ import '../../core/library_repository.dart';
 import '../../core/preferences/preferences.dart';
 import '../../core/providers.dart';
 import '../../core/sources/episode_facts.dart';
+import '../../core/sources/episode_notes.dart';
 import '../../core/sources/open_unit.dart';
 import '../../core/sources/source_providers.dart';
 import '../../core/sources/video_choice.dart';
@@ -131,7 +132,7 @@ class EpisodePlaylist {
 
   String get _id => '${titleKey.sourceId}/${titleKey.entryId}';
 
-  late final List<MediaItem> items = [
+  late List<MediaItem> items = [
     for (final unit in details.units)
       MediaItem(
         '',
@@ -146,6 +147,39 @@ class EpisodePlaylist {
 
   MediaUnit unitOf(MediaItem item) =>
       details.units.firstWhere((unit) => unit.id == item.ref);
+
+  /// Tells what the episodes are about and how far each was watched. Gives back
+  /// how to change an item, for the player that has them already.
+  MediaItem Function(MediaItem item) describe(
+    EpisodeNotes notes,
+    Map<String, UnitProgress> progress, {
+    required String Function(DateTime date) day,
+  }) {
+    final cover = details.entry.cover;
+    MediaItem described(MediaItem item) {
+      final unit = unitOf(item);
+      final note = notes.of(unit);
+      final image =
+          note.image ?? (cover?.url.isScheme('file') ?? true ? null : cover);
+      return item.copyWith(
+        title: episodeName(unit, note),
+        poster: image == null ? null : '${image.url}',
+        posterHeaders: image?.headers,
+        description: note.description,
+        duration: note.length,
+        note: note.airedOn == null ? null : day(note.airedOn!),
+        progress: switch (progress[unit.id]) {
+          null => null,
+          UnitProgress(completed: true) => 1,
+          UnitProgress(:final position, :final total) =>
+            total == 0 ? 0 : (position / total).clamp(0, 1).toDouble(),
+        },
+      );
+    }
+
+    items = [for (final item in items) described(item)];
+    return described;
+  }
 
   Future<MediaItem> prepare(MediaItem item) async {
     final unit = unitOf(item);
@@ -162,15 +196,12 @@ class EpisodePlaylist {
     final shown = subtitles == null
         ? (showSubtitles ? stream.subtitles.firstOrNull?.label : null)
         : subtitles!.label;
-    return MediaItem(
-      '${stream.file.url}',
+    // What it is about may have become known meanwhile.
+    final known = items.firstWhere((other) => other.ref == item.ref);
+    return known.copyWith(
+      src: '${stream.file.url}',
       headers: stream.file.headers,
       startTime: Duration(seconds: saved == null ? 0 : resumePosition(saved)),
-      id: item.id,
-      ref: item.ref,
-      series: item.series,
-      title: item.title,
-      subtitle: item.subtitle,
       // Null lets Lumen look at the names of chapters.
       markers: partsNow.isEmpty
           ? null
@@ -239,6 +270,13 @@ class EpisodePlaylist {
   }
 
   static const _noVideo = SourceException('This episode has no video.');
+
+  /// The one to go to for [kind], if possible at the same place.
+  VideoServer serverWith(VideoAudio kind) {
+    final fitting = servers.where((s) => s.audio == kind);
+    return fitting.where((s) => s.name == server?.name).firstOrNull ??
+        fitting.first;
+  }
 
   /// Watches from [chosen] from now on, also when it did not work before.
   void chooseServer(VideoServer chosen) {

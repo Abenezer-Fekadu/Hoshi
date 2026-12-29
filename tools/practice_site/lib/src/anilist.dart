@@ -293,6 +293,9 @@ class PracticeAniList {
     if (query.contains('Staff(id:')) {
       return {'Staff': media.staff(v['id']! as int)};
     }
+    if (query.contains('streamingEpisodes')) {
+      return {'Media': media.episodes()};
+    }
     if (query.contains(r'Media(id: $id)')) {
       return {'Media': media.details(v['id']! as int)};
     }
@@ -568,6 +571,19 @@ class _Media {
           : null,
     };
   }
+
+  /// The last one has no picture yet, as happens.
+  Map<String, Object?> episodes() => {
+    'episodes': unitCount,
+    'duration': 24,
+    'streamingEpisodes': [
+      for (var i = unitCount - 1; i >= 1; i--)
+        {
+          'title': 'Episode $i - Low tide, part $i',
+          'thumbnail': '$origin/media/stills/$i.jpg',
+        },
+    ],
+  };
 
   Map<String, Object?> _named(int id, String name) => {
     'id': id,

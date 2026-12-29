@@ -144,8 +144,8 @@ you got. All of that is in `features/player`:
 - `episode_playlist.dart` gives Lumen every episode of a title by name only.
   Lumen asks for the actual video just before it plays one, and the extension is
   called then, because such links often expire.
-- `player_page.dart` sets Lumen's colours and options, adds the button for
-  servers and qualities, goes on to another server when one fails, and saves progress to the library.
+- `player_page.dart` sets Lumen's colours and options, adds servers, qualities and
+  versions as `LumenMenu`s, goes on to another server when one fails, and saves progress to the library.
 - `desktop_engine.dart` lets Lumen run on Linux and Windows, on mpv. Elsewhere
   Lumen uses the system's own player.
 
@@ -166,6 +166,11 @@ Stremio, and only when someone opens that search.
 and which episodes are filler (Jikan), by the number at MyAnimeList. Answers are kept
 for a week. `openUnit` leaves out what the person does not want, so the player, the
 television and downloads all pass over the same episodes.
+
+`core/sources/episode_notes.dart` knows what each episode is about: what the extension
+says (`image`, `description` and `minutes` of a unit), then ani.zip, then the pictures and
+names at AniList. The list of episodes and the player show it, and neither waits for it:
+`player_page.dart` hands it to Lumen with `describe` while the video plays.
 
 ## On a television
 
@@ -469,8 +474,6 @@ is the only store, and screens watch it, so a change appears everywhere.
 
 - Extensions run on the UI thread. Very large pages could cause a stutter; the
   fix is to run `JsMediaSource` in an isolate.
-- Lumen cannot choose between audio languages inside a video on Linux and
-  Windows.
 - Videos in the player do not use DNS over HTTPS.
 - Another download manager was never tried on a real phone, and neither was the shared
   Downloads folder on Android 11 and later.

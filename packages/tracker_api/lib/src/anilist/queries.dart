@@ -43,6 +43,11 @@ fragment entry on MediaList {
   updatedAt
 }''';
 
+const episodesQuery = r'''
+query ($id: Int) {
+  Media(id: $id) { episodes duration streamingEpisodes { title thumbnail } }
+}''';
+
 String shelvesQuery(List<(String name, String filter)> shelves) =>
     '''
 query (\$type: MediaType) {

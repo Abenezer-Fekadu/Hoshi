@@ -5,9 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hoshi/core/database/database.dart';
 import 'package:hoshi/core/preferences/preferences.dart';
 import 'package:hoshi/core/sources/episode_facts.dart';
+import 'package:hoshi/core/sources/episode_notes.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:source_api/source_api.dart';
+import 'package:tracker_api/tracker_api.dart' show EpisodeStill;
 
 void main() {
   test('reads where the opening is', () {
@@ -89,5 +91,55 @@ void main() {
     expect(left(without, kept: 'e2'), hasLength(5));
     expect(left(without.having(Settings.skipRecaps, true)), ['e1', 'e3', 'e5']);
     expect(kinds.labelOf(units[1]), 'Filler');
+  });
+
+  test('puts together what is known about episodes', () {
+    final notes = EpisodeNotes.merge(
+      (
+        minutes: 24,
+        episodes: [
+          EpisodeStill(
+            1,
+            title: 'Another name',
+            image: RemoteFile(Uri.parse('https://a.b/1.jpg')),
+          ),
+          const EpisodeStill(3, title: 'Third'),
+        ],
+      ),
+      {
+        'episodes': {
+          '1': {
+            'title': {'en': 'The first ferry'},
+            'overview': ' Umi leaves. ',
+            'runtime': 48,
+            'airdate': '2026-06-11',
+            'image': 'nonsense',
+          },
+          '2': {'title': null, 'image': 7, 'runtime': '24'},
+          'S1': {'overview': 'A special'},
+        },
+      },
+    );
+    EpisodeNote of(double? number, {String? description}) => notes.of(
+      MediaUnit(id: 'x', title: 'x', number: number, description: description),
+    );
+    final first = of(1);
+    expect(first.name, 'The first ferry');
+    expect(first.description, 'Umi leaves.');
+    expect(first.length, const Duration(minutes: 48));
+    expect(first.airedOn, DateTime(2026, 6, 11));
+    expect('${first.image!.url}', 'https://a.b/1.jpg');
+    expect(of(1, description: 'Its own').description, 'Its own');
+    expect(of(2).isEmpty, isTrue);
+    expect(of(2).length, const Duration(minutes: 24));
+    expect(of(1.5).description, isNull);
+    expect(of(null).length, const Duration(minutes: 24));
+    expect(EpisodeNotes.readNotes('nothing'), isEmpty);
+
+    String name(String title) =>
+        episodeName(MediaUnit(id: 'x', title: title, number: 1), first);
+    expect(name('Episode 1'), '1. The first ferry');
+    expect(name('1'), '1. The first ferry');
+    expect(name('The boat'), 'The boat');
   });
 }

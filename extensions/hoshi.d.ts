@@ -68,6 +68,10 @@ interface Unit {
   volume?: number;
   /** ISO 8601, such as "2026-04-30". */
   publishedAt?: string;
+  /** Of an episode: a picture from it, what happens in it, and how long it is. */
+  image?: string | RemoteFile;
+  description?: string;
+  minutes?: number;
 }
 
 interface Details extends Entry {

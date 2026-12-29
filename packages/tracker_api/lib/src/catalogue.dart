@@ -1,4 +1,4 @@
-import 'package:source_api/source_api.dart' show MediaType;
+import 'package:source_api/source_api.dart' show MediaType, RemoteFile;
 
 import 'exceptions.dart';
 import 'media.dart';
@@ -48,6 +48,18 @@ class Airing {
 
 /// A place to find anime and manga. Works without signing in. Every method
 /// throws [TrackerException] on failure, and nothing else.
+/// A picture from an episode, and what it is called.
+class EpisodeStill {
+  const EpisodeStill(this.number, {this.title, this.image});
+
+  final int number;
+  final String? title;
+  final RemoteFile? image;
+}
+
+/// [minutes] is how long most of them are.
+typedef EpisodeStills = ({int? minutes, List<EpisodeStill> episodes});
+
 abstract interface class Catalogue {
   /// The start of every shelf at once.
   Future<Map<Shelf, List<CatalogMedia>>> shelves(MediaType type);
@@ -78,6 +90,9 @@ abstract interface class Catalogue {
   Future<List<Airing>> airing(DateTime from, DateTime to, {List<int>? only});
 
   Future<CatalogDetails> details(int id);
+
+  /// Pictures and names of its episodes, for as many as there are.
+  Future<EpisodeStills> episodes(int id);
 
   /// The characters of a title, the main ones first.
   Future<CreditPage> characters(int id, int page);

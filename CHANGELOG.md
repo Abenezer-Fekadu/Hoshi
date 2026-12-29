@@ -3,8 +3,20 @@
 Each version's part of this file becomes its release notes, in the app and on
 GitHub. Write for the people who use the app.
 
-## 0.14.1
+## 0.15.0
 
+- **The player's panels are new.** Everything lines up, long names no longer push each other
+  around, and with the phone on its side a panel opens next to the picture instead of over it.
+- **Episodes show what they are about**: a picture, the name, how long it is, a description and
+  how far you watched. In the player the list begins at the episode that plays, and **ⓘ** shows
+  the whole description. The page of a title shows them too. Turn it off under **Display** there,
+  or for all titles in Settings, Player.
+- **Audio has a place of its own** in the player: the languages inside a video, and subtitled or
+  dubbed where a site has both. The language you choose stays for the next episode. On Linux and
+  Windows this is new altogether.
+- **Another server when a video fails**: the button for servers is now on that screen as well.
+- **Subtitles have a sensible size** with the phone upright, and stand in the picture instead of
+  far below it.
 - **Language lists are smooth.** Choosing a language no longer makes the whole Extensions page work
   behind it, and the list keeps its size while you search.
 - **Panels stay smooth** while the keyboard slides in.

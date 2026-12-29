@@ -57,6 +57,23 @@ class PracticeMyAnimeList {
                     },
                 ],
               });
+      case ['anizip']:
+        return _json({
+          'episodes': {
+            for (var i = 1; i <= unitCount; i++)
+              '$i': {
+                'episode': '$i',
+                'title': {'en': i == 1 ? 'The first ferry' : null},
+                'overview':
+                    'The islands have moved again, and the lamp on the pier '
+                    'points the wrong way. Someone has to row out before the '
+                    'last ferry leaves, and only Umi knows the way back '
+                    'without a light.',
+                'runtime': i == 2 ? 48 : null,
+              },
+            'S1': {'title': null},
+          },
+        });
       case ['jikan', 'anime', _, 'episodes']:
         return _json({
           'pagination': {'has_next_page': false},

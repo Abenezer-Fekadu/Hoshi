@@ -72,17 +72,19 @@ class EpisodeKinds {
   }
 }
 
-/// Asks two services made by volunteers. Both know a title by its number at
-/// MyAnimeList, and are told nothing else.
+/// Asks services made by volunteers. They know a title by its number at
+/// MyAnimeList or AniList, and are told nothing else.
 class EpisodeFactsService {
   EpisodeFactsService(
     this._client,
     this._db, {
     Uri? parts,
     Uri? kinds,
+    Uri? notes,
     DateTime Function()? now,
   }) : _parts = parts ?? Uri.parse('https://api.aniskip.com/v2'),
        _kinds = kinds ?? Uri.parse('https://api.jikan.moe/v4'),
+       _notes = notes ?? Uri.parse('https://api.ani.zip/mappings'),
        _now = now ?? DateTime.now;
 
   static const _patience = Duration(seconds: 5);
@@ -91,6 +93,7 @@ class EpisodeFactsService {
   final AppDatabase _db;
   final Uri _parts;
   final Uri _kinds;
+  final Uri _notes;
   final DateTime Function() _now;
 
   /// Empty when nobody measured this episode yet.
@@ -199,11 +202,18 @@ class EpisodeFactsService {
     recaps: {...(saved['recaps'] as List? ?? const []).cast<int>()},
   );
 
+  /// What ani.zip knows about the episodes of an anime, by its number at
+  /// AniList. See `EpisodeNotes.readNotes`.
+  Future<Object?> notes(int anilistId) =>
+      _get(_notes.replace(queryParameters: {'anilist_id': '$anilistId'}));
+
   /// Null when there is no answer: an episode plays just as well without.
   Future<Object?> _get(Uri url) async {
     try {
       final response = await _client.get(url).timeout(_patience);
-      return response.statusCode == 200 ? jsonDecode(response.body) : null;
+      return response.statusCode == 200
+          ? jsonDecode(utf8.decode(response.bodyBytes))
+          : null;
     } on Exception catch (error) {
       debugPrint('No facts about episodes: $error');
       return null;
@@ -217,6 +227,7 @@ final episodeFactsProvider = Provider<EpisodeFactsService>(
     ref.watch(databaseProvider),
     parts: _practice.isEmpty ? null : Uri.parse('$_practice/aniskip'),
     kinds: _practice.isEmpty ? null : Uri.parse('$_practice/jikan'),
+    notes: _practice.isEmpty ? null : Uri.parse('$_practice/anizip'),
   ),
 );
 

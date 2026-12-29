@@ -14,11 +14,13 @@ import '../../core/local/local_source.dart';
 import '../../core/preferences/preferences.dart';
 import '../../core/releases/next_chapter.dart';
 import '../../core/sources/episode_facts.dart';
+import '../../core/sources/episode_notes.dart';
 import '../../core/sources/source_providers.dart';
 import '../../core/tracking/tracked.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/page_header.dart';
+import '../../core/widgets/remote_image.dart';
 import '../downloads/download_button.dart';
 import '../downloads/start_downloads.dart';
 import '../history/history_page.dart' show progressLabel;
@@ -79,6 +81,10 @@ class UnitList extends ConsumerWidget {
 
     final kinds =
         ref.watch(episodeKindsProvider(titleKey)).value ?? EpisodeKinds.none;
+
+    final notes = manga || local
+        ? EpisodeNotes.none
+        : ref.watch(episodeNotesProvider(titleKey)).value ?? EpisodeNotes.none;
 
     List<MediaUnit> arrange(UnitView view) => arrangeUnits(
       units,
@@ -297,6 +303,8 @@ class UnitList extends ConsumerWidget {
                   actionsOf(unit),
                   kind: kinds.labelOf(unit),
                   view: view,
+                  note: manga ? EpisodeNote.nothing : notes.of(unit),
+                  cover: details.entry.cover,
                 ),
                 final MissingUnits gap => _Missing(gap.label(type)),
               },
@@ -461,7 +469,18 @@ class _Fill extends StatelessWidget {
 
 /// One episode or chapter. The card fills up as it is watched or read.
 class _UnitCard extends StatelessWidget {
-  const _UnitCard(this.actions, {required this.view, this.kind});
+  const _UnitCard(
+    this.actions, {
+    required this.view,
+    required this.note,
+    this.cover,
+    this.kind,
+  });
+
+  final EpisodeNote note;
+
+  /// For an episode without a picture of its own.
+  final RemoteFile? cover;
 
   final UnitView view;
 
@@ -474,16 +493,76 @@ class _UnitCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final UnitActions(:key, :unit, :progress, :completed, :finished) = actions;
     final colors = Theme.of(context).colorScheme;
-    final date = view.dates ? unit.publishedAt : null;
+    final date = view.dates ? unit.publishedAt ?? note.airedOn : null;
     final compact = view.layout == UnitLayout.compact;
+    final pictured =
+        view.pictures && view.layout == UnitLayout.list && !note.isEmpty;
     final subtitle = [
       ?kind,
+      if (!pictured && note.length != null) '${note.length!.inMinutes} min',
       if (date != null) MaterialLocalizations.of(context).formatShortDate(date),
       if (finished)
         completed ? 'finished' : 'finished on your list'
       else if (progress != null)
         progressLabel(key.type, progress),
     ].join(compact ? ' · ' : ', ');
+
+    final title = Text.rich(
+      TextSpan(
+        children: [
+          if (actions.bookmarked)
+            WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: Icon(
+                  Icons.bookmark_rounded,
+                  size: 18,
+                  color: colors.primary,
+                  semanticLabel: 'Bookmarked',
+                ),
+              ),
+            ),
+          TextSpan(text: unitName(key.type, unit, view, note)),
+        ],
+      ),
+      maxLines: compact
+          ? 1
+          : pictured
+          ? 2
+          : null,
+      overflow: compact || pictured ? TextOverflow.ellipsis : null,
+      style: TextStyle(
+        fontWeight: FontWeight.w700,
+        color: !finished
+            ? null
+            : pictured
+            ? colors.onSurfaceVariant
+            : colors.outline,
+      ),
+    );
+    final buttons = [
+      if (key.sourceId != localSourceId)
+        DownloadButton(
+          actions.download,
+          onStart: () => actions.startDownload(context),
+        ),
+      IconButton(
+        tooltip: completed
+            ? 'Mark as not finished'
+            : finished
+            ? 'Finished on your list'
+            : 'Mark as finished',
+        icon: Icon(
+          finished
+              ? Icons.check_circle_rounded
+              : Icons.radio_button_unchecked_rounded,
+          color: completed ? colors.primary : colors.outline,
+        ),
+        onPressed: actions.canToggleFinished ? actions.toggleFinished : null,
+      ),
+    ];
+    void open() => context.push(Routes.unit(key, unit.id));
 
     return Padding(
       padding: EdgeInsets.fromLTRB(gutter, 0, gutter, compact ? 6 : 10),
@@ -500,76 +579,46 @@ class _UnitCard extends StatelessWidget {
                 // filling.
                 Material(
                   type: MaterialType.transparency,
-                  child: ListTile(
-                    contentPadding: const EdgeInsets.only(left: 20, right: 8),
-                    minTileHeight: compact ? 44 : 70,
-                    minVerticalPadding: compact ? 2 : null,
-                    dense: compact,
-                    visualDensity: compact ? VisualDensity.compact : null,
-                    title: Text.rich(
-                      TextSpan(
-                        children: [
-                          if (actions.bookmarked)
-                            WidgetSpan(
-                              alignment: PlaceholderAlignment.middle,
-                              child: Padding(
-                                padding: const EdgeInsets.only(right: 6),
-                                child: Icon(
-                                  Icons.bookmark_rounded,
-                                  size: 18,
-                                  color: colors.primary,
-                                  semanticLabel: 'Bookmarked',
+                  child: pictured
+                      ? InkWell(
+                          onTap: open,
+                          onLongPress: () => actions.showMenu(context),
+                          child: _Pictured(
+                            note,
+                            image: note.image ?? cover,
+                            unitTitle: unit.title,
+                            title: title,
+                            subtitle: subtitle,
+                            finished: finished,
+                            buttons: buttons,
+                          ),
+                        )
+                      : ListTile(
+                          contentPadding: const EdgeInsets.only(
+                            left: 20,
+                            right: 8,
+                          ),
+                          minTileHeight: compact ? 44 : 70,
+                          minVerticalPadding: compact ? 2 : null,
+                          dense: compact,
+                          visualDensity: compact ? VisualDensity.compact : null,
+                          title: title,
+                          subtitle: subtitle.isEmpty
+                              ? null
+                              : Text(
+                                  subtitle,
+                                  maxLines: compact ? 1 : null,
+                                  style: finished
+                                      ? TextStyle(color: colors.outline)
+                                      : null,
                                 ),
-                              ),
-                            ),
-                          TextSpan(text: unitName(key.type, unit, view)),
-                        ],
-                      ),
-                      maxLines: compact ? 1 : null,
-                      overflow: compact ? TextOverflow.ellipsis : null,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: finished ? colors.outline : null,
-                      ),
-                    ),
-                    subtitle: subtitle.isEmpty
-                        ? null
-                        : Text(
-                            subtitle,
-                            maxLines: compact ? 1 : null,
-                            style: finished
-                                ? TextStyle(color: colors.outline)
-                                : null,
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: buttons,
                           ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (key.sourceId != localSourceId)
-                          DownloadButton(
-                            actions.download,
-                            onStart: () => actions.startDownload(context),
-                          ),
-                        IconButton(
-                          tooltip: completed
-                              ? 'Mark as not finished'
-                              : finished
-                              ? 'Finished on your list'
-                              : 'Mark as finished',
-                          icon: Icon(
-                            finished
-                                ? Icons.check_circle_rounded
-                                : Icons.radio_button_unchecked_rounded,
-                            color: completed ? colors.primary : colors.outline,
-                          ),
-                          onPressed: actions.canToggleFinished
-                              ? actions.toggleFinished
-                              : null,
+                          onTap: open,
+                          onLongPress: () => actions.showMenu(context),
                         ),
-                      ],
-                    ),
-                    onTap: () => context.push(Routes.unit(key, unit.id)),
-                    onLongPress: () => actions.showMenu(context),
-                  ),
                 ),
               ],
             ),
@@ -580,14 +629,136 @@ class _UnitCard extends StatelessWidget {
   }
 }
 
-/// "Chapter 5", or the whole name that the source gives it.
-String unitName(MediaType type, MediaUnit unit, UnitView view) =>
-    switch (unit.number) {
-      final number? when !view.names =>
-        '${type == MediaType.manga ? 'Chapter' : 'Episode'} '
-            '${plainNumber(number)}',
-      _ => unit.title,
-    };
+/// An episode with its picture and what happens in it.
+class _Pictured extends StatelessWidget {
+  const _Pictured(
+    this.note, {
+    required this.image,
+    required this.unitTitle,
+    required this.title,
+    required this.subtitle,
+    required this.finished,
+    required this.buttons,
+  });
+
+  final EpisodeNote note;
+  final RemoteFile? image;
+  final String unitTitle;
+  final Widget title;
+  final String subtitle;
+  final bool finished;
+  final List<Widget> buttons;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final faint = finished
+        ? colors.onSurfaceVariant.withValues(alpha: .7)
+        : colors.onSurfaceVariant;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 10, 4, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 8,
+        children: [
+          Row(
+            children: [
+              Opacity(
+                opacity: finished ? .55 : 1,
+                child: _Picture(image, note.length, unitTitle),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 3,
+                  children: [
+                    title,
+                    if (subtitle.isNotEmpty)
+                      Text(
+                        subtitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: faint),
+                      ),
+                  ],
+                ),
+              ),
+              Column(children: buttons),
+            ],
+          ),
+          if (note.description case final text?)
+            Padding(
+              padding: const EdgeInsets.only(left: 2, right: 10),
+              child: Text(
+                text,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: faint, height: 1.4),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Picture extends StatelessWidget {
+  const _Picture(this.image, this.length, this.title);
+
+  final RemoteFile? image;
+  final Duration? length;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 128,
+    child: Stack(
+      children: [
+        CoverImage(cover: image, title: title, radius: 14, shape: 16 / 9),
+        if (length case final length?)
+          Positioned(
+            right: 5,
+            bottom: 5,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: .7),
+                borderRadius: BorderRadius.circular(5),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                child: Text(
+                  '${length.inMinutes} min',
+                  textScaler: TextScaler.noScaling,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    height: 1.2,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+/// "Chapter 5", or the whole name that the source or [note] gives it.
+String unitName(
+  MediaType type,
+  MediaUnit unit,
+  UnitView view, [
+  EpisodeNote note = EpisodeNote.nothing,
+]) => switch (unit.number) {
+  final number? when !view.names =>
+    '${type == MediaType.manga ? 'Chapter' : 'Episode'} '
+        '${plainNumber(number)}',
+  _ => episodeName(unit, note),
+};
 
 /// Just the number, for long series.
 class _UnitNumber extends StatelessWidget {

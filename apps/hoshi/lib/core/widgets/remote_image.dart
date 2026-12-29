@@ -36,8 +36,11 @@ class CoverImage extends StatelessWidget {
     required this.title,
     this.radius = 20,
     this.heroTag,
+    this.shape = 2 / 3,
   });
 
+  /// How wide it is for its height.
+  final double shape;
   final RemoteFile? cover;
   final String title;
   final double radius;
@@ -88,7 +91,7 @@ class CoverImage extends StatelessWidget {
             ),
     );
     return AspectRatio(
-      aspectRatio: 2 / 3,
+      aspectRatio: shape,
       child: heroTag == null || !CardStyle.of(context).flights
           ? image
           : Hero(tag: heroTag!, child: image),

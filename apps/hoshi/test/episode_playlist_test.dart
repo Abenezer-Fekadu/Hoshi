@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hoshi/core/database/database.dart';
 import 'package:hoshi/core/library_repository.dart';
 import 'package:hoshi/core/preferences/preferences.dart';
+import 'package:hoshi/core/sources/episode_notes.dart';
 import 'package:hoshi/core/sources/video_choice.dart';
 import 'package:hoshi/features/player/episode_playlist.dart';
 import 'package:http/http.dart' as http;
@@ -148,6 +149,28 @@ void main() {
     expect(playlist.giveUpOnServer(), isFalse);
     // Trying again starts over.
     expect((await playlist.prepare(playlist.items.last)).src, endsWith('e2/A'));
+  });
+
+  test('tells the player what the episodes are about', () async {
+    await library.saveProgress(
+      key: _key,
+      entry: _entry,
+      unit: _units.first,
+      position: 30,
+      total: 120,
+      completed: false,
+    );
+    playlist.describe(
+      EpisodeNotes.merge((minutes: 24, episodes: const []), null),
+      await library.watchProgress(_key).first,
+      day: (date) => '$date',
+    );
+    // It stays when the video is found.
+    final first = await playlist.prepare(playlist.items.first);
+    expect(first.src, isNotEmpty);
+    expect(first.duration, const Duration(minutes: 24));
+    expect(first.progress, .25);
+    expect(playlist.items.last.progress, isNull);
   });
 
   test('the quality to begin with', () {

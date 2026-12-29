@@ -44,6 +44,7 @@ class UnitView {
     this.names = true,
     this.dates = true,
     this.missing = true,
+    this.pictures = true,
   });
 
   /// What is set for [key], or else for all titles of its type.
@@ -75,6 +76,9 @@ class UnitView {
   /// Says which numbers the source skips.
   final bool missing;
 
+  /// Of episodes, with what happens in them.
+  final bool pictures;
+
   bool get isFiltered =>
       finished != Want.any || bookmarked != Want.any || downloaded != Want.any;
 
@@ -101,6 +105,7 @@ class UnitView {
     bool? names,
     bool? dates,
     bool? missing,
+    bool? pictures,
   }) => UnitView(
     finished: finished ?? this.finished,
     bookmarked: bookmarked ?? this.bookmarked,
@@ -111,6 +116,7 @@ class UnitView {
     names: names ?? this.names,
     dates: dates ?? this.dates,
     missing: missing ?? this.missing,
+    pictures: pictures ?? this.pictures,
   );
 
   UnitView _with(String text) {
@@ -130,6 +136,7 @@ class UnitView {
         names: on('names'),
         dates: on('dates'),
         missing: on('missing'),
+        pictures: on('pictures'),
       );
     } on Object {
       return this; // Not something this version wrote.
@@ -146,6 +153,7 @@ class UnitView {
     'names': names,
     'dates': dates,
     'missing': missing,
+    'pictures': pictures,
   };
 
   /// For one title.

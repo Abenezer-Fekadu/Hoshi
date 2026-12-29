@@ -82,17 +82,30 @@ class MediaUnit {
     this.number,
     this.volume,
     this.publishedAt,
+    this.image,
+    this.description,
+    this.length,
   });
 
   factory MediaUnit.fromJson(Object? value) {
     final json = asJson(value, 'unit');
     final date = json.stringOrNull('publishedAt');
+    final minutes = json.numberOrNull('minutes');
     return MediaUnit(
       id: json.string('id'),
       title: json.string('title'),
       number: json.numberOrNull('number'),
       volume: json.numberOrNull('volume'),
       publishedAt: date == null ? null : DateTime.tryParse(date),
+      image: switch (json['image']) {
+        null => null,
+        String() => RemoteFile(json.httpUri('image')),
+        final image => RemoteFile.fromJson(image),
+      },
+      description: json.stringOrNull('description'),
+      length: minutes == null || minutes <= 0
+          ? null
+          : Duration(seconds: (minutes * 60).round()),
     );
   }
 
@@ -105,6 +118,15 @@ class MediaUnit {
   /// The volume it is, or is part of.
   final double? volume;
   final DateTime? publishedAt;
+
+  /// A picture from an episode.
+  final RemoteFile? image;
+
+  /// What happens in it.
+  final String? description;
+
+  /// How long an episode is.
+  final Duration? length;
 }
 
 /// Everything shown on a title's own page.

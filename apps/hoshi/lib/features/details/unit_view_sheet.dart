@@ -179,6 +179,14 @@ class _ViewSheetState extends ConsumerState<_ViewSheet> {
         value: view.dates,
         onChanged: (on) => save(view.copyWith(dates: on)),
       ),
+      if (!manga && view.layout == UnitLayout.list)
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Pictures and descriptions'),
+          subtitle: const Text('Where they are known'),
+          value: view.pictures,
+          onChanged: (on) => save(view.copyWith(pictures: on)),
+        ),
     ],
     SwitchListTile(
       contentPadding: EdgeInsets.zero,

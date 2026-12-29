@@ -8,12 +8,13 @@ import 'package:hoshi/core/library_repository.dart';
 import 'package:hoshi/core/preferences/preferences.dart';
 import 'package:hoshi/core/providers.dart';
 import 'package:hoshi/core/sources/episode_facts.dart';
+import 'package:hoshi/core/sources/episode_notes.dart';
 import 'package:hoshi/core/sources/source_providers.dart';
 import 'package:hoshi/core/tracking/favourites.dart';
 import 'package:hoshi/features/details/unit_list.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart';
-import 'package:tracker_api/tracker_api.dart' show NextEpisode;
+import 'package:tracker_api/tracker_api.dart' show EpisodeStill, NextEpisode;
 
 const TitleKey _key = (sourceId: 's', entryId: 'a', type: MediaType.manga);
 
@@ -216,5 +217,68 @@ void main() {
       expect(tester.takeException(), isNull);
     }
     expect(find.text('5'), findsOneWidget);
+  });
+
+  testWidgets('shows episodes with a picture and what happens', (tester) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(320, 900);
+    addTearDown(tester.view.reset);
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    const TitleKey key = (sourceId: 's', entryId: 'b', type: MediaType.anime);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          favouritesProvider.overrideWith((ref) => Stream.value(const [])),
+          databaseProvider.overrideWithValue(database),
+          initialPreferencesProvider.overrideWithValue(const AppPreferences()),
+          progressProvider.overrideWith((_, _) => Stream.value(const {})),
+          titleDownloadsProvider.overrideWith((_, _) => Stream.value(const {})),
+          bookmarksProvider.overrideWith((_, _) => Stream.value(const {})),
+          episodeKindsProvider.overrideWith((_, _) async => EpisodeKinds.none),
+          episodeNotesProvider.overrideWith(
+            (_, _) async => EpisodeNotes.merge((
+              minutes: 24,
+              episodes: const [EpisodeStill(1, title: 'Low tide')],
+            ), null),
+          ),
+        ],
+        child: MaterialApp(
+          theme: buildTheme(Brightness.dark, Accent.vermilion),
+          home: const Scaffold(
+            body: CustomScrollView(
+              slivers: [
+                UnitList(
+                  key,
+                  MediaDetails(
+                    entry: MediaEntry(
+                      id: 'b',
+                      type: MediaType.anime,
+                      title: 'B',
+                    ),
+                    units: [
+                      MediaUnit(
+                        id: '1',
+                        title: 'Episode 1',
+                        number: 1,
+                        description: 'The islands have moved again.',
+                      ),
+                      MediaUnit(id: '2', title: 'Episode 2', number: 2),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('1. Low tide', findRichText: true), findsOneWidget);
+    expect(find.text('The islands have moved again.'), findsOneWidget);
+    expect(find.text('24 min'), findsNWidgets(2));
+    expect(find.text('Episode 2', findRichText: true), findsOneWidget);
   });
 }

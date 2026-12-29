@@ -247,6 +247,36 @@ void main() {
     );
   });
 
+  test('knows the episodes, also of a season that is counted on', () async {
+    Future<EpisodeStills> ask(int episodes, List<String> titles) => answering({
+      'data': {
+        'Media': {
+          'episodes': episodes,
+          'duration': 24,
+          'streamingEpisodes': [
+            for (final title in titles)
+              {'title': title, 'thumbnail': 'https://a.b/x.jpg'},
+          ],
+        },
+      },
+    }).episodes(1);
+    final found = await ask(12, [
+      'Episode 2 - It Had: Magic',
+      'Episode 1',
+      'Trailer',
+    ]);
+    expect(found.minutes, 24);
+    expect(found.episodes.map((e) => (e.number, e.title)), [
+      (1, null),
+      (2, 'It Had: Magic'),
+    ]);
+    expect(found.episodes.first.image, isNotNull);
+    final second = await ask(2, ['Episode 13 - A', 'Episode 14 - B']);
+    expect(second.episodes.map((e) => e.number), [1, 2]);
+    final parts = await ask(24, ['Episode 13 - A', 'Episode 14 - B']);
+    expect(parts.episodes.map((e) => e.number), [13, 14]);
+  });
+
   test('tidies descriptions and leaves adult titles out', () async {
     Map<String, Object?> media(int id, {bool adult = false}) => {
       'id': id,

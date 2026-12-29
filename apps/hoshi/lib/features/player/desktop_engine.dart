@@ -89,6 +89,45 @@ class DesktopEngine extends VideoPlayerPlatform {
           ?.setPlaylistMode(looping ? PlaylistMode.single : PlaylistMode.none);
 
   @override
+  bool isAudioTrackSupportAvailable() => true;
+
+  @override
+  Future<List<VideoAudioTrack>> getAudioTracks(int playerId) async {
+    final player = _player(playerId);
+    if (player == null) return const [];
+    // Next to the real ones, mpv lists "auto" and "no".
+    final tracks = [
+      for (final track in player.state.tracks.audio)
+        if (int.tryParse(track.id) != null) track,
+    ];
+    final chosen = player.state.track.audio.id;
+    final now =
+        tracks.where((t) => t.id == chosen).firstOrNull ??
+        tracks.where((t) => t.isDefault ?? false).firstOrNull ??
+        tracks.firstOrNull;
+    return [
+      for (final track in tracks)
+        VideoAudioTrack(
+          id: track.id,
+          label: track.title,
+          language: track.language,
+          isSelected: track == now,
+          channelCount: track.audiochannels ?? track.channelscount,
+          codec: track.codec,
+        ),
+    ];
+  }
+
+  @override
+  Future<void> selectAudioTrack(int playerId, String trackId) async {
+    final player = _player(playerId);
+    final track = player?.state.tracks.audio
+        .where((t) => t.id == trackId)
+        .firstOrNull;
+    if (track != null) await player!.setAudioTrack(track);
+  }
+
+  @override
   Future<void> setMixWithOthers(bool mixWithOthers) async {}
 }
 

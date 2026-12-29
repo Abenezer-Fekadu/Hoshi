@@ -287,6 +287,11 @@ class AniList
   }, (data) => parseDetails(data['Media']));
 
   @override
+  Future<EpisodeStills> episodes(int id) => _client.run(episodesQuery, {
+    'id': id,
+  }, (data) => parseEpisodes(data['Media']));
+
+  @override
   Future<CreditPage> characters(int id, int page) => _client.run(
     charactersQuery,
     {'id': id, 'page': page},

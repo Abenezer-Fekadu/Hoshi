@@ -60,6 +60,19 @@ class PlayerSettingsPage extends StatelessWidget {
             'You can also mark an opening yourself in the menu of the player. '
             'What is not skipped gets a button.',
       ),
+      const SettingsSection(
+        'About each episode',
+        [
+          ToggleRow(
+            Settings.episodeNotes,
+            'Pictures and descriptions',
+            subtitle: 'From AniList and ani.zip, by the number of the anime',
+          ),
+        ],
+        note:
+            'In the list of episodes and in the player, where the extension '
+            'has none of its own. Descriptions can give something away.',
+      ),
       const SettingsSection('Your progress', [
         PercentRow(Settings.watchedAt, 'An episode is watched after'),
       ], note: 'From there on it counts as finished, also on your list.'),
