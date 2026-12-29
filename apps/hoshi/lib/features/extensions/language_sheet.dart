@@ -71,32 +71,46 @@ String fewLanguages(List<String> codes) => codes.length <= 3
 
 /// Lets the person switch on the languages they want extensions in. [offered]
 /// has how many extensions there are for each.
-Future<void> chooseLanguages(BuildContext context, Map<String, int> offered) =>
-    showFloatingSheet<void>(
-      context,
-      title: 'Languages',
-      subtitle: 'Extensions in others are not offered',
-      icon: Icons.translate_rounded,
-      builder: (_) => _Languages(offered),
-    );
+///
+/// Saved once it closes: the page behind would otherwise go through thousands
+/// of extensions at each switch.
+Future<void> chooseLanguages(
+  BuildContext context,
+  WidgetRef ref,
+  Map<String, int> offered,
+) async {
+  final before = ref.read(preferencesProvider).get(Settings.extensionLanguages);
+  final chosen = idsIn(before);
+  final save = ref.read(preferencesProvider.notifier).set;
+  await showFloatingSheet<void>(
+    context,
+    title: 'Languages',
+    subtitle: 'Extensions in others are not offered',
+    icon: Icons.translate_rounded,
+    builder: (_) => _Languages(offered, chosen),
+  );
+  final now = chosen.join(',');
+  if (now != before) await save(Settings.extensionLanguages, now);
+}
 
-class _Languages extends ConsumerStatefulWidget {
-  const _Languages(this.offered);
+class _Languages extends StatefulWidget {
+  const _Languages(this.offered, this.chosen);
 
   final Map<String, int> offered;
 
+  /// Changes with each switch.
+  final List<String> chosen;
+
   @override
-  ConsumerState<_Languages> createState() => _LanguagesState();
+  State<_Languages> createState() => _LanguagesState();
 }
 
-class _LanguagesState extends ConsumerState<_Languages> {
+class _LanguagesState extends State<_Languages> {
   /// The chosen ones, that of the device, then those with the most extensions.
   /// It stays like this while the sheet is open, so that no row runs away.
   late final _codes = () {
     final offered = widget.offered;
-    final chosen = idsIn(
-      ref.read(preferencesProvider).get(Settings.extensionLanguages),
-    );
+    final chosen = widget.chosen;
     final own = WidgetsBinding.instance.platformDispatcher.locale.languageCode;
     final others = offered.keys.where((code) => !chosen.contains(code)).toList()
       ..sort((a, b) {
@@ -109,11 +123,23 @@ class _LanguagesState extends ConsumerState<_Languages> {
     return [...chosen, ...others];
   }();
 
+  /// Says that something was switched, to the rows and not to the whole list.
+  final _changed = ValueNotifier(0);
+
+  @override
+  void dispose() {
+    _changed.dispose();
+    super.dispose();
+  }
+
+  void _change(VoidCallback change) {
+    change();
+    _changed.value++;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final chosen = idsIn(ref.setting(Settings.extensionLanguages));
-    void save(Iterable<String> codes) =>
-        ref.change(Settings.extensionLanguages, codes.join(',')).ignore();
+    final chosen = widget.chosen;
     if (_codes.isEmpty) {
       return const MessageView(
         icon: Icons.translate_rounded,
@@ -123,27 +149,67 @@ class _LanguagesState extends ConsumerState<_Languages> {
     }
     return _ShortList(
       codes: _codes,
-      first: SwitchListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-        title: const Text('All languages'),
-        value: chosen.isEmpty,
-        // Something has to be chosen for this to go off.
-        onChanged: chosen.isEmpty ? null : (_) => save(const []),
+      first: _TickRow(
+        name: 'All languages',
+        changes: _changed,
+        isOn: () => chosen.isEmpty,
+        onTap: () => _change(chosen.clear),
       ),
-      itemBuilder: (code, name) => SwitchListTile(
+      itemBuilder: (code, name) => _TickRow(
+        name: name,
+        detail: switch (widget.offered[code]) {
+          null => null,
+          1 => '1 extension',
+          final count => '$count extensions',
+        },
+        changes: _changed,
+        isOn: () => chosen.contains(code),
+        onTap: () => _change(
+          () => chosen.contains(code) ? chosen.remove(code) : chosen.add(code),
+        ),
+      ),
+    );
+  }
+}
+
+/// A row to tick. Only the tick is drawn again, as there are many of these.
+class _TickRow extends StatelessWidget {
+  const _TickRow({
+    required this.name,
+    required this.changes,
+    required this.isOn,
+    required this.onTap,
+    this.detail,
+  });
+
+  final String name;
+  final String? detail;
+  final Listenable changes;
+  final bool Function() isOn;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return MergeSemantics(
+      child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 24),
         title: Text(name),
-        subtitle: switch (widget.offered[code]) {
-          null => null,
-          1 => const Text('1 extension'),
-          final count => Text('$count extensions'),
-        },
-        value: chosen.contains(code),
-        onChanged: (on) => save([
-          for (final other in chosen)
-            if (other != code) other,
-          if (on) code,
-        ]),
+        subtitle: detail == null ? null : Text(detail!),
+        trailing: ListenableBuilder(
+          listenable: changes,
+          builder: (_, _) {
+            final on = isOn();
+            return Semantics(
+              checked: on,
+              child: Icon(
+                on ? Icons.check_circle_rounded : Icons.circle_outlined,
+                color: on ? colors.primary : colors.outline,
+              ),
+            );
+          },
+        ),
+        onTap: onTap,
       ),
     );
   }
@@ -194,10 +260,46 @@ class _ShortListState extends State<_ShortList> {
           ];
     final short = isLong && !_all && _words.isEmpty;
     final shown = short ? codes.sublist(0, _few) : fitting;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (isLong)
+    final rows = [
+      if (_words.isEmpty) ?widget.first,
+      if (shown.isEmpty)
+        const Padding(
+          padding: EdgeInsets.all(24),
+          child: Text('Nothing with that name.', textAlign: TextAlign.center),
+        ),
+    ];
+    Widget row(BuildContext context, int index) {
+      if (index < rows.length) return rows[index];
+      final place = index - rows.length;
+      if (place < shown.length) {
+        final code = shown[place];
+        return KeyedSubtree(
+          key: ValueKey(code),
+          child: widget.itemBuilder(code, _name(code)),
+        );
+      }
+      return ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+        leading: const Icon(Icons.expand_more_rounded),
+        title: Text('Show ${codes.length - _few} more'),
+        onTap: () => setState(() => _all = true),
+      );
+    }
+
+    final list = ListView.builder(
+      // Only a short list may say how high it is. That means building it all,
+      // and each language in letters of its own takes time.
+      shrinkWrap: !isLong,
+      padding: const EdgeInsets.only(bottom: 12),
+      itemCount: rows.length + shown.length + (short ? 1 : 0),
+      itemBuilder: row,
+    );
+    if (!isLong) return list;
+    return ConstrainedBox(
+      // The same while somebody types, so that the sheet does not jump.
+      constraints: const BoxConstraints(maxHeight: 490),
+      child: Column(
+        children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
             child: TextField(
@@ -210,32 +312,9 @@ class _ShortListState extends State<_ShortList> {
                   setState(() => _words = text.trim().toLowerCase()),
             ),
           ),
-        Flexible(
-          child: ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.only(bottom: 12),
-            children: [
-              if (_words.isEmpty) ?widget.first,
-              for (final code in shown) widget.itemBuilder(code, _name(code)),
-              if (short)
-                ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-                  leading: const Icon(Icons.expand_more_rounded),
-                  title: Text('Show ${codes.length - _few} more'),
-                  onTap: () => setState(() => _all = true),
-                ),
-              if (shown.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Text(
-                    'Nothing with that name.',
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ],
+          Expanded(child: list),
+        ],
+      ),
     );
   }
 }

@@ -299,4 +299,41 @@ void main() {
     expect(chosen, 'ja');
     expect(fewLanguages(['en', 'fr', 'de', 'es']), contains('and 2 more'));
   });
+
+  testWidgets('languages are saved when their sheet closes', (tester) async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final container = ProviderContainer(
+      overrides: [databaseProvider.overrideWithValue(database)],
+    );
+    addTearDown(container.dispose);
+    String saved() =>
+        container.read(preferencesProvider).get(Settings.extensionLanguages);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: Scaffold(
+            body: Consumer(
+              builder: (context, ref, _) => TextButton(
+                onPressed: () =>
+                    chooseLanguages(context, ref, {'fr': 1, 'de': 4, 'es': 3}),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(languageName('fr')));
+    await tester.tap(find.text(languageName('de')));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.check_circle_rounded), findsNWidgets(2));
+    expect(saved(), isEmpty);
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    expect(saved(), 'fr,de');
+  });
 }

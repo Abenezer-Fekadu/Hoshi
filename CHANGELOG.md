@@ -3,6 +3,12 @@
 Each version's part of this file becomes its release notes, in the app and on
 GitHub. Write for the people who use the app.
 
+## 0.14.1
+
+- **Language lists are smooth.** Choosing a language no longer makes the whole Extensions page work
+  behind it, and the list keeps its size while you search.
+- **Panels stay smooth** while the keyboard slides in.
+
 ## 0.14.0
 
 - **Download the next 5** begins where you are, also when a site lists its newest chapter

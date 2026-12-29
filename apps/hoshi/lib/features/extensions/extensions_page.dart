@@ -165,14 +165,26 @@ class _ExtensionsPageState extends ConsumerState<ExtensionsPage> {
     final updates = ref.watch(newUpdatesProvider);
     final available = _available(installed, repositories);
     final chosen = idsIn(ref.setting(Settings.extensionLanguages));
-    final offered = <String, int>{};
-    for (final code in [
-      for (final listings in available.values)
-        for (final listing in listings) ..._languagesOf(listing.manifest),
-      for (final extension in installed) ..._languagesOf(extension.manifest),
-    ]) {
-      offered[code] = (offered[code] ?? 0) + 1;
+    // Counted only when it is asked for.
+    Map<String, int> count() {
+      final offered = <String, int>{};
+      void add(SourceManifest manifest) {
+        for (final code in _languagesOf(manifest)) {
+          offered[code] = (offered[code] ?? 0) + 1;
+        }
+      }
+
+      for (final listings in available.values) {
+        for (final listing in listings) {
+          add(listing.manifest);
+        }
+      }
+      for (final extension in installed) {
+        add(extension.manifest);
+      }
+      return offered;
     }
+
     final words = _search.text.trim().toLowerCase();
     bool matches(SourceManifest manifest) =>
         (_type == null || manifest.types.contains(_type)) &&
@@ -230,7 +242,7 @@ class _ExtensionsPageState extends ConsumerState<ExtensionsPage> {
                         [final one] => languageName(one),
                         _ => '${chosen.length} languages',
                       }),
-                      onPressed: () => chooseLanguages(context, offered),
+                      onPressed: () => chooseLanguages(context, ref, count()),
                     ),
                     for (final group in _Group.values)
                       FilterChip(

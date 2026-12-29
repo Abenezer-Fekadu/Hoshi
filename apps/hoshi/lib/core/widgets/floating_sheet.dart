@@ -37,13 +37,7 @@ Future<T?> showFloatingSheet<T>(
       // Rises a little too far. There is room for that below the panel.
       curve: Cubic(.2, 1.12, .4, 1),
     ),
-    builder: (context) => Padding(
-      padding: EdgeInsets.fromLTRB(
-        14,
-        14,
-        14,
-        14 + MediaQuery.viewInsetsOf(context).bottom,
-      ),
+    builder: (context) => _AboveKeyboard(
       child: FloatingPanel(
         radius: 30,
         child: Stack(
@@ -67,6 +61,25 @@ Future<T?> showFloatingSheet<T>(
         ),
       ),
     ),
+  );
+}
+
+/// Keeps [child] above the keyboard. On its own, so that the inside of a sheet
+/// is not built again for each step of the keyboard.
+class _AboveKeyboard extends StatelessWidget {
+  const _AboveKeyboard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.fromLTRB(
+      14,
+      14,
+      14,
+      14 + MediaQuery.viewInsetsOf(context).bottom,
+    ),
+    child: child,
   );
 }
 
