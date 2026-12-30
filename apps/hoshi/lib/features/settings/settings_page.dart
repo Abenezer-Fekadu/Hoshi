@@ -6,18 +6,17 @@ import 'package:tracker_api/tracker_api.dart';
 import '../../app/card_style.dart';
 import '../../app/router.dart';
 import '../../app/theme.dart';
-import '../../core/database/database.dart' show DownloadState;
 import '../../core/downloads/downloads.dart';
 import '../../core/net/offline.dart';
 import '../../core/preferences/preferences.dart';
 import '../../core/tracking/accounts.dart';
-import '../../core/updates/updates.dart';
 import '../../core/widgets/floating.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/page_header.dart';
 import '../accounts/account_avatar.dart';
 import '../accounts/sign_in_sheet.dart';
+import 'settings_news.dart';
 import 'settings_topic.dart';
 
 /// The way to every page of settings, and the switches used most.
@@ -86,43 +85,60 @@ class _TopicRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = Theme.of(context).colorScheme;
+    final all = ref.watch(settingsNewsProvider);
     final news = switch (topic) {
-      SettingsTopic.about =>
-        ref.watch(newReleaseProvider) == null
-            ? null
-            : '${ref.watch(newReleaseProvider)!.version} is available',
-      SettingsTopic.downloads => _downloads(ref),
+      SettingsTopic.about => all.update,
+      SettingsTopic.downloads => all.downloads,
       _ => null,
     };
+    final busy = topic == SettingsTopic.downloads && all.busy;
     return ListTile(
+      tileColor: news == null ? null : colors.primary.withValues(alpha: .1),
       contentPadding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
       leading: Container(
         width: 44,
         height: 44,
         decoration: BoxDecoration(
-          color: colors.secondaryContainer,
+          color: news == null ? colors.secondaryContainer : colors.primary,
           borderRadius: context.corner(14),
         ),
-        child: Icon(topic.icon, color: colors.primary, size: 22),
+        child: Icon(
+          topic.icon,
+          color: news == null ? colors.primary : colors.onPrimary,
+          size: 22,
+        ),
       ),
       title: Text(topic.title),
       titleTextStyle: Theme.of(context).textTheme.titleMedium,
       subtitle: Text(
-        news ?? topic.summary,
+        news ??
+            (topic == SettingsTopic.downloads ? all.resting : null) ??
+            topic.summary,
         style: TextStyle(
           color: news == null ? colors.onSurfaceVariant : colors.primary,
+          fontWeight: news == null ? null : FontWeight.w700,
         ),
       ),
-      trailing: const Icon(Icons.chevron_right_rounded),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 10,
+        children: [
+          if (busy)
+            SizedBox.square(
+              dimension: 20,
+              child: CircularProgressIndicator(
+                strokeWidth: 3,
+                value: all.progress,
+                backgroundColor: colors.outlineVariant,
+              ),
+            )
+          else if (news != null)
+            Badge(smallSize: 10, backgroundColor: colors.primary),
+          const Icon(Icons.chevron_right_rounded),
+        ],
+      ),
       onTap: () => context.go(Routes.settingsOf(topic)),
     );
-  }
-
-  static String? _downloads(WidgetRef ref) {
-    final left = (ref.watch(downloadsProvider).value ?? const [])
-        .where((item) => item.row.state != DownloadState.done)
-        .length;
-    return left == 0 ? null : '$left still to download';
   }
 }
 
@@ -135,9 +151,7 @@ class _QuickSwitches extends ConsumerWidget {
     final incognito = ref.setting(Settings.incognito);
     final offline = ref.watch(offlineProvider);
     final downloads = ref.watch(downloadsProvider).value ?? const [];
-    final left = downloads
-        .where((item) => item.row.state != DownloadState.done)
-        .length;
+    final news = ref.watch(settingsNewsProvider);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: gutter),
       child: Column(
@@ -158,11 +172,14 @@ class _QuickSwitches extends ConsumerWidget {
                 child: _Quick(
                   icon: Icons.download_rounded,
                   label: 'Downloads',
-                  note: left > 0
-                      ? '$left in the queue'
-                      : downloads.isEmpty
-                      ? 'None yet'
-                      : '${downloads.length} kept',
+                  marked: news.downloads != null,
+                  progress: news.busy ? news.progress : null,
+                  note:
+                      news.downloads ??
+                      news.resting ??
+                      (downloads.isEmpty
+                          ? 'None yet'
+                          : '${downloads.length} kept'),
                   onTap: () => context.push(Routes.downloads),
                 ),
               ),
@@ -210,8 +227,13 @@ class _Quick extends StatelessWidget {
     required this.note,
     required this.onTap,
     this.selected,
+    this.marked = false,
+    this.progress,
   });
 
+  /// Whether there is something to look at, and how far that is.
+  final bool marked;
+  final double? progress;
   final IconData icon;
   final String label;
   final String note;
@@ -236,17 +258,38 @@ class _Quick extends StatelessWidget {
         decoration: BoxDecoration(
           color: on
               ? colors.primary
+              : marked
+              ? Color.alphaBlend(
+                  colors.primary.withValues(alpha: .14),
+                  colors.surfaceContainer,
+                )
               : outlined
               ? colors.surfaceContainer.withValues(alpha: 0)
               : colors.surfaceContainer,
-          border: outlined && !on
+          border: marked
+              ? Border.all(color: colors.primary, width: 1.4)
+              : outlined && !on
               ? Border.all(color: colors.outline, width: 1.4)
               : null,
           borderRadius: context.corner(cornerRadius),
         ),
         child: Row(
           children: [
-            Icon(icon, color: on ? colors.onPrimary : colors.primary),
+            if (progress == null)
+              Icon(icon, color: on ? colors.onPrimary : colors.primary)
+            else
+              Stack(
+                alignment: Alignment.center,
+                children: [
+                  CircularProgressIndicator(
+                    constraints: BoxConstraints.tight(const Size.square(30)),
+                    strokeWidth: 3,
+                    value: progress,
+                    backgroundColor: colors.outlineVariant,
+                  ),
+                  Icon(icon, size: 16, color: colors.primary),
+                ],
+              ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(

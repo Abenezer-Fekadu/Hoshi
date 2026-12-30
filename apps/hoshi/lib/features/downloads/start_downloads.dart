@@ -8,19 +8,30 @@ import '../../core/downloads/other_app.dart';
 import '../../core/preferences/preferences.dart';
 import '../../core/sources/source_providers.dart';
 import '../../core/widgets/message_view.dart';
+import 'quality_sheet.dart';
 
 /// Downloads with Hoshi or, for episodes, with the app the person chose.
+/// [said] is shown once it begins.
 Future<void> startDownloads(
   BuildContext context,
   WidgetRef ref,
   TitleKey key,
   MediaEntry entry,
-  List<MediaUnit> units,
-) async {
+  List<MediaUnit> units, {
+  String? said,
+}) async {
   final app = ref.read(preferencesProvider).get(Settings.downloadApp);
   final service = ref.read(downloadServiceProvider);
+  if (units.isEmpty) return;
+  String? quality;
+  if (key.type == MediaType.anime &&
+      ref.read(preferencesProvider).get(Settings.askQuality)) {
+    quality = await showQualitySheet(context, key, entry, units);
+    if (quality == null || !context.mounted) return;
+  }
   if (app.isEmpty || key.type == MediaType.manga) {
-    return service.add(key, entry, units);
+    if (said != null) showMessage(context, said);
+    return service.add(key, entry, units, quality: quality);
   }
   final unit = units.first;
   showMessage(
@@ -34,7 +45,7 @@ Future<void> startDownloads(
     final stream = await service.linkTo((
       sourceId: key.sourceId,
       unitId: unit.id,
-    ));
+    ), quality: quality);
     final sent = await sendToApp(
       app,
       stream,

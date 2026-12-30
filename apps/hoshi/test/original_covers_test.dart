@@ -71,8 +71,8 @@ void main() {
     ]) async {
       final found = <String, String>{};
       await for (final (name, cover) in open().find([
-        'Blue Sky (2003)',
-        'Unknown',
+        ('Blue Sky (2003)', 'Blue Sky (2003)', MediaType.manga),
+        ('Unknown', 'Unknown', MediaType.manga),
       ], links)) {
         found[name] = await File.fromUri(cover.url).readAsString();
       }

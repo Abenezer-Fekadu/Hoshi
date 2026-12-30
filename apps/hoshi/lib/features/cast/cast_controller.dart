@@ -181,7 +181,7 @@ class CastController extends Notifier<CastState> {
     if (_session == null) return;
     _save();
     if (_playlist == null || state.key != key) {
-      _playlist = EpisodePlaylist.forTitle(ref.read, key, details);
+      _playlist = EpisodePlaylist.forTitle(ref.read, key, details, forTv: true);
     }
     state = CastState(
       tv: state.tv,
@@ -235,6 +235,11 @@ class CastController extends Notifier<CastState> {
 
   Future<TvVideo> _videoOf(MediaItem item, Duration? from) async {
     final url = Uri.parse(item.src);
+    if (url.isScheme('content')) {
+      throw const SourceException(
+        'A TV cannot get videos out of your own folders on this phone.',
+      );
+    }
     final CastState(:details, :unit) = state;
     final subtitles = <TvSubtitle>[];
     TvSubtitle? first;

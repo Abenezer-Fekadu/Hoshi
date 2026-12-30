@@ -9,7 +9,9 @@ import 'package:hoshi/core/providers.dart';
 import 'package:hoshi/core/releases/notices.dart';
 import 'package:hoshi/core/releases/notifications.dart';
 import 'package:hoshi/core/tracking/accounts.dart';
+import 'package:hoshi/core/updates/updates.dart';
 import 'package:hoshi/features/news/new_units_page.dart';
+import 'package:hoshi/features/settings/settings_news.dart';
 import 'package:source_api/source_api.dart' show MediaType;
 import 'package:tracker_api/tracker_api.dart';
 
@@ -180,7 +182,28 @@ void main() {
     await now([done, done, running]);
     expect(shown.ended, isEmpty);
     await now([done, done, failed]);
-    expect(shown.ended, ['1 1 Show']);
+    expect(shown.ended, ['1 1 Show: Episode 1\nFailed: Show: Episode 2']);
+
+    final container = ProviderContainer(
+      overrides: [
+        newReleaseProvider.overrideWithValue(null),
+        downloadsProvider.overrideWith(
+          (ref) => Stream.value([
+            item(0, done),
+            item(1, DownloadState.paused),
+            item(2, DownloadState.paused),
+          ]),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.listen(settingsNewsProvider, (_, _) {});
+    await container.pump();
+    await container.read(downloadsProvider.future);
+    // Nobody waits for what they paused, so nothing is marked.
+    final news = container.read(settingsNewsProvider);
+    expect((news.downloads, news.words, news.count), (null, null, 0));
+    expect(news.resting, '2 paused');
 
     preferences = preferences.having(Settings.notifyDownloadsEnd, false);
     await now([done, done, running]);

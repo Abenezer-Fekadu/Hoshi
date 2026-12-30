@@ -314,6 +314,17 @@ class RelatedMedia {
   final CatalogMedia media;
 }
 
+/// One part of a story that goes over several titles.
+class SeriesPart {
+  const SeriesPart(this.media, {this.startsOn, required this.isMain});
+
+  final CatalogMedia media;
+  final PartialDate? startsOn;
+
+  /// Whether it carries the story on, and does not only happen beside it.
+  final bool isMain;
+}
+
 enum ListStatus {
   current,
   planning,

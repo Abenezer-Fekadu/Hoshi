@@ -91,6 +91,11 @@ abstract interface class Catalogue {
 
   Future<CatalogDetails> details(int id);
 
+  /// Every title of the story that the one with this number belongs to, in the
+  /// order they came out. Only of the same type. Empty for one that stands
+  /// alone.
+  Future<List<SeriesPart>> series(int id);
+
   /// Pictures and names of its episodes, for as many as there are.
   Future<EpisodeStills> episodes(int id);
 

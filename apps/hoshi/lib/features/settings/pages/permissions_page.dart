@@ -102,7 +102,7 @@ class _PermissionsPageState extends ConsumerState<PermissionsPage> {
         SettingsSection('Only when you use it', [
           _Row(
             icon: Icons.folder_rounded,
-            title: 'Your manga folders',
+            title: 'Your folders',
             text: folders.isEmpty
                 ? 'Hoshi sees no files until you choose a folder'
                 : 'Reads ${names.join(' and ')}, and '

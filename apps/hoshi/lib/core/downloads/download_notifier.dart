@@ -121,7 +121,11 @@ class DownloadNotifier {
       await _notifications.showDownloadsEnded(
         done.length,
         failed.length,
-        _names([...done, ...failed]),
+        [
+          if (done.isNotEmpty) namesOf(done),
+          if (failed.isNotEmpty)
+            done.isEmpty ? namesOf(failed) : 'Failed: ${namesOf(failed)}',
+        ].join('\n'),
       );
     }
   }
@@ -142,8 +146,19 @@ class DownloadNotifier {
     );
   }
 
-  static String _names(List<DownloadItem> items) =>
-      {for (final item in items) item.title.name}.join(', ');
+  /// "Copperwing: Episode 3, Episode 4", a line for each title.
+  @visibleForTesting
+  static String namesOf(List<DownloadItem> items) {
+    const most = 4;
+    final units = <String, List<String>>{};
+    for (final item in items) {
+      units.putIfAbsent(item.title.name, () => []).add(item.row.unitTitle);
+    }
+    return [
+      for (final MapEntry(key: title, value: names) in units.entries)
+        '$title: ${[...names.take(names.length > most + 1 ? most : names.length), if (names.length > most + 1) '${names.length - most} more'].join(', ')}',
+    ].join('\n');
+  }
 
   void close() => _timer?.cancel();
 }

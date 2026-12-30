@@ -13,7 +13,7 @@ import '../../core/widgets/floating.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/page_header.dart';
-import '../../core/widgets/remote_image.dart';
+import '../../core/widgets/title_cover.dart';
 import 'clear_history.dart';
 
 class HistoryPage extends ConsumerStatefulWidget {
@@ -151,9 +151,13 @@ class _HistoryRow extends ConsumerWidget {
               children: [
                 Padding(
                   padding: const EdgeInsets.all(8),
-                  child: CoverImage(
+                  child: TitleCover(
+                    of: (
+                      key: title.key,
+                      name: title.name,
+                      catalogId: item.catalogId,
+                    ),
                     cover: title.cover,
-                    title: title.name,
                     radius: 16,
                     heroTag: flight.tag,
                   ),

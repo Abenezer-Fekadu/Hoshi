@@ -12,16 +12,24 @@ import '../tracking/links.dart';
 import '../tracking/my_list.dart';
 import '../tracking/title_match.dart';
 import '../tracking/tracked.dart';
+import 'file_index.dart' show LocalTitle;
 import 'local_library.dart';
 import 'local_source.dart' show localSourceId;
 import 'original_covers.dart' show plainName;
 
-TitleKey _keyOf(String name) =>
-    (sourceId: localSourceId, entryId: name, type: MediaType.manga);
+TitleKey _keyOf(String id) => (
+  sourceId: localSourceId,
+  entryId: id,
+  type: id == nameIn(id) ? MediaType.manga : MediaType.anime,
+);
+
+/// The name in the id of a [LocalTitle].
+String nameIn(String id) =>
+    id.startsWith('anime/') ? id.substring('anime/'.length) : id;
 
 final localMatchesProvider = Provider<LocalMatches>(LocalMatches.new);
 
-/// Which title of the person's list each local manga is.
+/// Which title of the person's list each local one is.
 class LocalMatches {
   LocalMatches(this._ref);
 
@@ -36,13 +44,13 @@ class LocalMatches {
 
   /// Links those that go by the same name on the list. Others are left for the
   /// person, because a wrong match marks the wrong chapters.
-  Future<void> match(List<String> names, List<ListItem> list) async {
+  Future<void> match(List<String> ids, List<ListItem> list) async {
     final database = _ref.read(databaseProvider);
     final links = await (database.select(
       database.links,
     )..where((t) => t.sourceId.equals(localSourceId))).get();
     final found = matchNames(
-      names.toSet()
+      ids.toSet()
         ..removeAll(links.map((link) => link.entryId))
         ..removeAll(_refused),
       list,
@@ -72,7 +80,7 @@ Map<String, MediaIds> matchNames(
   final used = {...taken};
   final found = <String, MediaIds>{};
   for (final name in names) {
-    final plain = plainName(name);
+    final plain = plainName(nameIn(name));
     var best = .9;
     MediaIds? match;
     for (final item in list) {
@@ -91,14 +99,17 @@ Map<String, MediaIds> matchNames(
 /// Matches whenever files or the list change. Watched by the pages that show
 /// local manga.
 final localMatcherProvider = Provider.autoDispose<void>((ref) {
-  final names = ref.watch(
-    localLibraryProvider.select(
-      (library) => library.value?.titles.map((manga) => manga.name).join('\n'),
-    ),
-  );
-  final list = ref.watch(myListProvider(MediaType.manga)).value;
-  if (names == null || names.isEmpty || list == null) return;
-  unawaited(ref.read(localMatchesProvider).match(names.split('\n'), list));
+  for (final type in MediaType.values) {
+    final ids = ref.watch(
+      localLibraryProvider.select(
+        (library) => library.value?.of(type).map((t) => t.id).join('\n'),
+      ),
+    );
+    if (ids == null || ids.isEmpty) continue;
+    final list = ref.watch(myListProvider(type)).value;
+    if (list == null) continue;
+    unawaited(ref.read(localMatchesProvider).match(ids.split('\n'), list));
+  }
 });
 
 final _finishedProvider = StreamProvider.autoDispose<Set<(String, String)>>((
@@ -119,28 +130,29 @@ final _linksProvider = StreamProvider.autoDispose<Map<String, int>>((ref) {
       .map((rows) => {for (final row in rows) row.entryId: row.anilistId});
 });
 
-/// How many chapters of each local manga are read, here or according to the
+/// How many parts of each local title are finished, here or according to the
 /// list. Those without any are left out.
 final localReadProvider = Provider.autoDispose<Map<String, int>>((ref) {
   final titles = ref.watch(localLibraryProvider).value?.titles ?? const [];
   final finished = ref.watch(_finishedProvider).value ?? const {};
   final links = ref.watch(_linksProvider).value ?? const {};
   final list = {
-    for (final ListItem(:media, :entry)
-        in ref.watch(myListProvider(MediaType.manga)).value ?? const [])
-      media.ids.anilist: entry,
+    for (final type in MediaType.values)
+      for (final ListItem(:media, :entry)
+          in ref.watch(myListProvider(type)).value ?? const [])
+        media.ids.anilist: entry,
   };
   final counts = <String, int>{};
   for (final manga in titles) {
-    final tracked = trackedBy(list[links[manga.name]]);
+    final tracked = trackedBy(list[links[manga.id]]);
     final read = manga.units
         .where(
           (unit) =>
-              finished.contains((manga.name, unit.id)) ||
+              finished.contains((manga.id, unit.id)) ||
               isTracked(unit.number, unit.volume, tracked),
         )
         .length;
-    if (read > 0) counts[manga.name] = read;
+    if (read > 0) counts[manga.id] = read;
   }
   return counts;
 });

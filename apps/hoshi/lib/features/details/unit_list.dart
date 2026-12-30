@@ -143,11 +143,14 @@ class UnitList extends ConsumerWidget {
     };
 
     void download(List<MediaUnit> wanted) {
-      if (ref.read(preferencesProvider).get(Settings.downloadApp).isEmpty ||
-          manga) {
-        showMessage(context, 'Downloading ${spanOf(type, wanted)}');
-      }
-      startDownloads(context, ref, titleKey, details.entry, wanted).ignore();
+      startDownloads(
+        context,
+        ref,
+        titleKey,
+        details.entry,
+        wanted,
+        said: 'Downloading ${spanOf(type, wanted)}',
+      ).ignore();
     }
 
     // Says which ones, because that depends on how far somebody is.
@@ -498,9 +501,9 @@ class _UnitCard extends StatelessWidget {
     final pictured =
         view.pictures && view.layout == UnitLayout.list && !note.isEmpty;
     final subtitle = [
+      if (date != null) formatDay(context, date.toLocal()),
       ?kind,
       if (!pictured && note.length != null) '${note.length!.inMinutes} min',
-      if (date != null) MaterialLocalizations.of(context).formatShortDate(date),
       if (finished)
         completed ? 'finished' : 'finished on your list'
       else if (progress != null)

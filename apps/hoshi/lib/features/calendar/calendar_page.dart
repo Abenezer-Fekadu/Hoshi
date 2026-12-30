@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart' show MediaType, RemoteFile;
 import 'package:tracker_api/tracker_api.dart';
 
-import '../../app/card_style.dart';
 import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../core/database/database.dart' show NewUnit, catalogueId;
@@ -14,13 +13,14 @@ import '../../core/releases/calendar.dart';
 import '../../core/releases/releases.dart';
 import '../../core/tracking/catalogue_providers.dart';
 import '../../core/tracking/my_list.dart';
+import '../../core/tracking/title_pictures.dart';
 import '../../core/widgets/card_carousel.dart' show FeatureCard;
 import '../../core/widgets/cover_flight.dart';
 import '../../core/widgets/floating.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/page_header.dart';
-import '../../core/widgets/remote_image.dart';
+import '../../core/widgets/title_cover.dart';
 import '../media/list_editor.dart';
 import '../news/new_units_page.dart' show newUnitRoute;
 import '../settings/settings_widgets.dart' show plainNumber;
@@ -50,8 +50,7 @@ enum _Kind {
 /// One line of the calendar.
 class _Item {
   const _Item({
-    required this.type,
-    required this.name,
+    required this.of,
     required this.cover,
     required this.label,
     required this.day,
@@ -65,8 +64,9 @@ class _Item {
 
   /// The names that the title has in the app.
   final Set<String> ids;
-  final MediaType type;
-  final String name;
+
+  /// For finding pictures of it.
+  final PicturedTitle of;
   final RemoteFile? cover;
   final String label;
   final DateTime day;
@@ -77,6 +77,8 @@ class _Item {
   final CatalogMedia? media;
   final bool expected;
   final double? number;
+
+  String get name => of.name;
 }
 
 /// What comes out, day by day.
@@ -275,8 +277,15 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
             .putIfAbsent(day, () => [])
             .add(
               _Item(
-                type: MediaType.anime,
-                name: nameOf(media),
+                of: (
+                  key: (
+                    sourceId: catalogueId,
+                    entryId: '${media.ids.anilist}',
+                    type: MediaType.anime,
+                  ),
+                  name: nameOf(media),
+                  catalogId: media.ids.anilist,
+                ),
                 cover: media.cover,
                 label: count == null || episode > count
                     ? 'Episode $episode'
@@ -300,8 +309,11 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
             .putIfAbsent(chapter.day, () => [])
             .add(
               _Item(
-                type: MediaType.manga,
-                name: chapter.name,
+                of: (
+                  key: chapter.key,
+                  name: chapter.name,
+                  catalogId: chapter.catalogId,
+                ),
                 cover: chapter.cover,
                 label: number == null
                     ? 'Next chapter'
@@ -337,8 +349,7 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
           .putIfAbsent(day, () => [])
           .add(
             _Item(
-              type: unit.type,
-              name: unit.name,
+              of: (key: unit.key, name: unit.name, catalogId: null),
               cover: unit.cover,
               label: unit.label,
               day: day,
@@ -718,8 +729,7 @@ class _Row extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+    final fonts = Theme.of(context).textTheme;
     final now = DateTime.now();
     final media = item.media;
     final entry = media == null
@@ -753,123 +763,43 @@ class _Row extends ConsumerWidget {
     );
     return Padding(
       padding: const EdgeInsets.fromLTRB(gutter, 0, gutter, 10),
-      child: Pressable(
+      child: PictureCard(
+        of: item.of,
+        cover: item.cover,
+        banner: media?.banner,
         label: [item.name, item.label, time, state].join(', '),
+        heroTag: flight.tag,
         onTap: () => context.push(item.route, extra: flight),
         onLongPress: media == null
             ? null
             : () => editListEntry(context, ref, media, item.name),
-        radius: cornerRadius,
-        child: ClipRRect(
-          borderRadius: context.corner(cornerRadius),
-          child: SizedBox(
-            height: 112,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                _Backdrop(item),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: out
-                              ? FeatureCard.text.withValues(alpha: .18)
-                              : colors.primary,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          time,
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: out ? FeatureCard.text : colors.onPrimary,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                      const Spacer(),
-                      Text(
-                        item.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: FeatureCard.text,
-                        ),
-                      ),
-                      Text.rich(
-                        TextSpan(
-                          text: item.label,
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                          children: [
-                            if (state.isNotEmpty)
-                              TextSpan(
-                                text: '  $state',
-                                style: TextStyle(
-                                  color: FeatureCard.mutedText,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                          ],
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: FeatureCard.text,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+        children: [
+          PictureTag(time, highlighted: !out),
+          const Spacer(),
+          Text(
+            item.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: fonts.titleMedium?.copyWith(color: FeatureCard.text),
+          ),
+          Text(
+            item.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: fonts.bodyMedium?.copyWith(
+              color: FeatureCard.text,
+              fontWeight: FontWeight.w700,
             ),
           ),
-        ),
+          if (state.isNotEmpty)
+            Text(
+              state,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: fonts.bodySmall?.copyWith(color: FeatureCard.mutedText),
+            ),
+        ],
       ),
-    );
-  }
-}
-
-/// The picture of a title behind its card: the wide one if there is one, else
-/// the upper part of the cover, where the faces are. Dark in every theme, so
-/// that white text can be read on it.
-class _Backdrop extends StatelessWidget {
-  const _Backdrop(this.item);
-
-  final _Item item;
-
-  @override
-  Widget build(BuildContext context) {
-    final banner = item.media?.banner;
-    final picture = banner ?? item.cover;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        const ColoredBox(color: Color(0xFF14171E)),
-        if (picture != null)
-          Image(
-            image: remoteImageProvider(picture),
-            fit: BoxFit.cover,
-            alignment: banner == null
-                ? const Alignment(0, -.5)
-                : Alignment.center,
-            errorBuilder: (_, _, _) => CoverWash(cover: item.cover),
-          ),
-        const DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.bottomLeft,
-              end: Alignment.topRight,
-              colors: [Color(0xF20B0D12), Color(0xA60B0D12), Color(0x260B0D12)],
-              stops: [0, .5, 1],
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

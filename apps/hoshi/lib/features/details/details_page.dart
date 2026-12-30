@@ -114,6 +114,7 @@ class DetailsPage extends ConsumerWidget {
         if (local && details != null)
           SliverToBoxAdapter(
             child: _OnList(
+              type: titleKey.type,
               link: link,
               entry: entry,
               onChoose: () => _link(context, ref, details),
@@ -222,6 +223,7 @@ class _OnList extends ConsumerWidget {
     required this.entry,
     required this.onChoose,
     required this.onRemove,
+    required this.type,
   });
 
   final TitleLink? link;
@@ -229,9 +231,12 @@ class _OnList extends ConsumerWidget {
   final VoidCallback onChoose;
   final VoidCallback onRemove;
 
+  final MediaType type;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final link = this.link, entry = this.entry;
+    final anime = type == MediaType.anime;
     final colors = Theme.of(context).colorScheme;
     final name = link == null
         ? null
@@ -248,17 +253,24 @@ class _OnList extends ConsumerWidget {
     final String subtitle;
     if (link == null) {
       title = 'Match with your list';
-      subtitle = 'Then chapters you have read there are grey here';
+      subtitle = anime
+          ? 'Then episodes you have watched there are grey here'
+          : 'Then chapters you have read there are grey here';
     } else if (entry == null) {
       title = 'Linked, but not on your list';
-      subtitle = 'Reading here adds nothing until it is';
+      subtitle =
+          '${anime ? 'Watching' : 'Reading'} here adds nothing until it is';
     } else {
       title = 'On your list as ${name ?? 'this title'}';
       subtitle = [
-        if (entry.progress > 0) 'Read up to chapter ${entry.progress}',
+        if (entry.progress > 0)
+          anime
+              ? 'Watched up to episode ${entry.progress}'
+              : 'Read up to chapter ${entry.progress}',
         if (entry.volumes > 0)
           '${entry.progress > 0 ? 'v' : 'Read up to v'}olume ${entry.volumes}',
-        if (entry.progress == 0 && entry.volumes == 0) 'Nothing read yet',
+        if (entry.progress == 0 && entry.volumes == 0)
+          'Nothing ${anime ? 'watched' : 'read'} yet',
       ].join(', ');
     }
     return Padding(

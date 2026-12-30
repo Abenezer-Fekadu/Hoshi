@@ -3,6 +3,29 @@
 Each version's part of this file becomes its release notes, in the app and on
 GitHub. Write for the people who use the app.
 
+## 0.16.0
+
+- **Choose the quality**: before a download, Hoshi asks which one, with the size where it is known.
+  In Settings, Downloads you can choose one for good instead. In the player, streams with several
+  qualities now offer them too, and your choice stays for the next episode. Streams that come in
+  many pieces can now be downloaded, which was not possible before.
+- **Chapters flow into each other.** Read on past the last page, or back before the first: a card
+  in between says which chapter you finished and which one comes, with its date. Turn it off with
+  **Read on without a break** in the reader.
+- **Turn pages like a book** when you read one page at a time: choose **A book** at “Pages turn
+  like” in the reader.
+- **The space between pages works.** None, thin, small and large now do what they say, also in the
+  long strip.
+- **Watch order, openings and endings, recent news**: new parts on the page of a title, all of
+  which open and close and stay that way. Buttons lead to the season before and after.
+- **Release dates** next to the names of chapters and episodes, where the site or AniList knows
+  them.
+- **Your own anime files**: Local sources now takes folders of videos as well, with seasons and
+  the subtitles next to them, and keeps anime and manga apart.
+- **Pictures** for every title in the history, and in Latest and the calendar.
+- **Downloads and new versions show on the dock** and stand out in the settings, and the
+  notification says which episode or chapter is done.
+
 ## 0.15.0
 
 - **The player's panels are new.** Everything lines up, long names no longer push each other

@@ -121,6 +121,8 @@ abstract final class Settings {
   static const searchHidesMine = Toggle('search.hideMine', false);
 
   /// See `search_memory.dart`.
+  /// The parts of a title's page that are not as they begin, opened or closed.
+  static const foldsChanged = TextSetting('title.folds');
   static const recentSearches = TextSetting('search.recent');
   static const savedSearches = TextSetting('search.saved');
 
@@ -295,6 +297,14 @@ abstract final class Settings {
   static const coverAlone = Toggle('reader.coverAlone', true);
   static const turnWide = Toggle('reader.turnWide', false);
   static const closeUp = Toggle('reader.closeUp', true);
+  static const pageTurn = Choice(
+    'reader.turn',
+    PageTurn.slide,
+    PageTurn.values,
+  );
+
+  /// Whether the chapters before and after follow without a break.
+  static const continuous = Toggle('reader.continuous', true);
   static const pullForNext = Toggle('reader.pullForNext', true);
   static const pageSlider = Choice(
     'reader.slider',
@@ -335,7 +345,11 @@ abstract final class Settings {
     820,
     1100,
   ]);
-  static const stripGap = NumberSetting('reader.stripGap', 0, [0, 12, 32]);
+  static const stripGap = NumberSetting('reader.stripGap', 0, _gaps);
+
+  /// The same for whole pages, which are easier to tell apart with some.
+  static const flowingGap = NumberSetting('reader.flowingGap', 12, _gaps);
+  static const _gaps = <double>[0, 6, 12, 32];
 
   /// Points a second in a long strip, and seconds for each page otherwise.
   static const scrollSpeed = NumberSetting('reader.scrollSpeed', 60, [
@@ -374,6 +388,7 @@ abstract final class Settings {
     VideoQuality.best,
     VideoQuality.values,
   );
+  static const askQuality = Toggle('downloads.askQuality', true);
   static const deleteFinished = Choice(
     'downloads.deleteFinished',
     DeleteFinished.never,
@@ -533,13 +548,29 @@ abstract final class Settings {
 /// How the pages of a chapter follow each other.
 enum ReaderLayout {
   paged('Single pages', 'One page fills the screen, and the next replaces it'),
-  flowing('Flowing', 'Whole pages after each other, without stopping'),
-  strip('Long strip', 'As large as they can be, best for webtoons');
+  flowing(
+    'Flowing',
+    'Scrolls through whole pages, each small enough to see all of it',
+  ),
+  strip(
+    'Long strip',
+    'Scrolls through pages as wide as the screen, best for webtoons',
+  );
 
   const ReaderLayout(this.label, this.description);
 
   final String label;
   final String description;
+}
+
+/// What it looks like when a page is turned to the side.
+enum PageTurn {
+  slide('Slide'),
+  book('Book');
+
+  const PageTurn(this.label);
+
+  final String label;
 }
 
 /// Where the next page comes from.

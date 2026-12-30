@@ -764,3 +764,37 @@ Story? _story(Json json) {
     more: asJson(page['pageInfo'], 'pageInfo')['hasNextPage'] == true,
   );
 }
+
+/// Lead to other parts of the same story.
+const _storyRelations = {'PREQUEL', 'SEQUEL', 'PARENT', 'SIDE_STORY'};
+
+typedef SeriesNode = ({
+  CatalogMedia media,
+  PartialDate? startsOn,
+  Set<int> next,
+
+  /// Those of [next] that carry the story on.
+  Set<int> main,
+});
+
+List<SeriesNode> parseSeries(Map<String, Object?> data) => [
+  for (final value in asJson(data['Page'], 'page').list('media'))
+    if (_isSuitable(value))
+      if (asJson(value, 'media') case final json)
+        (
+          media: parseMedia(json),
+          startsOn: _partial(json, 'startDate'),
+          next: _leadsTo(json, _storyRelations),
+          main: _leadsTo(json, const {'PREQUEL', 'SEQUEL'}),
+        ),
+];
+
+Set<int> _leadsTo(Json json, Set<String> relations) => {
+  for (final edge in _edges(json, 'relations'))
+    if (relations.contains(edge['relationType']))
+      if (edge['node'] case {
+        'id': final int id,
+        'type': final type,
+      } when type == json['type'])
+        id,
+};

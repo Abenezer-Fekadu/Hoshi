@@ -10,6 +10,7 @@ import 'package:hoshi/core/downloads/download_service.dart';
 import 'package:hoshi/core/library_repository.dart';
 import 'package:hoshi/core/preferences/preferences.dart';
 import 'package:hoshi/core/sources/source_providers.dart';
+import 'package:hoshi/core/sources/video_choice.dart';
 import 'package:http/http.dart' as http;
 import 'package:source_api/source_api.dart';
 
@@ -217,11 +218,11 @@ void main() {
     expect(requests.where((path) => path == '/video.mp4'), hasLength(2));
   });
 
-  test('says when a site only sends pieces', () async {
-    source.video = 'video.m3u8';
+  test('says when a video cannot be saved', () async {
+    source.video = 'video.mpd';
     await service.add(_anime, _entry(_anime), _units(1));
     final rows = await until((rows) => allAre(rows, DownloadState.failed));
-    expect(rows.single.problem, contains('small pieces'));
+    expect(rows.single.problem, contains('cannot save'));
   });
 
   test('can be paused, and goes on after a restart', () async {
@@ -346,13 +347,18 @@ void main() {
       height: height,
     );
     final streams = [
-      stream('a.m3u8', 1080),
-      stream('b.mp4', 720),
-      stream('c.mp4', 360),
-      stream('d.mp4', null),
+      stream('1080p', 1080),
+      stream('720p', 720),
+      stream('360p', 360),
+      stream('Other', null),
     ];
-    expect(chooseDownload(streams, VideoQuality.best).label, 'b.mp4');
-    expect(chooseDownload(streams, VideoQuality.small).label, 'c.mp4');
+    expect(chooseStream(streams, VideoQuality.best)!.label, '1080p');
+    expect(chooseStream(streams, VideoQuality.small)!.label, '360p');
+    expect(chooseNamed('720p', streams)!.label, '720p');
+    expect(chooseNamed('Other', streams)!.label, 'Other');
+    // Another episode may not have it.
+    expect(chooseNamed('480p', streams)!.label, '360p');
+    expect(chooseNamed('Moon', streams)!.label, '1080p');
   });
 
   test('names folders so that people find them', () {

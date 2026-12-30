@@ -44,8 +44,9 @@ class EpisodePlaylist {
   factory EpisodePlaylist.forTitle(
     T Function<T>(ProviderListenable<T> provider) read,
     TitleKey key,
-    MediaDetails details,
-  ) {
+    MediaDetails details, {
+    bool forTv = false,
+  }) {
     final preferences = read(preferencesProvider);
     return EpisodePlaylist(
       titleKey: key,
@@ -53,9 +54,13 @@ class EpisodePlaylist {
       source: () => read(sourceProvider(key.sourceId).future),
       library: read(libraryRepositoryProvider),
       client: read(httpClientProvider),
-      downloaded: (unitId) =>
-          read(downloadServiceProvider)
-              .streams((sourceId: key.sourceId, unitId: unitId)),
+      downloaded: (unitId) async {
+        final kept = await read(downloadServiceProvider)
+            .streams((sourceId: key.sourceId, unitId: unitId));
+        // A TV gets one file from here, so not a video in pieces.
+        final inPieces = kept?.first.file.url.path.endsWith('.m3u8') ?? false;
+        return forTv && inPieces ? null : kept;
+      },
       showSubtitles: preferences.get(Settings.subtitles),
       beginWith: preferences.get(Settings.videoQuality),
       audio: preferences.get(Settings.audio),

@@ -282,6 +282,59 @@ class AniList
   }
 
   @override
+  Future<List<SeriesPart>> series(int id) async {
+    final known = <int, SeriesNode>{};
+    final asked = {id};
+    var next = {id};
+    // Each round goes one step further, because a title only names its
+    // neighbours. Some worlds have no end, and nobody watches them in order.
+    for (var round = 0; round < 6 && next.isNotEmpty; round++) {
+      final found = await _client.run(seriesQuery, {
+        'ids': next.take(50).toList(),
+      }, parseSeries);
+      for (final node in found) {
+        known[node.media.ids.anilist] = node;
+      }
+      next = {for (final node in found) ...node.next}.difference(asked);
+      asked.addAll(next);
+      if (known.length > 80) break;
+    }
+    if (known.length < 2) return const [];
+    // The longest chain of sequels is the story, wherever this one stands.
+    var story = <int>{};
+    final seen = <int>{};
+    for (final start in known.keys) {
+      if (seen.contains(start)) continue;
+      final chain = <int>{};
+      final open = [start];
+      while (open.isNotEmpty) {
+        final one = open.removeLast();
+        if (known[one] case final node? when chain.add(one)) {
+          open.addAll(node.main);
+        }
+      }
+      seen.addAll(chain);
+      if (chain.length > story.length) story = chain;
+    }
+    int order(PartialDate? date) => date?.year == null
+        ? 99999999
+        : date!.year! * 10000 + (date.month ?? 12) * 100 + (date.day ?? 31);
+    final nodes = known.entries.toList()
+      ..sort((a, b) {
+        final by = order(a.value.startsOn).compareTo(order(b.value.startsOn));
+        return by == 0 ? a.key.compareTo(b.key) : by;
+      });
+    return [
+      for (final MapEntry(:key, :value) in nodes)
+        SeriesPart(
+          value.media,
+          startsOn: value.startsOn,
+          isMain: story.contains(key),
+        ),
+    ];
+  }
+
+  @override
   Future<CatalogDetails> details(int id) => _client.run(detailsQuery, {
     'id': id,
   }, (data) => parseDetails(data['Media']));

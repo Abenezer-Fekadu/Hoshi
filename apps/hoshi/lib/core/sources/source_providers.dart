@@ -54,6 +54,7 @@ final sourceProvider = FutureProvider.family<MediaSource, String>((
     return LocalSource(
       () => ref.read(localLibraryProvider).requireValue,
       ref.watch(unpackerProvider),
+      ref.watch(localFoldersProvider).passing,
     );
   }
   // Hiding an extension from Browse should not restart it, so watch only what

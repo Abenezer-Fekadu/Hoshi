@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hoshi/core/local/file_index.dart';
 
-List<LocalManga> index(List<String> paths, {String folder = 'Manga'}) =>
+List<LocalTitle> index(List<String> paths, {String folder = 'Manga'}) =>
     indexFiles([for (final path in paths) FoundFile(path, '/$path')], folder);
 
-List<(String, double?)> chapters(LocalManga manga) => [
+List<(String, double?)> chapters(LocalTitle manga) => [
   for (final unit in manga.units) (unit.title, unit.number),
 ];
 
@@ -95,7 +95,7 @@ void main() {
 
   test('the index can be stored', () {
     final manga = index(['A/cover.png', 'A/c1.cbz', 'A/c2/1.png']).single;
-    final back = LocalManga.fromJson(manga.toJson());
+    final back = LocalTitle.fromJson(manga.toJson());
     expect(back.toJson(), manga.toJson());
     expect(back.units.first.isArchive, isTrue);
   });

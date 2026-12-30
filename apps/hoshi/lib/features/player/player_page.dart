@@ -340,7 +340,50 @@ class _PlayerState extends ConsumerState<_Player> {
     });
   }
 
+  /// How tall the picture may be. Begins with the setting, and then goes by
+  /// what the person picks.
+  late int? _tallest = ref
+      .read(preferencesProvider)
+      .get(Settings.videoQuality)
+      .height;
+  var _picked = false;
+  var _applied = false;
+
+  /// Lumen lists the versions inside a stream once it has opened, and forgets
+  /// the choice with each episode.
+  void _keepQuality() {
+    final versions = _lumen.qualities;
+    if (versions.length < 2) {
+      _applied = false;
+      return;
+    }
+    if (_applied) {
+      final now = _lumen.quality;
+      if (now?.height != _tallest) {
+        _picked = now != null;
+        _tallest = now?.height;
+      }
+      return;
+    }
+    _applied = true;
+    final limit = _tallest;
+    if (limit == null || (!_picked && versions.first.height! <= limit)) {
+      _tallest = null;
+      return;
+    }
+    final fitting = versions.firstWhere(
+      (version) => version.height! <= limit,
+      orElse: () => versions.last,
+    );
+    _tallest = fitting.height;
+    // Not while the player is telling everybody about them.
+    scheduleMicrotask(() {
+      if (mounted) unawaited(_lumen.setQuality(fitting));
+    });
+  }
+
   void _noteStatus() {
+    _keepQuality();
     if (_lumen.status == LumenStatus.ready && _lumen.started) {
       // Subtitles being changed or turned off count for the next episode.
       _playlist.subtitles = (label: _lumen.textTrack?.label);

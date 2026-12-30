@@ -132,7 +132,15 @@ The app lists the servers and qualities in the player. It remembers the choice
 for the next episode, passes over servers that do not answer, and uses the same
 order for downloads. So keep `name` the same between episodes, and leave picking
 a quality to the app. With an empty `"streams": {}`, every `.m3u8` and `.mp4`
-address on the page is taken.
+address on the page is taken. An `.m3u8` that lists several qualities needs only one
+entry: the app reads them itself, for the player and for downloads.
+
+### Release dates
+
+People see them next to each chapter and episode. In a script, give `date` just as the
+site writes it: "2026-04-30", "Apr 30, 2026", "30 April 2026", "3 days ago" and
+"yesterday" are all understood. Where the day could be the month, as in "04/05/2026",
+write it as "2026-05-04" yourself.
 
 People can switch servers off, put them in an order and keep to some languages
 in **Settings > Servers**. The app knows a server by its `name` and lists it

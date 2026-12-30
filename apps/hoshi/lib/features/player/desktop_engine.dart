@@ -5,7 +5,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
-import 'package:video_player_platform_interface/video_player_platform_interface.dart';
+import 'package:video_player_platform_interface/video_player_platform_interface.dart'
+    hide VideoTrack;
+import 'package:video_player_platform_interface/video_player_platform_interface.dart'
+    as platform
+    show VideoTrack;
 
 /// Lumen plays through `video_player`, which has no engine for Linux and
 /// Windows. This supplies one, on mpv. Phones and Macs use their own.
@@ -101,6 +105,13 @@ class DesktopEngine extends VideoPlayerPlatform {
         if (int.tryParse(track.id) != null) track,
     ];
     final chosen = player.state.track.audio.id;
+    // A stream in several versions has the same sounds with each of them.
+    final heard = <Object>{};
+    if (_versions(player).length > 1) {
+      tracks.retainWhere(
+        (t) => t.id == chosen || heard.add((t.title, t.language)),
+      );
+    }
     final now =
         tracks.where((t) => t.id == chosen).firstOrNull ??
         tracks.where((t) => t.isDefault ?? false).firstOrNull ??
@@ -125,6 +136,46 @@ class DesktopEngine extends VideoPlayerPlatform {
         .where((t) => t.id == trackId)
         .firstOrNull;
     if (track != null) await player!.setAudioTrack(track);
+  }
+
+  static List<VideoTrack> _versions(Player player) => [
+    for (final track in player.state.tracks.video)
+      if (int.tryParse(track.id) != null && (track.h ?? 0) > 0) track,
+  ];
+
+  @override
+  bool isVideoTrackSupportAvailable() => true;
+
+  @override
+  Future<List<platform.VideoTrack>> getVideoTracks(int playerId) async {
+    final player = _player(playerId);
+    if (player == null) return const [];
+    final chosen = player.state.track.video.id;
+    return [
+      for (final track in _versions(player))
+        platform.VideoTrack(
+          id: track.id,
+          isSelected: track.id == chosen,
+          label: track.title,
+          bitrate: track.bitrate,
+          width: track.w,
+          height: track.h,
+          codec: track.codec,
+        ),
+    ];
+  }
+
+  @override
+  Future<void> selectVideoTrack(
+    int playerId,
+    platform.VideoTrack? track,
+  ) async {
+    final player = _player(playerId);
+    if (player == null) return;
+    final chosen = _versions(player)
+        .where((other) => other.id == track?.id)
+        .firstOrNull;
+    await player.setVideoTrack(chosen ?? VideoTrack.auto());
   }
 
   @override
@@ -179,7 +230,15 @@ class _Session {
       _openTimeout,
       () => _fail(_lastProblem ?? 'Network timed out.'),
     );
-    unawaited(player.open(media, play: false));
+    unawaited(_open(media));
+  }
+
+  Future<void> _open(Media media) async {
+    // Hoshi knows the subtitles next to a file and draws them itself.
+    if (player.platform case final NativePlayer native) {
+      await native.setProperty('sub-auto', 'no');
+    }
+    await player.open(media, play: false);
   }
 
   static const _openTimeout = Duration(seconds: 30);

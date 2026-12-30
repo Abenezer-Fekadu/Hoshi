@@ -12,6 +12,7 @@ import '../database/database.dart';
 import '../local/local_library.dart';
 import '../preferences/preferences.dart';
 import '../providers.dart';
+import '../tracking/title_pictures.dart';
 import '../widgets/image_store.dart';
 
 /// What Hoshi keeps only to be quicker. All of it can go at any time.
@@ -76,7 +77,8 @@ class Caches {
   }
 
   Expression<bool> _facts($PreferencesTable t) =>
-      t.key.like('${playerKeyPrefix}kinds:%');
+      t.key.like('${playerKeyPrefix}kinds:%') |
+      t.key.like('${PictureFinder.keyPrefix}%');
 
   Future<Map<CacheKind, CacheUse>> measure() async {
     final folders = <String>[];

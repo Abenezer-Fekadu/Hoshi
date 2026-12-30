@@ -245,7 +245,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Not installed 3000'), findsOneWidget);
     expect(find.text('Number 0'), findsNothing);
-    expect(find.text('Local sources'), findsNothing);
+    expect(find.text('Local sources'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'number 2999');
     await tester.pumpAndSettle();

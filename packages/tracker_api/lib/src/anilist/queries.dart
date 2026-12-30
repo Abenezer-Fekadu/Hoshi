@@ -246,6 +246,20 @@ $_characters
 }
 $_card''';
 
+/// The titles with some numbers, and what each of them leads to.
+const seriesQuery = '''
+query (\$ids: [Int]) {
+  Page(perPage: 50) {
+    media(id_in: \$ids) {
+      ...card
+      isAdult
+      startDate { year month day }
+      relations { edges { relationType(version: 2) node { id type } } }
+    }
+  }
+}
+$_card''';
+
 const charactersQuery =
     '''
 query (\$id: Int, \$page: Int) {

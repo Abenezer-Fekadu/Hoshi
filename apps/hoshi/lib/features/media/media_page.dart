@@ -33,6 +33,7 @@ import 'about_title.dart';
 import 'list_editor.dart';
 import 'quick_track.dart';
 import 'source_bar.dart';
+import 'title_extras.dart';
 
 enum _Tab { units, about }
 
@@ -233,6 +234,10 @@ class _CatalogTitlePageState extends ConsumerState<CatalogTitlePage> {
           switch (keptMedia(media, title)) {
             (final key, final entry) => TitleShelf(key, entry),
           },
+        if (details != null && SeasonButtons.of(details).isNotEmpty) ...[
+          const SizedBox(height: 20),
+          SeasonButtons(details),
+        ],
         const SizedBox(height: 22),
         Align(
           alignment: wide ? Alignment.centerLeft : Alignment.center,

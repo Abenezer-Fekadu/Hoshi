@@ -23,10 +23,9 @@ final sourcesForProvider = FutureProvider.autoDispose
         for (final extension in installed)
           if (extension.enabled && extension.manifest.types.contains(type))
             extension,
-        if (type == MediaType.manga &&
-            await ref.watch(
-              localLibraryProvider.selectAsync((l) => l.titles.isNotEmpty),
-            ))
+        if (await ref.watch(
+          localLibraryProvider.selectAsync((l) => l.of(type).isNotEmpty),
+        ))
           _localSource,
       ];
     });

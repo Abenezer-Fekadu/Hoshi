@@ -368,6 +368,16 @@ class PracticeAniList {
       };
     }
 
+    if (query.contains(r'id_in: $ids')) {
+      return {
+        'Page': {
+          'media': [
+            for (final id in v['ids']! as List) media.inStory(id as int),
+          ],
+        },
+      };
+    }
+
     final ids = [
       for (final MapEntry(:key, :value) in _titles.entries)
         if (value.$1 == v['type']) key,
@@ -557,7 +567,7 @@ class _Media {
       'volumes': anime || ongoing ? null : 2,
       'duration': anime ? 24 : null,
       'averageScore': 68 + id * 7 % 27,
-      'startDate': {'year': 2026},
+      'startDate': {'year': 2026, 'month': 1 + id % 12, 'day': 4},
       'genres': title.genres,
       'nextAiringEpisode': anime && ongoing
           ? {
@@ -571,6 +581,24 @@ class _Media {
           : null,
     };
   }
+
+  /// Three titles at a time belong together: two seasons and a side story.
+  List<Map<String, Object?>> _story(int id) {
+    Map<String, Object?> to(String relation, int step) => {
+      'relationType': relation,
+      'node': card(id + step),
+    };
+    return switch ((id - 1) % 100 % 3) {
+      0 => [to('SEQUEL', 1), to('SIDE_STORY', 2)],
+      1 => [to('PREQUEL', -1)],
+      _ => [to('PARENT', -2)],
+    };
+  }
+
+  Map<String, Object?> inStory(int id) => {
+    ...card(id),
+    'relations': {'edges': _story(id)},
+  };
 
   /// The last one has no picture yet, as happens.
   Map<String, Object?> episodes() => {
@@ -768,7 +796,7 @@ class _Media {
       },
       'relations': {
         'edges': [
-          {'relationType': 'SEQUEL', 'node': card(other(1))},
+          ..._story(id),
           {
             'relationType': 'SOURCE',
             'node': card(type == 'ANIME' ? id + 100 : id - 100),

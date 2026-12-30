@@ -1,4 +1,5 @@
 import '../json.dart';
+import 'dates.dart';
 import 'reading_order.dart';
 
 enum MediaType {
@@ -89,14 +90,13 @@ class MediaUnit {
 
   factory MediaUnit.fromJson(Object? value) {
     final json = asJson(value, 'unit');
-    final date = json.stringOrNull('publishedAt');
     final minutes = json.numberOrNull('minutes');
     return MediaUnit(
       id: json.string('id'),
       title: json.string('title'),
       number: json.numberOrNull('number'),
       volume: json.numberOrNull('volume'),
-      publishedAt: date == null ? null : DateTime.tryParse(date),
+      publishedAt: readDate(json['publishedAt']),
       image: switch (json['image']) {
         null => null,
         String() => RemoteFile(json.httpUri('image')),
@@ -168,6 +168,18 @@ class MediaDetails {
       ),
     );
   }
+
+  /// With its [entry] changed.
+  MediaDetails withEntry(MediaEntry Function(MediaEntry entry) change) =>
+      MediaDetails(
+        entry: change(entry),
+        description: description,
+        author: author,
+        genres: genres,
+        status: status,
+        webUrl: webUrl,
+        units: units,
+      );
 
   final MediaEntry entry;
   final String? description;

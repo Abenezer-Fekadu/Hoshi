@@ -2,19 +2,26 @@ import 'dart:ui' show Offset;
 
 import 'package:flutter/foundation.dart';
 
+import 'reader_chapter.dart';
+
 /// Connects the page views, which know how to scroll, to the bars around them,
 /// which know where the person wants to go.
 class ReaderController extends ChangeNotifier {
-  ReaderController({required this.count, required this._page});
+  ReaderController({required this._chapter, required this._page});
 
-  final int count;
+  ReaderChapter _chapter;
+
+  /// The chapter being read.
+  ReaderChapter get chapter => _chapter;
+
+  int get count => _chapter.pages.length;
 
   int _page;
 
   /// The page being read, from 0.
   int get page => _page;
 
-  /// Set by whichever view is on screen.
+  /// Set by whichever view is on screen. The page is one of [chapter].
   void Function(int page)? onJump;
 
   /// Moves from what is on screen, which may be the end of the chapter and
@@ -39,12 +46,20 @@ class ReaderController extends ChangeNotifier {
   }
 
   /// Called by a view when the person moves to another page.
-  void report(int page, {bool atEnd = false}) {
+  void report(ReaderChapter chapter, int page, {bool atEnd = false}) {
     this.atEnd.value = atEnd;
-    final next = page.clamp(0, count - 1);
-    if (next == _page) return;
+    final next = page.clamp(0, chapter.last);
+    if (next == _page && chapter.id == _chapter.id) return;
+    _chapter = chapter;
     _page = next;
     notifyListeners();
+  }
+
+  /// The same for what is between two chapters.
+  void reportJoin(JoinItem join) {
+    final chapter = join.sideOf(_chapter);
+    final ended = chapter.id == join.before?.id;
+    report(chapter, ended ? chapter.last : 0, atEnd: ended);
   }
 
   void jumpTo(int page) => onJump?.call(page);

@@ -10,6 +10,7 @@ import '../../core/local/folders.dart';
 import '../../core/local/list_match.dart';
 import '../../core/local/local_library.dart';
 import '../../core/local/local_source.dart';
+import '../../core/preferences/preferences.dart';
 import '../../core/widgets/cover_flight.dart';
 import '../../core/widgets/floating.dart';
 import '../../core/widgets/floating_sheet.dart';
@@ -18,9 +19,17 @@ import '../../core/widgets/page_header.dart';
 import '../../core/widgets/title_tile.dart';
 import '../lists/list_picker.dart';
 
-/// The manga in the person's own folders.
-class LocalFilesPage extends ConsumerWidget {
+/// The anime and manga in the person's own folders.
+class LocalFilesPage extends ConsumerStatefulWidget {
   const LocalFilesPage({super.key});
+
+  @override
+  ConsumerState<LocalFilesPage> createState() => _LocalFilesPageState();
+}
+
+class _LocalFilesPageState extends ConsumerState<LocalFilesPage> {
+  /// Null until the person chooses.
+  MediaType? _type;
 
   Future<void> _add(BuildContext context, WidgetRef ref) async {
     try {
@@ -31,7 +40,7 @@ class LocalFilesPage extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final library = ref.watch(localLibraryProvider);
     ref.watch(localMatcherProvider);
     final read = ref.watch(localReadProvider);
@@ -66,12 +75,12 @@ class LocalFilesPage extends ConsumerWidget {
                 data: (library) => library.folders.isEmpty
                     ? MessageView(
                         icon: Icons.folder_open_rounded,
-                        title: 'Read manga you already have',
+                        title: 'Watch and read what you already have',
                         message:
                             'Choose the folder you keep it in. Each folder in '
-                            'it is a manga, with a CBZ, ZIP, CBR, RAR, CB7, 7Z, '
-                            'CBT or TAR file or a folder with pictures for '
-                            'each chapter.',
+                            'it is one title. Videos make it an anime. CBZ, '
+                            'ZIP, CBR, RAR, CB7, 7Z, CBT and TAR files or '
+                            'folders with pictures make it a manga.',
                         action: FilledButton(
                           onPressed: add,
                           child: const Text('Choose folder'),
@@ -92,50 +101,81 @@ class LocalFilesPage extends ConsumerWidget {
     LocalLibrary library,
     Map<String, int> read,
     VoidCallback add,
-  ) => RefreshIndicator(
-    onRefresh: () => ref.read(localLibraryProvider.notifier).scan(),
-    child: CustomScrollView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      slivers: [
-        SliverToBoxAdapter(child: _Folders(library, onAdd: add)),
-        if (library.titles.isEmpty)
+  ) {
+    final kept = ref.read(preferencesProvider).get(Settings.mediaType);
+    // The kind there is, when there is only one.
+    final type =
+        _type ??
+        [
+          kept,
+          ...MediaType.values,
+        ].firstWhere((t) => library.of(t).isNotEmpty, orElse: () => kept);
+    final titles = library.of(type).toList();
+    final anime = type == MediaType.anime;
+    return RefreshIndicator(
+      onRefresh: () => ref.read(localLibraryProvider.notifier).scan(),
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          SliverToBoxAdapter(child: _Folders(library, onAdd: add)),
           SliverToBoxAdapter(
-            child: library.scanning
-                ? const Padding(
-                    padding: EdgeInsets.all(48),
-                    child: Center(child: CircularProgressIndicator()),
-                  )
-                : const MessageView(
-                    icon: Icons.menu_book_rounded,
-                    title: 'No manga found',
-                    message:
-                        'Put each manga in a folder of its own, then scan '
-                        'again.',
-                  ),
-          )
-        else
-          TitleGrid(
-            count: library.titles.length,
-            itemBuilder: (index) =>
-                _tile(context, library, library.titles[index], read),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(gutter, 0, gutter, 16),
+              child: Align(
+                child: PillSwitch(
+                  options: {
+                    for (final type in MediaType.values)
+                      type: switch (library.of(type).length) {
+                        0 => type == MediaType.anime ? 'Anime' : 'Manga',
+                        final count =>
+                          '${type == MediaType.anime ? 'Anime' : 'Manga'} $count',
+                      },
+                  },
+                  optionWidth: 116,
+                  value: type,
+                  onChanged: (type) => setState(() => _type = type),
+                ),
+              ),
+            ),
           ),
-        const SliverToBoxAdapter(child: BottomClearance()),
-      ],
-    ),
-  );
+          if (titles.isEmpty)
+            SliverToBoxAdapter(
+              child: library.scanning
+                  ? const Padding(
+                      padding: EdgeInsets.all(48),
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  : MessageView(
+                      icon: anime
+                          ? Icons.movie_rounded
+                          : Icons.menu_book_rounded,
+                      title: anime ? 'No anime found' : 'No manga found',
+                      message:
+                          'Put each ${anime ? 'anime' : 'manga'} in a folder of '
+                          'its own, then scan again.',
+                    ),
+            )
+          else
+            TitleGrid(
+              key: ValueKey(type),
+              count: titles.length,
+              itemBuilder: (index) =>
+                  _tile(context, library, titles[index], read),
+            ),
+          const SliverToBoxAdapter(child: BottomClearance()),
+        ],
+      ),
+    );
+  }
 
   Widget _tile(
     BuildContext context,
     LocalLibrary library,
-    LocalManga manga,
+    LocalTitle manga,
     Map<String, int> read,
   ) {
     final entry = localEntry(library, manga);
-    final key = (
-      sourceId: localSourceId,
-      entryId: manga.name,
-      type: MediaType.manga,
-    );
+    final key = (sourceId: localSourceId, entryId: manga.id, type: manga.type);
     final flight = CoverFlight(
       from: 'files',
       id: key,
@@ -145,9 +185,11 @@ class LocalFilesPage extends ConsumerWidget {
     final count = manga.units.length;
     return TitleTile(
       flight: flight,
-      badge: switch (read[manga.name] ?? 0) {
+      badge: switch (read[manga.id] ?? 0) {
         0 => count == 1 ? null : '$count',
-        final read => read == count ? 'Read' : '$read of $count',
+        final read when read == count =>
+          manga.type == MediaType.anime ? 'Watched' : 'Read',
+        final read => '$read of $count',
       },
       onTap: () => context.push(Routes.title(key), extra: flight),
       onLongPress: () => showListPicker(context, key, entry),
@@ -186,7 +228,7 @@ class _Folders extends ConsumerWidget {
                             context,
                             title: 'Remove this folder?',
                             message:
-                                'Its manga are not shown any more. The files '
+                                'Its titles are not shown any more. The files '
                                 'stay where they are.',
                             action: 'Remove',
                             icon: Icons.folder_off_rounded,

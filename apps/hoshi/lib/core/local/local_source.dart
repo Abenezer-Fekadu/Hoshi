@@ -1,6 +1,12 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 import 'package:source_api/source_api.dart';
 
 import 'file_index.dart';
+import 'folders.dart';
 import 'local_library.dart';
 import 'unpacker.dart';
 
@@ -13,27 +19,30 @@ const localManifest = SourceManifest(
   version: 1,
   apiVersion: sourceApiVersion,
   language: 'all',
-  types: {MediaType.manga},
+  types: {MediaType.anime, MediaType.manga},
   hosts: [],
   icon: '📁',
   raw: {},
 );
 
-MediaEntry localEntry(LocalLibrary library, LocalManga manga) => MediaEntry(
-  id: manga.name,
-  type: MediaType.manga,
-  title: manga.name,
-  cover: library.coverOf(manga),
+MediaEntry localEntry(LocalLibrary library, LocalTitle title) => MediaEntry(
+  id: title.id,
+  type: title.type,
+  title: title.name,
+  cover: library.coverOf(title),
 );
 
 /// The person's own files, for every screen that shows an extension.
 class LocalSource implements MediaSource {
-  const LocalSource(this._library, this._unpacker);
+  const LocalSource(this._library, this._unpacker, this._passing);
 
   static const _pageSize = 60;
 
   final LocalLibrary Function() _library;
   final Unpacker _unpacker;
+
+  /// Where subtitles are put for the player, which cannot open every folder.
+  final Future<Directory> Function() _passing;
 
   @override
   SourceManifest get manifest => localManifest;
@@ -44,7 +53,7 @@ class LocalSource implements MediaSource {
     MediaType type,
     int page,
   ) async {
-    final titles = [..._library().titles];
+    final titles = _library().of(type).toList();
     if (listing == SourceListing.latest) {
       titles.sort((a, b) => b.modified.compareTo(a.modified));
     }
@@ -67,7 +76,7 @@ class LocalSource implements MediaSource {
     final words = _simple(query).split(' ');
     // Longer names of the same title should still find it.
     return _page([
-      for (final manga in _library().titles)
+      for (final manga in _library().of(type))
         if (_simple(manga.name) case final name
             when words.every(name.contains) ||
                 (name.isNotEmpty && _simple(query).contains(name)))
@@ -75,7 +84,7 @@ class LocalSource implements MediaSource {
     ], page);
   }
 
-  MediaPage _page(List<LocalManga> titles, int page) {
+  MediaPage _page(List<LocalTitle> titles, int page) {
     final from = (page - 1) * _pageSize;
     return MediaPage(
       entries: [
@@ -85,7 +94,7 @@ class LocalSource implements MediaSource {
     );
   }
 
-  MediaEntry _entry(LocalManga manga) => localEntry(_library(), manga);
+  MediaEntry _entry(LocalTitle manga) => localEntry(_library(), manga);
 
   @override
   Future<MediaDetails> details(String entryId, MediaType type) async {
@@ -113,10 +122,13 @@ class LocalSource implements MediaSource {
   }
 
   @override
-  Future<List<RemoteFile>> pages(String unitId) {
-    for (final manga in _library().titles) {
-      for (final unit in manga.units) {
-        if (unit.id == unitId) return _unpacker.pages(unit);
+  Future<List<RemoteFile>> pages(String unitId) =>
+      _unpacker.pages(_unit(unitId));
+
+  LocalUnit _unit(String id) {
+    for (final title in _library().titles) {
+      for (final unit in title.units) {
+        if (unit.id == id) return unit;
       }
     }
     throw const SourceException('This file is not in your folder any more.');
@@ -126,8 +138,59 @@ class LocalSource implements MediaSource {
   Future<List<VideoServer>> servers(String unitId) async => const [];
 
   @override
-  Future<List<VideoStream>> streams(String unitId, {String? server}) async =>
-      const [];
+  Future<List<VideoStream>> streams(String unitId, {String? server}) async {
+    final [video, ...others] = _unit(unitId).files;
+    final subtitles = <SubtitleTrack>[];
+    for (final file in others) {
+      try {
+        subtitles.add(await _subtitles(video, file));
+      } on Object catch (error) {
+        // The episode is worth watching without them.
+        debugPrint('Subtitles could not be read: $error');
+      }
+    }
+    return [
+      VideoStream(
+        file: RemoteFile(_addressOf(video)),
+        label: 'File',
+        subtitles: subtitles,
+      ),
+    ];
+  }
+
+  static Uri _addressOf(FoundFile file) => file.ref.startsWith('content:')
+      ? Uri.parse(file.ref)
+      : Uri.file(file.ref);
+
+  Future<SubtitleTrack> _subtitles(FoundFile video, FoundFile file) async {
+    // "Episode 1.en.srt" next to "Episode 1.mkv".
+    final code = RegExp(r'\.([A-Za-z]{2,3}(?:-[A-Za-z]+)?)\.[A-Za-z]+$')
+        .firstMatch(file.path)?[1];
+    final track = (code: code, name: file.path.split('/').last);
+    var address = _addressOf(file);
+    if (!address.isScheme('file')) {
+      final folder = Directory('${(await _passing()).path}/subtitles');
+      await folder.create(recursive: true);
+      final copy = File(
+        '${folder.path}/${sha1.convert(utf8.encode('${file.ref} ${file.modified}'))}'
+        '.${track.name.split('.').last}',
+      );
+      if (!await copy.exists()) {
+        final source = await openFound(file);
+        try {
+          await copy.writeAsBytes(await source.read(0, source.length));
+        } finally {
+          await source.close();
+        }
+      }
+      address = copy.uri;
+    }
+    return SubtitleTrack(
+      file: RemoteFile(address),
+      label: code == null ? 'Subtitles' : 'Subtitles ($code)',
+      language: code,
+    );
+  }
 
   @override
   void dispose() {}

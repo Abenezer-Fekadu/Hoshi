@@ -8,15 +8,17 @@ import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../core/format.dart';
 import '../../core/haptics.dart';
+import '../../core/tracking/title_extras.dart';
 import '../../core/widgets/expandable_text.dart';
 import '../../core/widgets/fact_list.dart';
 import '../../core/widgets/motion.dart';
-import '../../core/widgets/page_header.dart';
 import '../../core/widgets/remote_image.dart';
 import '../../core/widgets/title_tile.dart';
 import '../people/credit_tile.dart';
 import '../statistics/charts.dart';
+import 'fold.dart';
 import 'media_tile.dart';
+import 'title_extras.dart';
 
 void _open(Uri url) => launchUrl(url, mode: LaunchMode.externalApplication);
 
@@ -54,101 +56,156 @@ class AboutTitle extends StatelessWidget {
           const SizedBox(height: 14),
           Entrance(index: 2, child: _Rankings(details.rankings)),
         ],
-        if (details.trailer case final trailer?) ...[
-          const SectionTitle('Trailer'),
-          _padded(TrailerCard(trailer)),
+        const SizedBox(height: 8),
+        if (details.trailer case final trailer?)
+          Fold(
+            'trailer',
+            'Trailer',
+            builder: (_) => _padded(TrailerCard(trailer)),
+          ),
+        if (details.related.isNotEmpty)
+          Fold(
+            'related',
+            'Related',
+            builder: (_) => TitleShelf(
+              count: details.related.length,
+              itemBuilder: (index) {
+                final RelatedMedia(:relation, :media) = details.related[index];
+                return MediaTile(media, from: 'related', caption: relation);
+              },
+            ),
+          ),
+        if (isPartOfSeries(details))
+          Fold(
+            'order',
+            anime ? 'Watch order' : 'Reading order',
+            startsOpen: false,
+            builder: (_) => WatchOrder(media),
+          ),
+        if (media.ids.mal case final mal?) ...[
+          if (anime)
+            Fold(
+              'songs',
+              'Openings and endings',
+              startsOpen: false,
+              builder: (_) => ThemeSongList(mal, anime: media.titles.all.first),
+            ),
+          Fold(
+            'news',
+            'Recent news',
+            startsOpen: false,
+            builder: (_) => TitleNewsList(media.type, mal),
+          ),
         ],
-        if (details.characters.isNotEmpty) ...[
-          SectionTitle(
+        if (details.characters.isNotEmpty)
+          Fold(
+            'characters',
             'Characters',
-            trailing: TextButton(
-              onPressed: () =>
-                  context.push(Routes.characters(media.ids.anilist)),
-              child: const Text('Show all'),
+            builder: (context) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                CreditShelf(details.characters, from: 'characters'),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: gutter - 8),
+                    child: TextButton(
+                      onPressed: () =>
+                          context.push(Routes.characters(media.ids.anilist)),
+                      child: const Text('All characters'),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-          CreditShelf(details.characters, from: 'characters'),
-        ],
-        const SectionTitle('Details'),
-        FactList({
-          'Status': media.status?.label,
-          'Season': details.season,
-          anime ? 'Aired' : 'Published': _between(
-            details.startedOn,
-            details.endedOn,
-          ),
-          'Based on': details.source,
-          details.studios.length > 1 ? 'Studios' : 'Studio': details.studios
-              .join(', '),
-          'Length': switch (length) {
-            null => null,
-            1 => '1 minute',
-            final minutes => '$minutes minutes',
-          },
-          'Volumes': media.volumeCount == null ? null : '${media.volumeCount}',
-          'Produced by': details.producers.join(', '),
-          'Hashtag': details.hashtag,
-          'Also known as': others.skip(1).join('\n'),
-        }),
-        if (details.related.isNotEmpty) ...[
-          const SectionTitle('Related'),
-          TitleShelf(
-            count: details.related.length,
-            itemBuilder: (index) {
-              final RelatedMedia(:relation, :media) = details.related[index];
-              return MediaTile(media, from: 'related', caption: relation);
+        Fold(
+          'details',
+          'Details',
+          builder: (_) => FactList({
+            'Status': media.status?.label,
+            'Season': details.season,
+            anime ? 'Aired' : 'Published': _between(
+              details.startedOn,
+              details.endedOn,
+            ),
+            'Based on': details.source,
+            details.studios.length > 1 ? 'Studios' : 'Studio': details.studios
+                .join(', '),
+            'Length': switch (length) {
+              null => null,
+              1 => '1 minute',
+              final minutes => '$minutes minutes',
             },
+            'Volumes': media.volumeCount == null
+                ? null
+                : '${media.volumeCount}',
+            'Produced by': details.producers.join(', '),
+            'Hashtag': details.hashtag,
+            'Also known as': others.skip(1).join('\n'),
+          }),
+        ),
+        if (details.tags.isNotEmpty)
+          Fold(
+            'tags',
+            'What it is about',
+            builder: (_) => _padded(_Tags(details.tags)),
           ),
-        ],
-        if (details.tags.isNotEmpty) ...[
-          const SectionTitle('What it is about'),
-          _padded(_Tags(details.tags)),
-        ],
-        if (details.scores.isNotEmpty) ...[
-          const SectionTitle('How people scored it'),
-          _Card(
-            ScoreColumns(
-              details.scores,
-              noun: 'person',
-              plural: 'people',
-              format: formatCount,
+        if (details.scores.isNotEmpty)
+          Fold(
+            'scores',
+            'How people scored it',
+            builder: (_) => _Card(
+              ScoreColumns(
+                details.scores,
+                noun: 'person',
+                plural: 'people',
+                format: formatCount,
+              ),
             ),
           ),
-        ],
-        if (details.audience.values.any((count) => count > 0)) ...[
-          const SectionTitle('Where it is on their lists'),
-          _Card(
-            BarList([
-              for (final status in ListStatus.values)
-                if (details.audience[status] case final count?)
-                  (status.label(media.type), count),
-            ], format: formatCount),
+        if (details.audience.values.any((count) => count > 0))
+          Fold(
+            'audience',
+            'Where it is on their lists',
+            builder: (_) => _Card(
+              BarList([
+                for (final status in ListStatus.values)
+                  if (details.audience[status] case final count?)
+                    (status.label(media.type), count),
+              ], format: formatCount),
+            ),
           ),
-        ],
-        if (details.staff.isNotEmpty) ...[
-          const SectionTitle('Made by'),
-          CreditShelf(details.staff, from: 'staff'),
-        ],
-        if (details.reviews.isNotEmpty) ...[
-          const SectionTitle('Reviews'),
-          _Reviews(details.reviews),
-        ],
-        if (streams.isNotEmpty) ...[
-          SectionTitle(anime ? 'Where to watch' : 'Where to read'),
-          _padded(_Links(streams)),
-        ],
-        if (pages.isNotEmpty) ...[
-          const SectionTitle('Official links'),
-          _padded(_Links(pages)),
-        ],
-        if (details.recommended.isNotEmpty) ...[
-          const SectionTitle('You might also like'),
-          TitleShelf(
-            count: details.recommended.length,
-            itemBuilder: (index) =>
-                MediaTile(details.recommended[index], from: 'recommended'),
+        if (details.staff.isNotEmpty)
+          Fold(
+            'staff',
+            'Made by',
+            builder: (_) => CreditShelf(details.staff, from: 'staff'),
           ),
-        ],
+        if (details.reviews.isNotEmpty)
+          Fold('reviews', 'Reviews', builder: (_) => _Reviews(details.reviews)),
+        if (streams.isNotEmpty)
+          Fold(
+            'streams',
+            anime ? 'Where to watch' : 'Where to read',
+            builder: (_) => _padded(_Links(streams)),
+          ),
+        if (pages.isNotEmpty)
+          Fold(
+            'links',
+            'Official links',
+            builder: (_) => _padded(_Links(pages)),
+          ),
+        if (details.recommended.isNotEmpty)
+          Fold(
+            'recommended',
+            'You might also like',
+            builder: (_) => TitleShelf(
+              count: details.recommended.length,
+              itemBuilder: (index) =>
+                  MediaTile(details.recommended[index], from: 'recommended'),
+            ),
+          ),
       ],
     );
   }

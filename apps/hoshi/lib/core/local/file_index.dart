@@ -1,5 +1,9 @@
 import 'dart:math' as math;
 
+import 'package:source_api/source_api.dart' show MediaType;
+
+import 'episode_index.dart';
+
 /// A file below a folder that the person chose.
 class FoundFile {
   const FoundFile(this.path, this.ref, {this.size = 0, this.modified = 0});
@@ -24,7 +28,8 @@ class FoundFile {
   List<Object?> toJson() => [path, ref, size, modified];
 }
 
-/// A chapter or volume: one archive, or the pictures in one folder.
+/// A chapter or volume: one archive, or the pictures in one folder. Or an
+/// episode: a video, with subtitles after it.
 class LocalUnit {
   const LocalUnit({
     required this.id,
@@ -75,23 +80,33 @@ class LocalUnit {
   };
 }
 
-/// A manga: a folder, or loose files that belong together by name.
-class LocalManga {
-  const LocalManga(this.name, this.units, {this.cover});
+/// A manga or an anime: a folder, or loose files that belong together by name.
+class LocalTitle {
+  const LocalTitle(
+    this.name,
+    this.units, {
+    this.type = MediaType.manga,
+    this.cover,
+  });
 
-  factory LocalManga.fromJson(Map<String, Object?> json) => LocalManga(
+  factory LocalTitle.fromJson(Map<String, Object?> json) => LocalTitle(
     json['name']! as String,
     [
       for (final unit in json['units']! as List)
         LocalUnit.fromJson((unit as Map).cast()),
     ],
+    type: json['type'] == 'anime' ? MediaType.anime : MediaType.manga,
     cover: json['cover'] == null
         ? null
         : FoundFile.fromJson(json['cover']! as List),
   );
 
-  /// Also what identifies it.
   final String name;
+  final MediaType type;
+
+  /// What identifies it. A manga and its anime can have the same name, and no
+  /// folder has a slash in its.
+  String get id => type == MediaType.manga ? name : 'anime/$name';
   final List<LocalUnit> units;
 
   /// A picture that is named "cover". Without it, the first page is used.
@@ -100,8 +115,23 @@ class LocalManga {
   DateTime get modified =>
       units.map((unit) => unit.modified).reduce((a, b) => a.isAfter(b) ? a : b);
 
+  LocalTitle joinedWith(LocalTitle other) {
+    final known = {for (final unit in units) unit.id};
+    return LocalTitle(
+      name,
+      [
+        ...units,
+        for (final unit in other.units)
+          if (!known.contains(unit.id)) unit,
+      ],
+      type: type,
+      cover: cover ?? other.cover,
+    );
+  }
+
   Map<String, Object?> toJson() => {
     'name': name,
+    'type': type.name,
     'units': [for (final unit in units) unit.toJson()],
     'cover': cover?.toJson(),
   };
@@ -123,42 +153,96 @@ bool isPictureName(String path) => _picture.hasMatch(path) && !isHidden(path);
 bool isHidden(String path) =>
     path.split('/').any((part) => part.startsWith('.') || part == '__MACOSX');
 
+/// Folders that only sort what is in them.
+final _sorting = RegExp(
+  r'^(anime|manga|manhwa|manhua|comics?|videos?|shows|movies|films)$',
+  caseSensitive: false,
+);
+
+/// Makes anime and manga out of the files below a folder that is called
+/// [folder]. Videos are episodes, and archives and pictures are chapters.
+List<LocalTitle> indexFiles(List<FoundFile> files, String folder) {
+  // By the folder that sorts them, or nothing.
+  final shelves = <String, List<FoundFile>>{};
+  for (final file in files) {
+    if (isHidden(file.path)) continue;
+    final slash = file.path.indexOf('/');
+    final first = slash < 0 ? '' : file.path.substring(0, slash);
+    final below = _sorting.hasMatch(first) ? '$first/' : '';
+    shelves.putIfAbsent(below, () => []).add(file);
+  }
+  final titles = <String, LocalTitle>{};
+  for (final MapEntry(key: below, value: files) in shelves.entries) {
+    final name = below.isEmpty ? folder : below.substring(0, below.length - 1);
+    final videos = indexVideos(files, name, below: below);
+    // Next to videos, pictures are covers and the like.
+    final homes = {
+      for (final anime in videos)
+        for (final unit in anime.units)
+          if (unit.id.substring(below.length).split('/') case [
+            final home,
+            _,
+            ...,
+          ])
+            '$below$home/',
+    };
+    final others = [
+      for (final file in files)
+        if (!isPictureName(file.path) || !homes.any(file.path.startsWith)) file,
+    ];
+    for (final title in [...videos, ..._indexManga(others, name, below)]) {
+      titles.update(
+        title.id,
+        (other) => other.joinedWith(title),
+        ifAbsent: () => title,
+      );
+    }
+  }
+  return titles.values.toList()..sort((a, b) => compareNatural(a.name, b.name));
+}
+
 /// Makes manga out of the files below a folder that is called [folder].
 ///
 /// Each folder in it is a manga, whose archives and folders with pictures are
 /// its chapters, however deep they are. Loose files in it belong together when
 /// they are named alike. The folder may also be that of a single manga.
-List<LocalManga> indexFiles(List<FoundFile> files, String folder) {
+List<LocalTitle> _indexManga(
+  List<FoundFile> files,
+  String folder,
+  String below,
+) {
   final groups = <String, List<FoundFile>>{};
   for (final file in files) {
-    if (isHidden(file.path)) continue;
     if (!isArchiveName(file.path) && !isPictureName(file.path)) continue;
-    final slash = file.path.indexOf('/');
+    final path = file.path.substring(below.length);
+    final slash = path.indexOf('/');
     final String name;
     if (slash >= 0) {
-      final first = file.path.substring(0, slash);
+      final first = path.substring(0, slash);
       // "Chapter 1" is not the name of a manga, but part of this one.
       name = seriesOf(first).isEmpty ? folder : first;
     } else {
-      final series = isArchiveName(file.path) ? seriesOf(file.path) : '';
+      final series = isArchiveName(path) ? seriesOf(path) : '';
       name = series.isEmpty ? folder : series;
     }
     groups.putIfAbsent(name, () => []).add(file);
   }
   return [
     for (final MapEntry(key: name, value: files) in groups.entries)
-      ?_manga(name, files),
-  ]..sort((a, b) => compareNatural(a.name, b.name));
+      ?_manga(name, files, below),
+  ];
 }
 
-LocalManga? _manga(String name, List<FoundFile> files) {
+LocalTitle? _manga(String name, List<FoundFile> files, String below) {
   final units = <LocalUnit>[];
   final pictures = <String, List<FoundFile>>{};
   FoundFile? cover;
   // The shortest path that all of it has in common is the manga's own folder.
-  final home = files.every((file) => file.path.startsWith('$name/'))
-      ? name
-      : '';
+  final home = files.every((file) => file.path.startsWith('$below$name/'))
+      ? '$below$name'
+      : below.isEmpty
+      ? ''
+      : below.substring(0, below.length - 1);
   for (final file in files) {
     if (isArchiveName(file.path)) {
       units.add(
@@ -199,7 +283,7 @@ LocalManga? _manga(String name, List<FoundFile> files) {
   if (!numbers.contains(null) && numbers.length == units.length) {
     units.sort((a, b) => a.number!.compareTo(b.number!));
   }
-  return LocalManga(name, units, cover: cover);
+  return LocalTitle(name, units, cover: cover);
 }
 
 LocalUnit _unit(

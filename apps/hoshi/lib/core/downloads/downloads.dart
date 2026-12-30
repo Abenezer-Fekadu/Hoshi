@@ -15,7 +15,8 @@ import '../sources/source_providers.dart';
 import 'download_service.dart';
 import 'places.dart';
 
-export 'download_service.dart' show DownloadItem, DownloadKeys, byNumber;
+export 'download_service.dart'
+    show DownloadItem, DownloadKeys, VideoOffer, byNumber;
 
 final downloadFolderProvider = Provider<Future<Directory> Function()>(
   (ref) => () async {

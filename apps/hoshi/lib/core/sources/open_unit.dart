@@ -28,6 +28,15 @@ class OpenUnit {
   /// Ids of units to pass over on the way to the next one.
   final Set<String> skipped;
 
+  /// Another one of the same title, from its beginning.
+  OpenUnit at(MediaUnit other) => OpenUnit(
+    key: key,
+    details: details,
+    index: details.units.indexWhere((unit) => unit.id == other.id),
+    resumeAt: 0,
+    skipped: skipped,
+  );
+
   MediaUnit get unit => details.units[index];
   MediaUnit? get previous => index == 0 ? null : details.units[index - 1];
   MediaUnit? get next => details.units

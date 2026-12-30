@@ -74,6 +74,37 @@ class PracticeMyAnimeList {
             'S1': {'title': null},
           },
         });
+      case ['jikan', 'anime', _, 'themes']:
+        return _json({
+          'data': {
+            'openings': [
+              '1: "Tide Table (潮時)" by Aoi Sato (eps 1-3)',
+              '2: "Lamp" by The Ferrymen (eps 4)',
+            ],
+            'endings': ['"Row Home" by Hana Mori'],
+          },
+        });
+      case ['jikan', final String type, final String id, 'news']:
+        return _json({
+          'data': [
+            for (var i = 1; i <= 2; i++)
+              {
+                'mal_id': i,
+                'url': 'https://myanimelist.net/news/$type-$id-$i',
+                'title': i == 1
+                    ? 'A second season sails next spring'
+                    : 'The cast talks about a year at sea',
+                'date': DateTime.now()
+                    .toUtc()
+                    .subtract(Duration(days: i * 5))
+                    .toIso8601String(),
+                'images': {
+                  'jpg': {'image_url': null},
+                },
+                'excerpt': 'The studio said so on its site, \n and more.',
+              },
+          ],
+        });
       case ['jikan', 'anime', _, 'episodes']:
         return _json({
           'pagination': {'has_next_page': false},

@@ -9,7 +9,7 @@ import 'package:tracker_api/tracker_api.dart';
 
 import '../tracking/title_match.dart';
 
-/// The covers that manga were published with, for files that only have pages.
+/// The covers that titles were published with, for files that have none.
 ///
 /// They are kept as files, because people read their own files where there is
 /// no connection.
@@ -73,20 +73,20 @@ class OriginalCovers {
     };
   }
 
-  /// Looks for the others, one after the other. Ends early when there is no
+  /// Looks for the others, which go by their id, name and type, one after the other. Ends early when there is no
   /// connection, and goes on the next time.
   Stream<(String, RemoteFile)> find(
-    Iterable<String> names,
+    Iterable<(String, String, MediaType)> titles,
     Map<String, int> links,
   ) async* {
     final known = await _read();
-    final have = await kept(names, links);
+    final have = await kept(titles.map((title) => title.$1), links);
     final now = DateTime.now();
     var first = true;
-    for (final name in names) {
-      final link = links[name];
-      final last = known[name];
-      if (have.containsKey(name) ||
+    for (final (id, name, type) in titles) {
+      final link = links[id];
+      final last = known[id];
+      if (have.containsKey(id) ||
           (last != null &&
               last.file == null &&
               last.id == link &&
@@ -96,15 +96,15 @@ class OriginalCovers {
       if (!first) await _pause(pace);
       first = false;
       try {
-        final media = await _lookUp(name, link);
+        final media = await _lookUp(name, type, link);
         final file = media?.cover == null ? null : await _save(media!.cover!);
-        known[name] = _Known(
+        known[id] = _Known(
           file == null ? link : media!.ids.anilist,
           file?.uri.pathSegments.last,
           now,
         );
         await _write();
-        if (file != null) yield (name, RemoteFile(file.uri));
+        if (file != null) yield (id, RemoteFile(file.uri));
       } on Object catch (error) {
         debugPrint('Covers not looked up any further: $error');
         return;
@@ -112,13 +112,13 @@ class OriginalCovers {
     }
   }
 
-  Future<CatalogMedia?> _lookUp(String name, int? link) async {
+  Future<CatalogMedia?> _lookUp(String name, MediaType type, int? link) async {
     if (link != null) {
-      return (await _catalogue.byIds(MediaType.manga, [link])).firstOrNull;
+      return (await _catalogue.byIds(type, [link])).firstOrNull;
     }
     final query = plainName(name);
     if (query.isEmpty) return null;
-    final page = await _catalogue.search(query, MediaType.manga, 1);
+    final page = await _catalogue.search(query, type, 1);
     CatalogMedia? best;
     var bestScore = .8; // Rather its own first page than a wrong cover.
     for (final media in page.media) {

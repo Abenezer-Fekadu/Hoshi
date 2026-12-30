@@ -138,7 +138,7 @@ class Unpacker {
 
   /// Writes the first picture of each manga to its path in [covers]. Reports
   /// each one that is there.
-  static Stream<String> covers(Map<String, LocalManga> covers) {
+  static Stream<String> covers(Map<String, LocalTitle> covers) {
     late final StreamController<String> out;
     final messages = ReceivePort();
     Isolate? isolate;
@@ -221,7 +221,7 @@ Future<void> _work(_Job job) async {
 typedef _CoverJob = ({
   SendPort port,
   RootIsolateToken? token,
-  Map<String, LocalManga> covers,
+  Map<String, LocalTitle> covers,
 });
 
 Future<void> _workOnCovers(_CoverJob job) async {

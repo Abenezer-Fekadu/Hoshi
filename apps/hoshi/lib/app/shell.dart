@@ -26,7 +26,6 @@ import '../core/tracking/my_list.dart';
 import '../core/tracking/other_lists.dart';
 import '../core/tracking/progress_sync.dart';
 import '../core/tracking/sign_in_return.dart';
-import '../core/updates/updates.dart';
 import '../core/widgets/floating_sheet.dart';
 import '../core/widgets/message_view.dart';
 import '../core/widgets/motion.dart';
@@ -34,6 +33,7 @@ import '../features/cast/tv_bar.dart';
 import '../features/extensions/extension_providers.dart';
 import '../features/extensions/extension_updates.dart';
 import '../features/news/new_units_page.dart';
+import '../features/settings/settings_news.dart';
 import '../features/updates/update_sheet.dart';
 import 'dock.dart';
 import 'router.dart';
@@ -284,6 +284,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       ..watch(downloadNotifierProvider)
       ..watch(extensionUpdaterProvider);
     final updates = ref.watch(newUpdatesProvider).length;
+    final news = ref.watch(settingsNewsProvider);
     final media = MediaQuery.of(context);
     final typing = media.viewInsets.bottom > 0;
     final hidden = typing || (_tucked && !media.accessibleNavigation);
@@ -396,9 +397,10 @@ class _AppShellState extends ConsumerState<AppShell> {
                             'Settings',
                             Icons.tune_rounded,
                             Icons.tune_rounded,
-                            badge: ref.watch(newReleaseProvider) == null
-                                ? 0
-                                : 1,
+                            badge: news.count,
+                            busy: news.busy,
+                            progress: news.progress,
+                            note: news.words,
                           ),
                         ],
                       ),

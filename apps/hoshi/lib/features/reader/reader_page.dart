@@ -26,9 +26,11 @@ import '../../core/widgets/message_view.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/page_shortcuts.dart';
 import '../settings/pages/reader_settings.dart';
+import 'chapter_join.dart';
 import 'full_page.dart';
 import 'paged_view.dart';
 import 'pull_beyond.dart';
+import 'reader_chapter.dart';
 import 'reader_controller.dart';
 import 'reader_look.dart';
 import 'strip_view.dart';
@@ -142,11 +144,25 @@ class _ReaderState extends ConsumerState<_Reader> {
   Timer? _turning;
   var _touching = false;
 
-  int get _count => widget.pages.length;
+  /// The chapters that are open, one after the other.
+  late List<ReaderChapter> _chapters = [
+    ReaderChapter(widget.open, widget.pages),
+  ];
 
-  /// The last page that has to be seen for the chapter to count as read.
-  late final _enough =
-      (_count * ref.read(preferencesProvider).get(Settings.readAt)).ceil();
+  /// More than these would only fill the memory.
+  static const _most = 5;
+
+  /// How it goes with those that are not open yet, by their id.
+  final _fetching = ValueNotifier<Map<String, Fetching>>(const {});
+  final _requests = <String, ProviderSubscription<Object?>>{};
+
+  /// The chapter that was read last, and the earliest page that was seen of
+  /// it if it was entered from its end. Going back to look at something is
+  /// not reading, until somebody goes on from there.
+  late ReaderChapter _reading = _chapters.first;
+  int? _backAt;
+
+  OpenUnit get _open => _controller.chapter.open;
 
   @override
   void didUpdateWidget(_Reader old) {
@@ -175,18 +191,27 @@ class _ReaderState extends ConsumerState<_Reader> {
       WakelockPlus.enable().ignore();
     }
     final resumeAt = widget.open.resumeAt;
+    final chapter = _chapters.first;
     _controller = ReaderController(
-      count: _count,
-      page: resumeAt == 0 ? 0 : (resumeAt - 1).clamp(0, _count - 1),
-    )..addListener(_save);
-    _save();
+      chapter: chapter,
+      page: resumeAt == 0 ? 0 : (resumeAt - 1).clamp(0, chapter.last),
+    )..addListener(_note);
+    _save(chapter, _controller.page);
     _controller.addListener(_onPage);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _keepMoving());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _keepMoving();
+      _lookAhead();
+    });
   }
 
   @override
   void dispose() {
+    for (final request in _requests.values) {
+      request.close();
+    }
+    _fetching.dispose();
     _turning?.cancel();
+    _between?.cancel();
     _controller.dispose();
     _hideSystemBars(false);
     _turnScreen(ScreenRotation.free);
@@ -195,20 +220,131 @@ class _ReaderState extends ConsumerState<_Reader> {
     super.dispose();
   }
 
-  void _save() {
+  /// Notes where the person is now.
+  void _note() {
+    final ReaderController(:chapter, :page) = _controller;
+    if (chapter.id != _reading.id) {
+      final last = _reading;
+      final forward = chapter.open.index > last.open.index;
+      // Whoever goes on is through, however fast the last pages went by.
+      if (forward && _backAt == null) _save(last, last.last);
+      _reading = chapter;
+      _backAt = forward ? null : page;
+      if (forward) {
+        unawaited(
+          _downloads.addAhead(
+            chapter.open.key,
+            chapter.open.details,
+            chapter.open.unit,
+          ),
+        );
+      }
+    }
+    if (_backAt case final earliest?) {
+      if (page > earliest) {
+        _backAt = null;
+      } else {
+        _backAt = page;
+      }
+    }
+    if (_backAt == null) _save(chapter, page);
+    _lookAhead();
+  }
+
+  void _save(ReaderChapter chapter, int page) {
+    // The last page that has to be seen for a chapter to count as read.
+    final enough =
+        (chapter.pages.length *
+                ref.read(preferencesProvider).get(Settings.readAt))
+            .ceil();
     unawaited(
       ref
           .read(libraryRepositoryProvider)
           .saveProgress(
-            key: widget.open.key,
-            entry: widget.open.details.entry,
-            unit: widget.open.unit,
-            position: _controller.page + 1,
-            total: _count,
-            completed: _controller.page + 1 >= _enough,
+            key: chapter.open.key,
+            entry: chapter.open.details.entry,
+            unit: chapter.open.unit,
+            position: page + 1,
+            total: chapter.pages.length,
+            completed: page + 1 >= enough,
           ),
     );
   }
+
+  bool get _continuous =>
+      ref.read(preferencesProvider).get(Settings.continuous);
+
+  /// Gets the next chapter shortly before it is needed.
+  void _lookAhead() {
+    final next = _chapters.last.open.next;
+    if (next == null ||
+        !_continuous ||
+        _controller.chapter.id != _chapters.last.id ||
+        _controller.page < _controller.count - 4 ||
+        _fetching.value[next.id] is Failed) {
+      return;
+    }
+    _fetch(next);
+  }
+
+  void _lookBack() {
+    final previous = _chapters.first.open.previous;
+    if (previous != null && _fetching.value[previous.id] is! Failed) {
+      _fetch(previous);
+    }
+  }
+
+  void _fetch(MediaUnit unit) {
+    final state = _fetching.value[unit.id];
+    if (state is Underway) return;
+    final pages = pagesProvider((
+      sourceId: widget.open.key.sourceId,
+      unitId: unit.id,
+    ));
+    if (state is Failed) {
+      _requests.remove(unit.id)?.close();
+      ref.invalidate(pages);
+    }
+    // Not in the middle of drawing.
+    scheduleMicrotask(() {
+      if (!mounted || _fetching.value[unit.id] is Underway) return;
+      _fetching.value = {..._fetching.value, unit.id: const Underway()};
+      final request = ref.listenManual(pages, (_, answer) {
+        if (answer.isLoading) return;
+        if (answer.value case final files?) {
+          _fetching.value = {..._fetching.value}..remove(unit.id);
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _add(ReaderChapter(widget.open.at(unit), files));
+          });
+          WidgetsBinding.instance.scheduleFrame();
+        } else if (answer.error case final error?) {
+          _fetching.value = {
+            ..._fetching.value,
+            unit.id: Failed(errorMessage(error)),
+          };
+        }
+      }, fireImmediately: true);
+      _requests[unit.id] = request;
+    });
+  }
+
+  void _add(ReaderChapter chapter) {
+    if (_chapters.any((other) => other.id == chapter.id)) return;
+    final now = _controller.chapter.id;
+    final List<ReaderChapter> all;
+    if (_chapters.first.open.previous?.id == chapter.id) {
+      all = [chapter, ..._chapters];
+      if (all.length > _most && all.last.id != now) _close(all.removeLast());
+    } else if (_chapters.last.open.next?.id == chapter.id) {
+      all = [..._chapters, chapter];
+      if (all.length > _most && all.first.id != now) _close(all.removeAt(0));
+    } else {
+      return;
+    }
+    setState(() => _chapters = all);
+  }
+
+  void _close(ReaderChapter chapter) => _requests.remove(chapter.id)?.close();
 
   void _toggleBars() {
     setState(() => _showBars = !_showBars);
@@ -236,10 +372,23 @@ class _ReaderState extends ConsumerState<_Reader> {
       (_) {
         // Nobody reads while the screen is off.
         final state = WidgetsBinding.instance.lifecycleState;
-        if (state == null || state == AppLifecycleState.resumed) _step(1);
+        if (state != null && state != AppLifecycleState.resumed) return;
+        _step(1);
+        // Nothing to read between two chapters.
+        if (_controller.page == _controller.count - 1 &&
+            _controller.chapter.id != _chapters.last.id) {
+          _between?.cancel();
+          _between = Timer(const Duration(seconds: 2), () {
+            if (_controller.atEnd.value && (_turning?.isActive ?? false)) {
+              _step(1);
+            }
+          });
+        }
       },
     );
   }
+
+  Timer? _between;
 
   /// Every page gets its full time, also after one was turned by hand.
   void _onPage() {
@@ -280,7 +429,7 @@ class _ReaderState extends ConsumerState<_Reader> {
   void _step(int by) => _controller.step(by);
 
   void _openUnit(MediaUnit unit) =>
-      context.pushReplacement(Routes.unit(widget.open.key, unit.id));
+      context.pushReplacement(Routes.unit(_open.key, unit.id));
 
   void _onTap(TapUpDetails tap) {
     final preferences = ref.read(preferencesProvider);
@@ -318,25 +467,25 @@ class _ReaderState extends ConsumerState<_Reader> {
     }),
   );
 
-  void _holdPage(int index) {
+  void _holdPage(ReaderChapter chapter, int index) {
     Haptics.hold();
     switch (ref.read(preferencesProvider).get(Settings.holdPage)) {
       case HoldPage.open:
         showFullPage(
           context,
-          widget.pages[index],
-          title: '${widget.open.unit.title}, page ${index + 1}',
-          onSave: () => _savePage(index),
+          chapter.pages[index],
+          title: '${chapter.open.unit.title}, page ${index + 1}',
+          onSave: () => _savePage(chapter, index),
         ).ignore();
       case HoldPage.save:
-        _savePage(index).ignore();
+        _savePage(chapter, index).ignore();
       case HoldPage.nothing:
         break;
     }
   }
 
-  Future<void> _savePage(int index) async {
-    final page = widget.pages[index];
+  Future<void> _savePage(ReaderChapter chapter, int index) async {
+    final page = chapter.pages[index];
     try {
       final file = page.url.isScheme('file')
           ? File.fromUri(page.url)
@@ -344,7 +493,7 @@ class _ReaderState extends ConsumerState<_Reader> {
       final bytes = await file.readAsBytes();
       final type = lookupMimeType('', headerBytes: bytes) ?? 'image/jpeg';
       final name =
-          '${widget.open.details.entry.title} ${widget.open.unit.title} '
+          '${chapter.open.details.entry.title} ${chapter.open.unit.title} '
                   '${index + 1}'
               .replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), '');
       final saved = await FilePicker.saveFile(
@@ -384,7 +533,9 @@ class _ReaderState extends ConsumerState<_Reader> {
     final forward = direction == ReaderDirection.rightToLeft ? -1 : 1;
     final down = direction == ReaderDirection.up ? -1 : 1;
     final width = ref.setting(Settings.stripWidth);
-    final gap = ref.setting(Settings.stripGap);
+    final gap = ref.setting(
+      layout == ReaderLayout.flowing ? Settings.flowingGap : Settings.stripGap,
+    );
     final closeUp = ref.setting(Settings.closeUp);
     final coverAlone = ref.setting(Settings.coverAlone);
     final turnWide = ref.setting(Settings.turnWide);
@@ -398,9 +549,25 @@ class _ReaderState extends ConsumerState<_Reader> {
     final hold = ref.setting(Settings.holdPage) == HoldPage.nothing
         ? null
         : _holdPage;
-    final end = _ChapterEnd(open: widget.open, onOpen: _openUnit);
-    final next = widget.open.next;
-    final previous = widget.open.previous;
+    final continuous = ref.setting(Settings.continuous);
+    ref.listen(
+      preferencesProvider.select((p) => p.get(Settings.continuous)),
+      (_, _) => _lookAhead(),
+    );
+    final chapters = continuous ? _chapters : [_controller.chapter];
+    final leading = continuous && chapters.first.open.previous != null;
+    Widget join(JoinItem join) => continuous
+        ? ChapterJoin(
+            join,
+            controller: _controller,
+            fetching: _fetching,
+            onFetch: _fetch,
+            reversed: direction == ReaderDirection.up,
+            sideways: direction.axis == Axis.horizontal,
+          )
+        : _ChapterEnd(open: join.before!.open, onOpen: _openUnit);
+    final next = chapters.last.open.next;
+    final previous = chapters.first.open.previous;
     Widget view = layout != ReaderLayout.paged
         ? StripView(
             // Another size needs other positions.
@@ -414,8 +581,10 @@ class _ReaderState extends ConsumerState<_Reader> {
             loadAhead: loadAhead,
             onHold: hold,
             controller: _controller,
-            pages: widget.pages,
-            end: end,
+            chapters: chapters,
+            leading: leading,
+            onBeginning: _lookBack,
+            join: join,
           )
         : PagedView(
             // A new direction needs a new page controller.
@@ -428,7 +597,14 @@ class _ReaderState extends ConsumerState<_Reader> {
               turnWide,
             )),
             controller: _controller,
-            pages: widget.pages,
+            chapters: chapters,
+            leading: leading,
+            onBeginning: _lookBack,
+            join: join,
+            paper: ref.setting(Settings.paper).color,
+            book:
+                direction.axis == Axis.horizontal &&
+                ref.setting(Settings.pageTurn) == PageTurn.book,
             direction: direction,
             two: two,
             coverAlone: coverAlone,
@@ -438,9 +614,8 @@ class _ReaderState extends ConsumerState<_Reader> {
             loadAhead: loadAhead,
             onHold: hold,
             animate: ref.setting(Settings.animateTurns),
-            end: end,
           );
-    if (ref.setting(Settings.pullForNext)) {
+    if (!continuous && ref.setting(Settings.pullForNext)) {
       view = PullBeyond(
         axis: direction.axis,
         reversed: direction.reversed,
@@ -486,15 +661,18 @@ class _ReaderState extends ConsumerState<_Reader> {
             if (_hint) TapAreasHint(widget.look, ref.read(preferencesProvider)),
             if (slider == PageSlider.side)
               _SideSlider(_controller, visible: _showBars),
-            _Bars(
-              visible: _showBars,
-              open: widget.open,
-              controller: _controller,
-              look: widget.look,
-              webtoon: widget.webtoon,
-              withSlider: slider == PageSlider.below,
-              onOpen: _openUnit,
-              onAuto: _toggleAuto,
+            ListenableBuilder(
+              listenable: _controller,
+              builder: (_, _) => _Bars(
+                visible: _showBars,
+                open: _open,
+                controller: _controller,
+                look: widget.look,
+                webtoon: widget.webtoon,
+                withSlider: slider == PageSlider.below,
+                onOpen: _openUnit,
+                onAuto: _toggleAuto,
+              ),
             ),
           ],
         ),

@@ -154,7 +154,7 @@ class JsMediaSource implements MediaSource {
         'listing': listing.name,
         'type': type.name,
         'page': page,
-      }, MediaPage.fromJson);
+      }, _page);
 
   @override
   Future<MediaPage> search(
@@ -167,7 +167,7 @@ class JsMediaSource implements MediaSource {
     'type': type.name,
     'page': page,
     'filters': filters.values,
-  }, MediaPage.fromJson);
+  }, _page);
 
   @override
   Future<List<SourceFilter>> filters(MediaType type) async {
@@ -191,8 +191,39 @@ class JsMediaSource implements MediaSource {
   Future<MediaDetails> details(String entryId, MediaType type) => _call(
     'details',
     {'id': entryId, 'type': type.name},
-    MediaDetails.fromJson,
+    (value) => MediaDetails.fromJson(value).withEntry(_withReferer),
   );
+
+  MediaPage _page(Object? value) {
+    final page = MediaPage.fromJson(value);
+    return MediaPage(
+      entries: page.entries.map(_withReferer).toList(),
+      hasNextPage: page.hasNextPage,
+    );
+  }
+
+  /// Many sites give their pictures only to pages of their own. A cover whose
+  /// extension says nothing about that is asked for as if from the site.
+  MediaEntry _withReferer(MediaEntry entry) {
+    final cover = entry.cover;
+    final host = manifest.hosts
+        .where((host) => !host.startsWith('*'))
+        .firstOrNull;
+    if (cover == null ||
+        host == null ||
+        cover.headers.keys.any((name) => name.toLowerCase() == 'referer')) {
+      return entry;
+    }
+    return MediaEntry(
+      id: entry.id,
+      type: entry.type,
+      title: entry.title,
+      cover: RemoteFile(
+        cover.url,
+        headers: {...cover.headers, 'Referer': 'https://$host/'},
+      ),
+    );
+  }
 
   @override
   Future<List<RemoteFile>> pages(String unitId) =>

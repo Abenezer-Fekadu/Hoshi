@@ -8,7 +8,7 @@ const developer = 'Abenezer-Fekadu';
 const sourceCode = 'https://github.com/Abenezer-Fekadu/Hoshi';
 
 /// The day the texts below were last changed.
-const wordsFrom = '29 December 2026';
+const wordsFrom = '30 December 2026';
 
 const questions = <Part>[
   (
@@ -16,9 +16,9 @@ const questions = <Part>[
     text:
         'Hoshi comes without any sites. AniList tells it about titles, and '
         'extensions bring the episodes and chapters. Open Extensions in the '
-        'bar at the bottom to install one. Manga of your own in CBZ, ZIP or '
-        'folders of pictures work without any: open Local sources at the '
-        'top of Extensions and add the folder.',
+        'bar at the bottom to install one. Files of your own, such as videos, '
+        'CBZ or folders of pictures, work without any: open Local sources at '
+        'the top of Extensions and add the folder.',
   ),
   (
     title: 'It opened the wrong title. What now?',
@@ -132,7 +132,8 @@ const privacyPolicy = <Part>[
     title: 'AniList and MyAnimeList',
     text:
         'Facts about titles come from AniList, so it receives what you search '
-        'and open. When you sign in, the service you chose also receives your '
+        'and open. It is also asked by name for pictures of titles in your '
+        'history and of your own files. When you sign in, the service you chose also receives your '
         'progress and the changes you make to your list, follow or like. '
         'AniList shows your favourites on your profile, unless you turn that '
         'off under Settings, Library. What it does with them is in its own privacy policy. You can sign '
@@ -145,8 +146,9 @@ const privacyPolicy = <Part>[
         'of the episode to AniSkip, and the number of the anime to Jikan. '
         'Pictures and descriptions of episodes come from ani.zip, which gets '
         'the number of the anime too, and from TheTVDB, where it keeps the '
-        'pictures. Nothing about you is added. Turn these off under Settings, '
-        'Player.',
+        'pictures. Turn these off under Settings, Player. Jikan also gets the '
+        'number of a title when you open its songs or its news. A tap on a '
+        'song searches for it on YouTube. Nothing about you is added.',
   ),
   (
     title: 'Extensions',

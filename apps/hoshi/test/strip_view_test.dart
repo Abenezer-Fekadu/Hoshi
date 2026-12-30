@@ -2,20 +2,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hoshi/features/reader/reader_controller.dart';
 import 'package:hoshi/features/reader/strip_view.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:source_api/source_api.dart';
+
+import 'support/chapters.dart';
 
 void main() {
   testWidgets('moves by itself, but not against a finger', (tester) async {
-    final controller = ReaderController(count: 4, page: 0);
+    final chapter = chapterOf(1, 4);
+    final controller = ReaderController(chapter: chapter, page: 0);
     addTearDown(controller.dispose);
     await tester.pumpWidget(
       MaterialApp(
         home: StripView(
           controller: controller,
-          pages: [
-            for (var i = 0; i < 4; i++) RemoteFile(Uri.parse('http://x/$i')),
-          ],
-          end: const Text('The end'),
+          chapters: [chapter],
+          join: (_) => const Text('The end'),
         ),
       ),
     );

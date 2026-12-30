@@ -66,8 +66,12 @@ interface Unit {
   number?: number;
   /** The volume it is, or is part of. Leave out `number` for a whole volume. */
   volume?: number;
-  /** ISO 8601, such as "2026-04-30". */
-  publishedAt?: string;
+  /**
+   * When it came out: ISO 8601 such as "2026-04-30", or as the site writes it,
+   * such as "Apr 30, 2026" or "3 days ago". Also seconds or milliseconds since
+   * 1970. Shown next to its name.
+   */
+  publishedAt?: string | number;
   /** Of an episode: a picture from it, what happens in it, and how long it is. */
   image?: string | RemoteFile;
   description?: string;

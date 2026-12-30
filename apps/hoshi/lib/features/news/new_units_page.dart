@@ -11,11 +11,13 @@ import '../../core/preferences/preferences.dart';
 import '../../core/releases/notices.dart';
 import '../../core/releases/notifications.dart';
 import '../../core/releases/releases.dart';
+import '../../core/widgets/card_carousel.dart' show FeatureCard;
+import '../../core/widgets/cover_flight.dart';
 import '../../core/widgets/floating.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/page_header.dart';
-import '../../core/widgets/remote_image.dart';
+import '../../core/widgets/title_cover.dart';
 import '../calendar/calendar_page.dart';
 import '../settings/settings_topic.dart';
 import 'notice_list.dart';
@@ -314,69 +316,55 @@ class _Row extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+    final fonts = Theme.of(context).textTheme;
+    final time = MaterialLocalizations.of(context).formatTimeOfDay(
+      TimeOfDay.fromDateTime(unit.foundAt.toLocal()),
+      alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+    );
+    final flight = CoverFlight(
+      from: 'latest-${unit.id}',
+      id: newUnitRoute(unit),
+      title: unit.name,
+      cover: unit.cover,
+    );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(gutter, 0, gutter, 10),
-      child: Card(
-        child: Dismissible(
-          key: ValueKey(unit.id),
-          background: ColoredBox(color: colors.surfaceContainerHighest),
-          onDismissed: (_) =>
-              ref.read(releasesProvider.notifier).forget(unit).ignore(),
-          child: InkWell(
-            onTap: () => context.push(newUnitRoute(unit)),
-            child: SizedBox(
-              height: 84,
-              child: Row(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: CoverImage(
-                      cover: unit.cover,
-                      title: unit.name,
-                      radius: 14,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          unit.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          unit.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: fresh
-                                ? colors.primary
-                                : colors.onSurfaceVariant,
-                            fontWeight: fresh ? FontWeight.w700 : null,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (fresh)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 18),
-                      child: CircleAvatar(
-                        radius: 5,
-                        backgroundColor: colors.primary,
-                      ),
-                    ),
-                ],
+      padding: const EdgeInsets.fromLTRB(gutter, 0, gutter, 12),
+      child: Dismissible(
+        key: ValueKey(unit.id),
+        onDismissed: (_) =>
+            ref.read(releasesProvider.notifier).forget(unit).ignore(),
+        child: PictureCard(
+          of: (key: unit.key, name: unit.name, catalogId: null),
+          cover: unit.cover,
+          isNew: fresh,
+          label: [unit.name, unit.label, if (fresh) 'new'].join(', '),
+          heroTag: flight.tag,
+          onTap: () => context.push(newUnitRoute(unit), extra: flight),
+          children: [
+            Row(
+              spacing: 8,
+              children: [
+                if (fresh) const PictureTag('New', highlighted: true),
+                PictureTag(time),
+              ],
+            ),
+            const Spacer(),
+            Text(
+              unit.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: fonts.titleMedium?.copyWith(color: FeatureCard.text),
+            ),
+            Text(
+              unit.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: fonts.bodyMedium?.copyWith(
+                color: FeatureCard.text,
+                fontWeight: FontWeight.w700,
               ),
             ),
-          ),
+          ],
         ),
       ),
     );

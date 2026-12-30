@@ -1,10 +1,11 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:source_api/source_api.dart';
 
 import '../../core/preferences/settings.dart';
+import 'book_turn.dart';
 import 'page_image.dart';
+import 'reader_chapter.dart';
 import 'reader_controller.dart';
 
 /// Which pages are shown together, when there are [count].
@@ -32,10 +33,14 @@ class PagedView extends StatefulWidget {
   const PagedView({
     super.key,
     required this.controller,
-    required this.pages,
+    required this.chapters,
     required this.direction,
-    required this.end,
+    required this.join,
+    this.leading = false,
+    this.onBeginning,
+    this.book = false,
     this.two = false,
+    this.paper = Colors.black,
     this.coverAlone = true,
     this.turnWide = false,
     this.animate = true,
@@ -46,15 +51,20 @@ class PagedView extends StatefulWidget {
   });
 
   final ReaderController controller;
-  final List<RemoteFile> pages;
+
+  /// Those that are open, one after the other.
+  final List<ReaderChapter> chapters;
   final ReaderDirection direction;
 
   /// Two pages next to each other.
   final bool two;
+
+  /// The colour around the pages.
+  final Color paper;
   final bool coverAlone;
   final bool turnWide;
 
-  /// Whether pages slide when they are turned by tapping.
+  /// Whether pages move when they are turned by tapping.
   final bool animate;
 
   final bool crop;
@@ -64,25 +74,32 @@ class PagedView extends StatefulWidget {
   final int loadAhead;
 
   /// A page was pressed for longer.
-  final ValueChanged<int>? onHold;
+  final void Function(ReaderChapter chapter, int page)? onHold;
 
-  /// Shown after the last page.
-  final Widget end;
+  /// Shown after the last page of a chapter, and before the first one when
+  /// there is something [leading] up to it.
+  final Widget Function(JoinItem join) join;
+  final bool leading;
+
+  /// What comes before the first page is about to be seen.
+  final VoidCallback? onBeginning;
+
+  /// Whether pages turn like those of a book. Only to the side.
+  final bool book;
 
   @override
   State<PagedView> createState() => _PagedViewState();
 }
 
 class _PagedViewState extends State<PagedView> {
-  late final _spreads = spreadsOf(
-    widget.pages.length,
-    two: widget.two,
-    coverAlone: widget.coverAlone,
-  );
+  late List<ReaderItem> _items = _itemsNow();
   late final _pages = PageController(
-    initialPage: _spreadOf(widget.controller.page),
+    initialPage: _items.indexOfPage(
+      widget.controller.chapter,
+      widget.controller.page,
+    ),
   );
-  late var _current = _spreadOf(widget.controller.page);
+  late var _current = _pages.initialPage;
   final _zoom = TransformationController();
   var _zoomed = false;
 
@@ -97,6 +114,35 @@ class _PagedViewState extends State<PagedView> {
       final zoomed = _zoom.value.getMaxScaleOnAxis() > 1.01;
       if (zoomed != _zoomed) setState(() => _zoomed = zoomed);
     });
+    _pages.addListener(_onMoved);
+  }
+
+  List<ReaderItem> _itemsNow() => itemsOf(
+    widget.chapters,
+    leading: widget.leading,
+    spreads: (count) =>
+        spreadsOf(count, two: widget.two, coverAlone: widget.coverAlone),
+  );
+
+  /// Stays with what is on screen when chapters are added before it.
+  @override
+  void didUpdateWidget(PagedView old) {
+    super.didUpdateWidget(old);
+    if (old.chapters == widget.chapters && old.leading == widget.leading) {
+      return;
+    }
+    final chapter = widget.controller.chapter;
+    final before = _items.indexOfPage(chapter, 0);
+    _items = _itemsNow();
+    final by = _items.indexOfPage(chapter, 0) - before;
+    if (by == 0 || !_pages.hasClients) return;
+    _current += by;
+    final position = _pages.position;
+    position.correctPixels(position.pixels + by * position.viewportDimension);
+  }
+
+  void _onMoved() {
+    if (widget.leading && _pages.page! < .98) widget.onBeginning?.call();
   }
 
   @override
@@ -104,10 +150,6 @@ class _PagedViewState extends State<PagedView> {
     super.didChangeDependencies();
     _preload(_current);
   }
-
-  int _spreadOf(int page) => page >= widget.pages.length
-      ? _spreads.length
-      : _spreads.indexWhere((spread) => spread.contains(page));
 
   @override
   void dispose() {
@@ -122,21 +164,21 @@ class _PagedViewState extends State<PagedView> {
     super.dispose();
   }
 
-  /// The page after the last one is [PagedView.end], so it can be a target.
   void _jump(int page) {
-    if (page < 0 || page > widget.pages.length) return;
-    _turnTo(_spreadOf(page));
+    if (page < 0) return;
+    _turnTo(_items.indexOfPage(widget.controller.chapter, page));
   }
 
   void _turnTo(int page) {
-    if (page < 0 || page > _spreads.length) return;
+    if (page < 0 || page >= _items.length) return;
     final current = _pages.page?.round() ?? 0;
     if (widget.animate && (page - current).abs() == 1) {
       unawaited(
         _pages.animateToPage(
           page,
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOut,
+          // A fold crosses the whole screen, which takes a moment to see.
+          duration: Duration(milliseconds: widget.book ? 420 : 220),
+          curve: widget.book ? Curves.easeInOutCubic : Curves.easeOut,
         ),
       );
     } else {
@@ -153,10 +195,8 @@ class _PagedViewState extends State<PagedView> {
 
   void _step(int by) => _turnTo((_pages.page?.round() ?? 0) + by);
 
-  void _preload(int spread) {
-    if (spread >= _spreads.length) return;
-    final last = _spreads[spread].last;
-    for (final file in widget.pages.skip(last + 1).take(widget.loadAhead)) {
+  void _preload(int index) {
+    for (final file in _items.filesAfter(index).take(widget.loadAhead)) {
       unawaited(
         precacheImage(
           readerImage(file, crop: widget.crop),
@@ -167,45 +207,53 @@ class _PagedViewState extends State<PagedView> {
     }
   }
 
-  void _onTurned(int spread) {
+  void _onTurned(int index) {
     _zoom.value = Matrix4.identity();
-    setState(() => _current = spread);
-    final count = widget.pages.length;
-    final atEnd = spread == _spreads.length;
-    // Of two pages the first is where to go on, but the last one of the
-    // chapter has been read as well.
-    final pages = atEnd ? [count] : _spreads[spread];
-    widget.controller.report(
-      pages.contains(count - 1) ? count - 1 : pages.first,
-      atEnd: atEnd,
-    );
-    _preload(spread);
+    setState(() => _current = index);
+    switch (_items[index]) {
+      // Of two pages the first is where to go on, but the last one of the
+      // chapter has been read as well.
+      case PagesItem(:final chapter, :final pages):
+        widget.controller.report(
+          chapter,
+          pages.contains(chapter.last) ? chapter.last : pages.first,
+        );
+      case final JoinItem join:
+        widget.controller.reportJoin(join);
+    }
+    _preload(index);
   }
 
-  Widget _page(int index, {Alignment alignment = Alignment.center}) =>
-      GestureDetector(
-        onLongPress: widget.onHold == null ? null : () => widget.onHold!(index),
-        child: PageImage(
-          file: widget.pages[index],
-          crop: widget.crop,
-          fitWidth:
-              widget.fitWidth &&
-              !widget.two &&
-              widget.direction.axis == Axis.horizontal,
-          turnWide: widget.turnWide && !widget.two,
-          alignment: alignment,
-        ),
-      );
+  Widget _page(
+    ReaderChapter chapter,
+    int index, {
+    Alignment alignment = Alignment.center,
+  }) => GestureDetector(
+    onLongPress: widget.onHold == null
+        ? null
+        : () => widget.onHold!(chapter, index),
+    child: PageImage(
+      file: chapter.pages[index],
+      crop: widget.crop,
+      fitWidth:
+          widget.fitWidth &&
+          !widget.two &&
+          widget.direction.axis == Axis.horizontal,
+      turnWide: widget.turnWide && !widget.two,
+      alignment: alignment,
+    ),
+  );
 
-  Widget _spread(List<int> pages) {
-    if (pages.length == 1) return _page(pages.single);
+  Widget _spread(PagesItem item) {
+    final PagesItem(:chapter, :pages) = item;
+    if (pages.length == 1) return _page(chapter, pages.single);
     final rightToLeft = widget.direction == ReaderDirection.rightToLeft;
     final [left, right] = rightToLeft ? pages.reversed.toList() : pages;
     // Together in the middle, like an open book.
     return Row(
       children: [
-        Expanded(child: _page(left, alignment: Alignment.centerRight)),
-        Expanded(child: _page(right, alignment: Alignment.centerLeft)),
+        Expanded(child: _page(chapter, left, alignment: Alignment.centerRight)),
+        Expanded(child: _page(chapter, right, alignment: Alignment.centerLeft)),
       ],
     );
   }
@@ -218,33 +266,58 @@ class _PagedViewState extends State<PagedView> {
     // While zoomed in, dragging moves around the page instead of turning it.
     physics: _zoomed ? const NeverScrollableScrollPhysics() : null,
     onPageChanged: _onTurned,
-    itemCount: _spreads.length + 1,
+    itemCount: _items.length,
+    findChildIndexCallback: (key) {
+      final index = _items.indexWhere(
+        (item) => item.key == (key as ValueKey).value,
+      );
+      return index < 0 ? null : index;
+    },
     itemBuilder: (context, index) {
-      if (index == _spreads.length) return Center(child: widget.end);
-      var content = _spread(_spreads[index]);
-      // A page that scrolls would keep the ones above and below out of reach.
-      if (widget.fitWidth &&
-          !widget.two &&
-          widget.direction.axis == Axis.horizontal) {
-        final page = content;
-        content = LayoutBuilder(
-          builder: (_, space) => SingleChildScrollView(
-            physics: _zoomed ? const NeverScrollableScrollPhysics() : null,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: space.maxHeight),
-              child: Center(child: page),
-            ),
-          ),
-        );
-      }
-      return InteractiveViewer(
-        // Only the page being read follows the zoom.
-        transformationController: _current == index ? _zoom : null,
-        maxScale: 4,
-        minScale: 1,
-        panEnabled: _zoomed,
-        child: content,
+      final item = _items[index];
+      final page = switch (item) {
+        final JoinItem join => Center(child: widget.join(join)),
+        final PagesItem pages => _content(index, pages),
+      };
+      return KeyedSubtree(
+        key: ValueKey(item.key),
+        child: widget.book && widget.direction.axis == Axis.horizontal
+            ? BookTurn(
+                pages: _pages,
+                index: index,
+                leftwards: widget.direction.reversed,
+                // What lies below must not shine through.
+                child: ColoredBox(color: widget.paper, child: page),
+              )
+            : page,
       );
     },
   );
+
+  Widget _content(int index, PagesItem item) {
+    var content = _spread(item);
+    // A page that scrolls would keep the ones above and below out of reach.
+    if (widget.fitWidth &&
+        !widget.two &&
+        widget.direction.axis == Axis.horizontal) {
+      final page = content;
+      content = LayoutBuilder(
+        builder: (_, space) => SingleChildScrollView(
+          physics: _zoomed ? const NeverScrollableScrollPhysics() : null,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: space.maxHeight),
+            child: Center(child: page),
+          ),
+        ),
+      );
+    }
+    return InteractiveViewer(
+      // Only the page being read follows the zoom.
+      transformationController: _current == index ? _zoom : null,
+      maxScale: 4,
+      minScale: 1,
+      panEnabled: _zoomed,
+      child: content,
+    );
+  }
 }

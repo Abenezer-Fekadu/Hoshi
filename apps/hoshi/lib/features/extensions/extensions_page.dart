@@ -227,8 +227,7 @@ class _ExtensionsPageState extends ConsumerState<ExtensionsPage> {
           SliverList.list(
             children: [
               if (installed.isNotEmpty) _FindInside(_search.text.trim(), _type),
-              if (words.isEmpty && _type != MediaType.anime)
-                const _LocalSources(),
+              if (words.isEmpty) const _LocalSources(),
               Padding(
                 padding: const EdgeInsets.fromLTRB(gutter, 14, gutter, 0),
                 child: Wrap(
@@ -365,7 +364,7 @@ class _FindInside extends ConsumerWidget {
   }
 }
 
-/// The way to manga that needs no extension.
+/// The way to what needs no extension.
 class _LocalSources extends StatelessWidget {
   const _LocalSources();
 
@@ -377,7 +376,7 @@ class _LocalSources extends StatelessWidget {
       leading: const ExtensionBadge(localManifest),
       title: const Text('Local sources'),
       titleTextStyle: Theme.of(context).textTheme.titleMedium,
-      subtitle: const Text('Manga files on this device'),
+      subtitle: const Text('Anime and manga files on this device'),
       trailing: const Icon(Icons.chevron_right),
       onTap: () => context.push(Routes.files),
     ),

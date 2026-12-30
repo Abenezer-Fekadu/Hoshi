@@ -134,7 +134,8 @@ class LibraryRepository {
         );
       });
 
-  /// Stores the title and cover, leaving its place in the library alone.
+  /// Stores the title and cover, leaving its place in the library alone. A
+  /// cover that is known already stays when [entry] has none.
   Future<void> remember(TitleKey key, MediaEntry entry) => _db
       .into(_db.titles)
       .insertOnConflictUpdate(
@@ -143,8 +144,10 @@ class LibraryRepository {
           entryId: key.entryId,
           type: key.type,
           name: entry.title,
-          coverUrl: Value(entry.cover?.url.toString()),
-          coverHeaders: Value(jsonEncode(entry.cover?.headers ?? const {})),
+          coverUrl: Value.absentIfNull(entry.cover?.url.toString()),
+          coverHeaders: entry.cover == null
+              ? const Value.absent()
+              : Value(jsonEncode(entry.cover!.headers)),
         ),
       );
 

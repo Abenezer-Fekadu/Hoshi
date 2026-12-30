@@ -136,16 +136,18 @@ class ReaderSettings extends ConsumerWidget {
         ] else
           SettingsSection('Between the pages', [
             if (look.isStrip && look.direction.axis == Axis.vertical)
-              PillRow(Settings.stripWidth, 'Width on large screens', const {
-                600: 'Narrow',
-                820: 'Normal',
-                1100: 'Wide',
-              }, width: 76),
-            PillRow(Settings.stripGap, 'Space between pages', const {
-              0: 'None',
-              12: 'Small',
-              32: 'Large',
-            }, width: 76),
+              PillRow(
+                Settings.stripWidth,
+                'Width on large screens',
+                <double, String>{600: 'Narrow', 820: 'Normal', 1100: 'Wide'},
+                width: 76,
+              ),
+            PillRow(
+              flowing ? Settings.flowingGap : Settings.stripGap,
+              'Space between pages',
+              <double, String>{0: 'None', 6: 'Thin', 12: 'Small', 32: 'Large'},
+              width: 66,
+            ),
             if (flowing)
               const ToggleRow(
                 Settings.closeUp,
@@ -162,11 +164,13 @@ class ReaderSettings extends ConsumerWidget {
             ),
             if (ref.setting(Settings.tapToTurn))
               const ToggleRow(Settings.swapTaps, 'Swap the two sides'),
+            if (paged && look.direction.axis == Axis.horizontal)
+              PillRow(Settings.pageTurn, 'Pages turn like', {
+                PageTurn.slide: 'Slides',
+                PageTurn.book: 'A book',
+              }, width: 76),
             if (paged)
-              const ToggleRow(
-                Settings.animateTurns,
-                'Slide pages when tapping',
-              ),
+              const ToggleRow(Settings.animateTurns, 'Move pages when tapping'),
           ]),
         SettingsSection('Auto scroll', [
           if (!paged)
@@ -253,14 +257,20 @@ class ReaderSettings extends ConsumerWidget {
         const SettingsSection('Your progress', [
           PercentRow(Settings.readAt, 'A chapter is read after'),
         ], note: 'Below 100% when chapters end with pages that are no story.'),
-        const SettingsSection('Going to the next chapter', [
-          ToggleRow(
-            Settings.pullForNext,
-            'Pull past the end',
-            subtitle: 'Past the beginning for the one before',
+        SettingsSection('Going to the next chapter', [
+          const ToggleRow(
+            Settings.continuous,
+            'Read on without a break',
+            subtitle: 'The chapters before and after follow by themselves',
           ),
-          ToggleRow(Settings.skipFinished, 'Skip chapters you finished'),
-          ToggleRow(
+          if (!ref.setting(Settings.continuous))
+            const ToggleRow(
+              Settings.pullForNext,
+              'Pull past the end',
+              subtitle: 'Past the beginning for the one before',
+            ),
+          const ToggleRow(Settings.skipFinished, 'Skip chapters you finished'),
+          const ToggleRow(
             Settings.skipDuplicates,
             'Skip duplicates',
             subtitle: 'Other versions of the same chapter',

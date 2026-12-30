@@ -83,7 +83,7 @@ class EpisodeFactsService {
     Uri? notes,
     DateTime Function()? now,
   }) : _parts = parts ?? Uri.parse('https://api.aniskip.com/v2'),
-       _kinds = kinds ?? Uri.parse('https://api.jikan.moe/v4'),
+       _kinds = kinds ?? jikanAddress,
        _notes = notes ?? Uri.parse('https://api.ani.zip/mappings'),
        _now = now ?? DateTime.now;
 
@@ -208,25 +208,34 @@ class EpisodeFactsService {
       _get(_notes.replace(queryParameters: {'anilist_id': '$anilistId'}));
 
   /// Null when there is no answer: an episode plays just as well without.
-  Future<Object?> _get(Uri url) async {
-    try {
-      final response = await _client.get(url).timeout(_patience);
-      return response.statusCode == 200
-          ? jsonDecode(utf8.decode(response.bodyBytes))
-          : null;
-    } on Exception catch (error) {
-      debugPrint('No facts about episodes: $error');
-      return null;
-    }
+  Future<Object?> _get(Uri url) => getJson(_client, url);
+}
+
+/// What a service answers, or null when it does not.
+Future<Object?> getJson(http.Client client, Uri url) async {
+  try {
+    final response = await client
+        .get(url)
+        .timeout(EpisodeFactsService._patience);
+    return response.statusCode == 200
+        ? jsonDecode(utf8.decode(response.bodyBytes))
+        : null;
+  } on Exception catch (error) {
+    debugPrint('No answer from ${url.host}: $error');
+    return null;
   }
 }
+
+/// Jikan, which reads MyAnimeList.
+final Uri jikanAddress = Uri.parse(
+  _practice.isEmpty ? 'https://api.jikan.moe/v4' : '$_practice/jikan',
+);
 
 final episodeFactsProvider = Provider<EpisodeFactsService>(
   (ref) => EpisodeFactsService(
     ref.watch(httpClientProvider),
     ref.watch(databaseProvider),
     parts: _practice.isEmpty ? null : Uri.parse('$_practice/aniskip'),
-    kinds: _practice.isEmpty ? null : Uri.parse('$_practice/jikan'),
     notes: _practice.isEmpty ? null : Uri.parse('$_practice/anizip'),
   ),
 );

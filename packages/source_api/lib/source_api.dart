@@ -5,6 +5,7 @@
 /// implementation detail of whoever provides it.
 library;
 
+export 'src/dates.dart';
 export 'src/exceptions.dart';
 export 'src/filters.dart';
 export 'src/languages.dart';

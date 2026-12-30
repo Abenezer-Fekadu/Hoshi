@@ -136,6 +136,9 @@ of the catalogue have `catalogueId` as their source.
 
 Any failure arrives as a `SourceException` with a message fit to show.
 
+The reader keeps a list of chapters, puts a `ChapterJoin` between them, and adds the next
+or the one before while the person comes near. It drops those far away.
+
 ## Playing an episode
 
 Lumen Player does the playing; Hoshi tells it what to play and remembers how far
@@ -199,7 +202,8 @@ players make connections of their own and do not.
 
 1. `Folders` lists what is in the chosen folders. On Android, that is the system's
    own folder dialog and `Folders.kt`, and the app can read nothing else.
-2. `indexFiles` makes manga and chapters out of the names. It touches no files, so
+2. `indexFiles` makes manga and chapters out of the names, and `indexVideos` in
+   `episode_index.dart` anime and episodes. It touches no files, so
    every naming habit it knows has a test. A file for a whole volume has no chapter
    number, so that reading it does not count as one chapter.
 3. `LocalLibraryNotifier` stores that index, looks for changes when the app needs
@@ -210,7 +214,9 @@ players make connections of their own and do not.
    reader starts with the first and waits for the rest through `ArrivingImage`.
 
 A title is identified by the name of its folder and a chapter by its path below the
-chosen one, so progress survives moving the folder.
+chosen one, so progress survives moving the folder. Anime have `anime/` before that name,
+because a manga and its anime often share one. Of several seasons in a folder only the
+first has episode numbers: on a list, the others are titles of their own.
 
 `matchNames` in `list_match.dart` finds which title of the tracker's list a folder is,
 if only one has that name. Chapters and volumes that are read there are then shown as
@@ -258,6 +264,15 @@ order, numbers that are missing, and when to expect the next chapter. `UnitView`
 the person wants it: for a title if they changed it there, or else for all of its kind. `UnitActions` is what
 can be done with one of them, by sliding, holding or a button.
 
+## About a title
+
+`core/tracking/title_extras.dart` finds the other parts of a series at AniList, in the order
+they came out, and songs and news through Jikan. Each part of the page is a `Fold`, which
+builds and asks for what is in it only once it is open.
+
+`title_pictures.dart` finds pictures for titles that were stored without one, such as in the
+history.
+
 ## Categories and notes
 
 `TitleShelf` shows both on the page of a title. `NoteRepository` keeps one note for a
@@ -285,6 +300,11 @@ those rows in order. `DownloadService` works through it, continues half-finished
 videos where the site allows it, and picks up again after a restart. The player
 and the reader ask for a finished download before they ask the extension.
 Downloads stop while the app is closed.
+
+`hls.dart` reads streams that come in pieces (`.m3u8`): which qualities there are, and
+which pieces. A download of one is those pieces and a small playlist of its own that
+names them. Live and protected streams are refused. `versions` asks for the qualities
+of an episode, and `showQualitySheet` lets the person choose.
 
 What "the next" ones are is up to `unitsToDownload`, which begins at `placeIn`, like the
 large button of a title. Both need the units in reading order, so `inReadingOrder` turns

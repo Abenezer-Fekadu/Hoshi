@@ -168,6 +168,10 @@ class Downloads extends Table {
   /// folders had names that people can read.
   TextColumn get folder => text().nullable()();
 
+  /// The version of an episode the person asked for, such as "720p". Null for
+  /// the one in the settings.
+  TextColumn get quality => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {sourceId, entryId, unitId};
 }
@@ -332,7 +336,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// When a table changes, raise this and add a step to [migration].
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -373,6 +377,9 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 8) await m.createTable(favourites);
       if (from < 9) await m.createTable(notes);
+      if (from >= 3 && from < 10) {
+        await m.addColumn(downloads, downloads.quality);
+      }
     },
     beforeOpen: (_) async {
       // Off by default in SQLite. Deleting a category empties it.

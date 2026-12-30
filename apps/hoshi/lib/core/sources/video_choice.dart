@@ -114,8 +114,20 @@ List<VideoServer> inOrderOfChoice(
 
 /// The version to begin with. Extensions list the best one first, so that is
 /// taken unless it is larger than the person wants.
-VideoStream? chooseStream(List<VideoStream> streams, VideoQuality quality) {
-  final limit = quality.height;
+VideoStream? chooseStream(List<VideoStream> streams, VideoQuality quality) =>
+    chooseUpTo(quality.height, streams);
+
+/// The one [wanted] by its name or, where there is none, the closest that is
+/// not larger.
+VideoStream? chooseNamed(String wanted, List<VideoStream> streams) =>
+    streams.where((stream) => stream.label == wanted).firstOrNull ??
+    chooseUpTo(
+      int.tryParse(RegExp(r'(\d{3,4})p').firstMatch(wanted)?[1] ?? ''),
+      streams,
+    );
+
+/// The best of [streams] with a picture not taller than [limit].
+VideoStream? chooseUpTo(int? limit, List<VideoStream> streams) {
   final first = streams.firstOrNull;
   if (limit == null || (first?.height ?? limit + 1) <= limit) return first;
   final known = [

@@ -7,12 +7,30 @@ import '../core/widgets/motion.dart';
 import 'card_style.dart';
 
 class DockItem {
-  const DockItem(this.label, this.icon, this.selectedIcon, {this.badge = 0});
+  const DockItem(
+    this.label,
+    this.icon,
+    this.selectedIcon, {
+    this.badge = 0,
+    this.busy = false,
+    this.progress,
+    this.note,
+  });
 
   final String label;
   final IconData icon;
   final IconData selectedIcon;
+
+  /// How much there is to look at.
   final int badge;
+
+  /// Whether something is going on there, and how far it is from 0 to 1 if
+  /// that is known. Drawn as a ring around the icon.
+  final bool busy;
+  final double? progress;
+
+  /// What the [badge] or ring stands for, read aloud.
+  final String? note;
 }
 
 /// The floating navigation. The highlight glides to the chosen item while that
@@ -184,7 +202,11 @@ class _DockState extends State<Dock> with SingleTickerProviderStateMixin {
   ) {
     final selected = index == widget.index;
     final color = Color.lerp(colors.onSurfaceVariant, colors.onPrimary, open)!;
-    final updates = item.badge > 0 ? ', ${item.badge} new' : '';
+    final updates = item.note != null
+        ? ', ${item.note}'
+        : item.badge > 0
+        ? ', ${item.badge} new'
+        : '';
     return Tooltip(
       message: selected && widget.showsLabel ? '' : item.label,
       excludeFromSemantics: true,
@@ -207,10 +229,27 @@ class _DockState extends State<Dock> with SingleTickerProviderStateMixin {
                     child: Badge.count(
                       count: item.badge,
                       isLabelVisible: item.badge > 0,
-                      child: Icon(
-                        selected ? item.selectedIcon : item.icon,
-                        color: color,
-                        size: 24,
+                      child: SizedBox.square(
+                        dimension: item.busy ? 38 : 24,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            if (item.busy)
+                              Positioned.fill(
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.5,
+                                  value: item.progress,
+                                  color: selected ? color : colors.primary,
+                                  backgroundColor: color.withValues(alpha: .2),
+                                ),
+                              ),
+                            Icon(
+                              selected ? item.selectedIcon : item.icon,
+                              color: color,
+                              size: item.busy ? 20 : 24,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),

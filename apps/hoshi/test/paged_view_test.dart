@@ -4,23 +4,22 @@ import 'package:hoshi/features/reader/paged_view.dart';
 import 'package:hoshi/features/reader/pull_beyond.dart';
 import 'package:hoshi/features/reader/reader_controller.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:source_api/source_api.dart';
+
+import 'support/chapters.dart';
 
 void main() {
   testWidgets('stepping back from the end returns to the last page', (
     tester,
   ) async {
-    final controller = ReaderController(count: 3, page: 1);
+    final controller = ReaderController(chapter: chapterOf(1, 3), page: 1);
     addTearDown(controller.dispose);
     await tester.pumpWidget(
       MaterialApp(
         home: PagedView(
           controller: controller,
-          pages: [
-            for (var i = 0; i < 3; i++) RemoteFile(Uri.parse('http://x/$i')),
-          ],
+          chapters: [chapterOf(1, 3)],
           direction: ReaderDirection.rightToLeft,
-          end: const Text('The end'),
+          join: (_) => const Text('The end'),
         ),
       ),
     );
@@ -57,18 +56,16 @@ void main() {
   });
 
   testWidgets('two pages turn together and count as read', (tester) async {
-    final controller = ReaderController(count: 5, page: 0);
+    final controller = ReaderController(chapter: chapterOf(1, 5), page: 0);
     addTearDown(controller.dispose);
     await tester.pumpWidget(
       MaterialApp(
         home: PagedView(
           controller: controller,
-          pages: [
-            for (var i = 0; i < 5; i++) RemoteFile(Uri.parse('http://x/$i')),
-          ],
+          chapters: [chapterOf(1, 5)],
           direction: ReaderDirection.leftToRight,
           two: true,
-          end: const Text('The end'),
+          join: (_) => const Text('The end'),
         ),
       ),
     );

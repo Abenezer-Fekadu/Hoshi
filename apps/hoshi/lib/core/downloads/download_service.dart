@@ -16,6 +16,7 @@ import '../preferences/preferences.dart';
 import '../sources/source_providers.dart';
 import '../sources/video_choice.dart';
 import 'downloaded_files.dart';
+import 'hls.dart';
 
 /// A download together with the title it belongs to.
 class DownloadItem {
@@ -103,8 +104,9 @@ class DownloadService {
   Future<void> add(
     TitleKey key,
     MediaEntry entry,
-    List<MediaUnit> units,
-  ) async {
+    List<MediaUnit> units, {
+    String? quality,
+  }) async {
     await _library.remember(key, entry);
     final now = DateTime.now();
     await _db.batch((batch) {
@@ -120,11 +122,13 @@ class DownloadService {
             number: Value(unit.number),
             state: DownloadState.waiting,
             addedAt: now,
+            quality: Value(quality),
           ),
           onConflict: DoUpdate<$DownloadsTable, Download>(
-            (_) => const DownloadsCompanion(
-              state: Value(DownloadState.waiting),
-              problem: Value(null),
+            (_) => DownloadsCompanion(
+              state: const Value(DownloadState.waiting),
+              problem: const Value(null),
+              quality: Value(quality),
             ),
             where: (old) => old.state.equalsValue(DownloadState.failed),
           ),
@@ -440,11 +444,11 @@ class DownloadService {
           p.basenameWithoutExtension(file.path): p.basename(file.path),
     };
     var done = 0;
-    var next = 0;
-    Future<void> worker() async {
-      while (next < pages.length) {
-        job.check();
-        final index = next++;
+    await _together(
+      pages.length,
+      _preferences().get(Settings.pagesAtOnce).round(),
+      job,
+      (index) async {
         final name = nameOf(index);
         names[name] ??= await _savePage(pages[index], folder, name, job);
         done++;
@@ -452,20 +456,35 @@ class DownloadService {
           row,
           DownloadsCompanion(done: Value(done), total: Value(pages.length)),
         );
+      },
+    );
+    return DownloadedFiles(
+      pages: [for (var i = 0; i < pages.length; i++) names[nameOf(i)]!],
+    );
+  }
+
+  /// Does [work] for [count] things, a few [atOnce].
+  static Future<void> _together(
+    int count,
+    int atOnce,
+    _Job job,
+    Future<void> Function(int index) work,
+  ) async {
+    var next = 0;
+    Future<void> worker() async {
+      while (next < count) {
+        job.check();
+        await work(next++);
       }
     }
 
     await Future.wait([
-      for (var i = _preferences().get(Settings.pagesAtOnce); i > 0; i--)
-        worker(),
+      for (var i = 0; i < atOnce; i++) worker(),
     ], eagerError: true).catchError((Object error) {
       // The other workers should not go on for nothing.
       job.stopped = true;
       throw error;
     });
-    return DownloadedFiles(
-      pages: [for (var i = 0; i < pages.length; i++) names[nameOf(i)]!],
-    );
   }
 
   /// Returns the name of the file.
@@ -475,26 +494,55 @@ class DownloadService {
     String name,
     _Job job,
   ) async {
+    final bytes = await _fetch(page, job);
+    final type = lookupMimeType('', headerBytes: bytes);
+    // Other apps go by the ending.
+    final ending = type == null || !type.startsWith('image/')
+        ? ''
+        : '.${type == 'image/jpeg' ? 'jpg' : extensionFromMime(type)}';
+    return _saveBytes(bytes, folder, name, ending);
+  }
+
+  /// Under a name of its own until all of it is there.
+  static Future<String> _saveBytes(
+    List<int> bytes,
+    Directory folder,
+    String name,
+    String ending,
+  ) async {
+    final partial = File('${folder.path}/$name.part');
+    await partial.writeAsBytes(bytes);
+    await partial.rename('${folder.path}/$name$ending');
+    return '$name$ending';
+  }
+
+  /// A small file, asking again a few times.
+  Future<Uint8List> _fetch(
+    RemoteFile file,
+    _Job job, {
+    HlsRange? range,
+    bool text = false,
+  }) async {
+    final headers = {
+      ...file.headers,
+      if (range != null) 'range': 'bytes=${range.from}-${range.until - 1}',
+    };
     for (var attempt = 1; ; attempt++) {
       job.check();
       try {
         final response = await _client
-            .get(page.url, headers: page.headers)
+            .get(file.url, headers: headers)
             .timeout(_patience);
         job.check();
-        if (response.statusCode == 200 &&
-            response.bodyBytes.isNotEmpty &&
-            !_isText(response.headers)) {
-          final bytes = response.bodyBytes;
-          final type = lookupMimeType('', headerBytes: bytes);
-          // Other apps go by the ending.
-          final ending = type == null || !type.startsWith('image/')
-              ? ''
-              : '.${type == 'image/jpeg' ? 'jpg' : extensionFromMime(type)}';
-          final partial = File('${folder.path}/$name.part');
-          await partial.writeAsBytes(bytes);
-          await partial.rename('${folder.path}/$name$ending');
-          return '$name$ending';
+        final bytes = response.bodyBytes;
+        if (bytes.isNotEmpty && (text || !_isText(response.headers))) {
+          if (response.statusCode == 206 && range != null) return bytes;
+          if (response.statusCode == 200 &&
+              (range == null || bytes.length >= range.until)) {
+            return range == null
+                ? bytes
+                : Uint8List.sublistView(bytes, range.from, range.until);
+          }
         }
         if (attempt == _attempts || response.statusCode == 404) {
           throw SourceException(_refusal(response.statusCode));
@@ -510,22 +558,45 @@ class DownloadService {
 
   /// Where another app can download an episode. Those can often put together
   /// videos that come in pieces.
-  Future<VideoStream> linkTo(UnitKey key) async => _chooseVideo(
-    key,
-    _Job(key.unitId),
-    await _sourceOf(key.sourceId),
-    pieces: true,
-  );
+  Future<VideoStream> linkTo(UnitKey key, {String? quality}) async {
+    final job = _Job(key.unitId);
+    final offers = await _findVideos(
+      key,
+      job,
+      await _sourceOf(key.sourceId),
+      forOther: true,
+    );
+    final (:stream, :version) = _choose(offers, quality);
+    // The address of one version alone would leave out its sound.
+    if (version == null || version.sounds.isNotEmpty) return stream;
+    return VideoStream(
+      file: RemoteFile(version.url, headers: stream.file.headers),
+      label: stream.label,
+      height: stream.height,
+      subtitles: stream.subtitles,
+    );
+  }
 
-  /// Goes past servers that do not answer, or only send videos in pieces.
-  Future<VideoStream> _chooseVideo(
+  /// The versions of an episode to choose from, the best one first.
+  Future<List<VideoOffer>> versions(UnitKey key) async =>
+      _findVideos(key, _Job(key.unitId), await _sourceOf(key.sourceId));
+
+  VideoOffer _choose(List<VideoOffer> offers, String? wanted) {
+    final streams = [for (final offer in offers) offer.stream];
+    final chosen = wanted == null
+        ? chooseStream(streams, _preferences().get(Settings.downloadQuality))
+        : chooseNamed(wanted, streams);
+    return offers[streams.indexOf(chosen!)];
+  }
+
+  /// Goes past servers that do not answer, or whose videos cannot be saved.
+  Future<List<VideoOffer>> _findVideos(
     UnitKey row,
     _Job job,
     MediaSource source, {
-    bool pieces = false,
+    bool forOther = false,
   }) async {
     final preferences = _preferences();
-    final quality = preferences.get(Settings.downloadQuality);
     final choice = ServerChoice.of(preferences);
     final servers = inOrderOfChoice(
       choice.allowed(await source.servers(row.unitId)),
@@ -536,15 +607,13 @@ class DownloadService {
     job.check();
     if (servers.isEmpty) {
       final streams = await source.streams(row.unitId);
-      job.check();
-      return chooseDownload(streams, quality, pieces: pieces);
+      return _offersIn(streams, job, forOther: forOther);
     }
     late SourceException problem;
     for (final server in servers) {
       try {
         final streams = await source.streams(row.unitId, server: server.id);
-        job.check();
-        return chooseDownload(streams, quality, pieces: pieces);
+        return await _offersIn(streams, job, forOther: forOther);
       } on SourceException catch (error) {
         problem = error;
       }
@@ -552,17 +621,202 @@ class DownloadService {
     throw problem;
   }
 
+  /// Looks into the streams that are playlists of several versions. One
+  /// [forOther] apps may also be something that only those understand.
+  Future<List<VideoOffer>> _offersIn(
+    List<VideoStream> streams,
+    _Job job, {
+    required bool forOther,
+  }) async {
+    job.check();
+    if (streams.isEmpty) {
+      throw const SourceException('This episode has no video.');
+    }
+    final offers = <VideoOffer>[];
+    Object? problem;
+    for (final stream in streams) {
+      final address = '${stream.file.url}'.toLowerCase();
+      final isDash = address.contains('.mpd');
+      if (isDash && !forOther) continue;
+      if (isDash || !address.contains('.m3u8')) {
+        offers.add((stream: stream, version: null));
+        continue;
+      }
+      try {
+        offers.addAll(await _versionsOf(stream, job));
+      } on _Stopped {
+        rethrow;
+      } on Exception catch (error) {
+        problem = error;
+        if (forOther) offers.add((stream: stream, version: null));
+      }
+    }
+    if (offers.isEmpty) {
+      if (problem is SourceException) throw problem;
+      throw const SourceException(_cannotKeep);
+    }
+    return offers;
+  }
+
+  Future<List<VideoOffer>> _versionsOf(VideoStream stream, _Job job) async {
+    final (text, from) = await _playlist(stream.file, job);
+    final versions = readVersions(text, from);
+    if (versions.isEmpty) {
+      return [
+        (
+          stream: stream,
+          version: HlsVersion(stream.file.url, height: stream.height),
+        ),
+      ];
+    }
+    return [
+      for (final version in versions)
+        (
+          stream: VideoStream(
+            file: stream.file,
+            label: version.height == null && versions.length == 1
+                ? stream.label
+                : version.label,
+            height: version.height ?? stream.height,
+            subtitles: stream.subtitles,
+          ),
+          version: version,
+        ),
+    ];
+  }
+
+  /// The text of a playlist and where it came from in the end, because the
+  /// addresses in it begin there.
+  Future<(String, Uri)> _playlist(RemoteFile file, _Job job) async {
+    final request = http.Request('GET', file.url)..headers.addAll(file.headers);
+    final response = await _client.send(request).timeout(_patience);
+    final from = switch (response) {
+      http.BaseResponseWithUrl(:final url) => url,
+      _ => file.url,
+    };
+    final text = await utf8.decodeStream(response.stream).timeout(_patience);
+    job.check();
+    if (response.statusCode != 200) {
+      throw SourceException(_refusal(response.statusCode));
+    }
+    if (!isHls(text)) throw const SourceException(_cannotKeep);
+    return (text, from);
+  }
+
+  /// About how large a version will be, or null.
+  Future<int?> sizeOf(VideoOffer offer) async {
+    final version = offer.version;
+    if (version == null || version.bitrate == 0) return null;
+    final (text, from) = await _playlist(
+      RemoteFile(version.url, headers: offer.stream.file.headers),
+      _Job(''),
+    );
+    final length = readPieces(text, from).length;
+    return version.bitrate * length.inSeconds ~/ 8;
+  }
+
+  /// Saves a video that comes in pieces, with a playlist for the player.
+  /// Returns the name of that.
+  Future<String> _saveInPieces(
+    Download row,
+    _Job job,
+    VideoOffer offer,
+    Directory folder,
+    String name,
+  ) async {
+    final (:stream, version: HlsVersion(:url, :sounds)!) = offer;
+    final lists = <HlsPieces>[];
+    try {
+      for (final from in [url, for (final sound in sounds) sound.url]) {
+        final (text, base) = await _playlist(
+          RemoteFile(from, headers: stream.file.headers),
+          job,
+        );
+        lists.add(readPieces(text, base));
+      }
+    } on HlsProblem catch (problem) {
+      throw SourceException(problem.message);
+    } on FormatException {
+      throw const SourceException(_cannotKeep);
+    }
+    final saved = {
+      await for (final file in folder.list())
+        if (file is File && !file.path.endsWith('.part'))
+          p.basenameWithoutExtension(file.path): file,
+    };
+    final parts = [
+      for (final (index, list) in lists.indexed)
+        for (final (number, part) in list.parts.indexed)
+          (
+            list: index,
+            part: part,
+            name: '$name-$index-${'$number'.padLeft(5, '0')}',
+            locked: list.isLocked,
+          ),
+    ];
+    final names = [for (final _ in lists) <HlsPart, String>{}];
+    var bytes = 0, done = 0;
+    await _together(parts.length, _piecesAtOnce, job, (index) async {
+      final (:list, :part, :name, :locked) = parts[index];
+      if (saved[name] case final file?) {
+        names[list][part] = p.basename(file.path);
+        bytes += await file.length();
+      } else {
+        final content = await _fetch(
+          RemoteFile(part.url, headers: stream.file.headers),
+          job,
+          range: part.range,
+          // Some sites call their pieces something else.
+          text: true,
+        );
+        if (looksLikePage(content)) throw const SourceException(_cannotKeep);
+        names[list][part] = await _saveBytes(
+          content,
+          folder,
+          name,
+          endingOf(content, part.url, locked: locked),
+        );
+        bytes += content.length;
+      }
+      done++;
+      await _write(
+        row,
+        DownloadsCompanion(
+          done: Value(bytes),
+          // Nobody says how large all of it is.
+          total: Value(bytes * parts.length ~/ done),
+        ),
+      );
+    });
+    final written = <String>[];
+    for (final (index, list) in lists.indexed) {
+      final file = '$name-$index.m3u8';
+      await File('${folder.path}/$file')
+          .writeAsString(writePieces(list, names[index]));
+      written.add(file);
+    }
+    if (written.length == 1) return written.first;
+    await File('${folder.path}/$name.m3u8').writeAsString(
+      writeVersion(offer.version!, written.first, written.sublist(1)),
+    );
+    return '$name.m3u8';
+  }
+
+  static const _piecesAtOnce = 4;
+
   Future<DownloadedFiles> _saveVideo(
     Download row,
     _Job job,
     MediaSource source,
     Directory folder,
   ) async {
-    final stream = await _chooseVideo(
+    final offers = await _findVideos(
       (sourceId: row.sourceId, unitId: row.unitId),
       job,
       source,
     );
+    var offer = _choose(offers, row.quality);
+    final stream = offer.stream;
     final path = stream.file.url.path;
     final ending = RegExp(r'\.(mp4|m4v|mkv|webm|ogv|mov|avi|ts)$')
         .firstMatch(path.toLowerCase())?[0];
@@ -571,8 +825,21 @@ class DownloadService {
       0,
       8,
     );
-    final file = File('${folder.path}/video-$version${ending ?? '.mp4'}');
-    if (!await file.exists()) await _saveLarge(row, job, stream.file, file);
+    var video = 'video-$version${ending ?? '.mp4'}';
+    if (offer.version == null) {
+      final file = File('${folder.path}/$video');
+      try {
+        if (!await file.exists()) {
+          await _saveLarge(row, job, stream.file, file);
+        }
+      } on _InPieces {
+        // Nothing in its address gave that away.
+        offer = _choose(await _versionsOf(stream, job), row.quality);
+      }
+    }
+    if (offer.version != null) {
+      video = await _saveInPieces(row, job, offer, folder, 'video-$version');
+    }
 
     final subtitles = <({String name, String label, String? language})>[];
     for (final (index, track) in stream.subtitles.indexed) {
@@ -596,8 +863,8 @@ class DownloadService {
       }
     }
     return DownloadedFiles(
-      video: file.uri.pathSegments.last,
-      label: stream.label,
+      video: video,
+      label: offer.stream.label,
       subtitles: subtitles,
     );
   }
@@ -624,9 +891,13 @@ class DownloadService {
       await response.stream.listen(null).cancel();
       throw SourceException(_refusal(response.statusCode));
     }
-    if (_isText(response.headers) || _isPlaylist(response.headers)) {
+    if (_isPlaylist(response.headers)) {
       await response.stream.listen(null).cancel();
-      throw const SourceException(_inPieces);
+      throw const _InPieces();
+    }
+    if (_isText(response.headers)) {
+      await response.stream.listen(null).cancel();
+      throw const SourceException(_cannotKeep);
     }
     if (response.statusCode == 200) have = 0;
     final length = response.contentLength;
@@ -670,7 +941,7 @@ class DownloadService {
       (headers['content-type'] ?? '').startsWith('text/');
 
   static bool _isPlaylist(Map<String, String> headers) =>
-      RegExp('mpegurl|dash').hasMatch(headers['content-type'] ?? '');
+      RegExp('mpegurl').hasMatch(headers['content-type'] ?? '');
 
   Future<bool> _setState(
     Download row,
@@ -893,27 +1164,36 @@ class DownloadService {
   }
 }
 
-const _inPieces =
-    'This site sends its videos in small pieces, which cannot be downloaded '
-    'yet.';
+const _cannotKeep =
+    'This site sends its video in a form that Hoshi cannot save.';
 
-/// The version of an episode to download.
+/// A version of an episode. Those that come in pieces say where these are.
+typedef VideoOffer = ({VideoStream stream, HlsVersion? version});
+
+/// Whether a site answered with a page instead of what was asked for.
 @visibleForTesting
-VideoStream chooseDownload(
-  List<VideoStream> streams,
-  VideoQuality quality, {
-  bool pieces = false,
-}) {
-  if (streams.isEmpty) {
-    throw const SourceException('This episode has no video.');
+bool looksLikePage(List<int> bytes) => RegExp(
+  r'^\s*<(!doctype|html)',
+  caseSensitive: false,
+).hasMatch(latin1.decode(bytes.take(64).toList()));
+
+/// What the file of a piece has to end with for players to open it.
+@visibleForTesting
+String endingOf(List<int> bytes, Uri from, {required bool locked}) {
+  if (!locked && bytes.length > 8) {
+    if (bytes[0] == 0x47) return '.ts';
+    final box = latin1.decode(bytes.sublist(4, 8));
+    if (const {'ftyp', 'styp', 'moof', 'sidx', 'moov'}.contains(box)) {
+      return '.m4s';
+    }
+    if (latin1.decode(bytes.sublist(0, 3)) == 'ID3' ||
+        (bytes[0] == 0xff && bytes[1] & 0xf0 == 0xf0)) {
+      return '.aac';
+    }
   }
-  final whole = [
-    for (final stream in streams)
-      if (pieces || !RegExp(r'\.(m3u8|mpd)$').hasMatch(stream.file.url.path))
-        stream,
-  ];
-  if (whole.isEmpty) throw const SourceException(_inPieces);
-  return chooseStream(whole, quality)!;
+  final known = RegExp(r'\.(ts|m4s|mp4|m4a|aac)$')
+      .firstMatch(from.path.toLowerCase());
+  return known?[0] ?? (bytes.length == 16 ? '.key' : '.ts');
 }
 
 /// [text] as the name of a file or folder on any system.
@@ -954,6 +1234,11 @@ class _Job {
     stopped = true;
     return ended;
   }
+}
+
+/// What was taken for one file is a playlist.
+class _InPieces implements Exception {
+  const _InPieces();
 }
 
 class _Stopped implements Exception {

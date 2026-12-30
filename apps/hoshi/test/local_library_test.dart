@@ -128,6 +128,31 @@ void main() {
     expect(now.titles.first.units, hasLength(3));
   });
 
+  test('videos are anime, with the subtitles next to them', () async {
+    for (final name in ['01.mkv', '02.mkv', '02.en.srt', 'cover.png']) {
+      final file = File('${manga.path}/Sky/$name');
+      await file.parent.create(recursive: true);
+      await file.writeAsBytes(_pixel);
+    }
+    await pack('Sky c1.cbz', const ZipWriteFormat(), 1);
+    final container = open();
+    await container.read(localLibraryProvider.notifier).addFolder();
+    final source = await container.read(sourceProvider(localSourceId).future);
+    Future<MediaEntry> find(MediaType type) async =>
+        (await source.search('sky', type, 1)).entries.single;
+    final anime = await find(MediaType.anime);
+    expect((anime.id, anime.title), ('anime/Sky', 'Sky'));
+    expect(await File.fromUri(anime.cover!.url).readAsBytes(), _pixel);
+    expect((await find(MediaType.manga)).id, 'Sky');
+
+    final units = (await source.details(anime.id, MediaType.anime)).units;
+    expect(units.map((unit) => unit.title), ['Episode 1', 'Episode 2']);
+    final [stream] = await source.streams(units.last.id);
+    expect(stream.file.url.toFilePath(), '${manga.path}/Sky/02.mkv');
+    expect(stream.subtitles.single.language, 'en');
+    expect((await source.streams(units.first.id)).single.subtitles, isEmpty);
+  });
+
   test('remembers the index, also while the folder is away', () async {
     await pack('A/1.cbz', const ZipWriteFormat(), 1);
     await open().read(localLibraryProvider.notifier).addFolder();

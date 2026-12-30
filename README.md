@@ -10,8 +10,8 @@ and Saikou.
 - **Extensions** supply the episodes and chapters. Each one is a small
   JavaScript file for one website, installed from inside the app. Hoshi comes
   with none, and offers three.
-- **Local sources**, your own files: CBZ, ZIP, CBR, RAR, CB7, 7Z, CBT, TAR and folders of pictures.
-  Chapters you read according to your list are greyed out.
+- **Local sources**, your own files: CBZ, ZIP, CBR, RAR, CB7, 7Z, CBT, TAR and folders of pictures
+  for manga, and videos with their subtitles for anime. What your list says you finished is greyed out.
 - **Servers in your order**, switched on and off, with languages and DNS over HTTPS.
 - **Updates**: what came out lately, a calendar of the week or month, and the news.
 - **Play on a TV** with Chromecast or DLNA, and use the phone as the remote.
@@ -151,17 +151,22 @@ Extensions made for Mihon, such as those of Keiyoushi, cannot be installed. They
 are Android programs written against Mihon's own code; Hoshi runs scripts, so
 that the same extension works on every platform.
 
-## Read your own files
+## Read and watch your own files
 
-Go to **Extensions → Local sources** and choose the folder you keep your manga in:
+Go to **Extensions → Local sources** and choose the folder you keep them in:
 
 ```
-Manga/
+My files/
 ├── One Title/
 │   ├── cover.jpg            optional
 │   ├── One Title c001.cbz   an archive for each chapter or volume
 │   └── Chapter 2/           or a folder with pictures
-└── Another Title v01.cbz    loose files belong together by name
+├── Another Title v01.cbz    loose files belong together by name
+└── An Anime/                videos make it an anime
+    ├── Season 1/
+    │   ├── An Anime - 01.mkv
+    │   └── An Anime - 01.en.srt   subtitles of the same name
+    └── Season 2/
 ```
 
 Hoshi looks for changes when it opens; **Scan again** does it right away. Files

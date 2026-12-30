@@ -55,7 +55,12 @@ class DownloadSettingsPage extends ConsumerWidget {
               for (final count in Settings.pagesAtOnce.options)
                 count: plainNumber(count),
             }, width: 48),
-            PillRow(Settings.downloadQuality, 'Episodes in', {
+            const ToggleRow(
+              Settings.askQuality,
+              'Ask for the quality of episodes',
+              subtitle: 'With what the site has to choose from',
+            ),
+            PillRow(Settings.downloadQuality, 'Without asking, in', {
               for (final quality in VideoQuality.values) quality: quality.label,
             }, width: 62),
           ],

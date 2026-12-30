@@ -3027,6 +3027,17 @@ class $DownloadsTable extends Downloads
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _qualityMeta = const VerificationMeta(
+    'quality',
+  );
+  @override
+  late final GeneratedColumn<String> quality = GeneratedColumn<String>(
+    'quality',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     sourceId,
@@ -3043,6 +3054,7 @@ class $DownloadsTable extends Downloads
     problem,
     addedAt,
     folder,
+    quality,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3138,6 +3150,12 @@ class $DownloadsTable extends Downloads
         folder.isAcceptableOrUnknown(data['folder']!, _folderMeta),
       );
     }
+    if (data.containsKey('quality')) {
+      context.handle(
+        _qualityMeta,
+        quality.isAcceptableOrUnknown(data['quality']!, _qualityMeta),
+      );
+    }
     return context;
   }
 
@@ -3207,6 +3225,10 @@ class $DownloadsTable extends Downloads
         DriftSqlType.string,
         data['${effectivePrefix}folder'],
       ),
+      quality: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}quality'],
+      ),
     );
   }
 
@@ -3245,6 +3267,10 @@ class Download extends DataClass implements Insertable<Download> {
   /// Where it is inside the folder for downloads. Null for those from before
   /// folders had names that people can read.
   final String? folder;
+
+  /// The version of an episode the person asked for, such as "720p". Null for
+  /// the one in the settings.
+  final String? quality;
   const Download({
     required this.sourceId,
     required this.entryId,
@@ -3260,6 +3286,7 @@ class Download extends DataClass implements Insertable<Download> {
     this.problem,
     required this.addedAt,
     this.folder,
+    this.quality,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3292,6 +3319,9 @@ class Download extends DataClass implements Insertable<Download> {
     if (!nullToAbsent || folder != null) {
       map['folder'] = Variable<String>(folder);
     }
+    if (!nullToAbsent || quality != null) {
+      map['quality'] = Variable<String>(quality);
+    }
     return map;
   }
 
@@ -3317,6 +3347,9 @@ class Download extends DataClass implements Insertable<Download> {
       folder: folder == null && nullToAbsent
           ? const Value.absent()
           : Value(folder),
+      quality: quality == null && nullToAbsent
+          ? const Value.absent()
+          : Value(quality),
     );
   }
 
@@ -3344,6 +3377,7 @@ class Download extends DataClass implements Insertable<Download> {
       problem: serializer.fromJson<String?>(json['problem']),
       addedAt: serializer.fromJson<DateTime>(json['addedAt']),
       folder: serializer.fromJson<String?>(json['folder']),
+      quality: serializer.fromJson<String?>(json['quality']),
     );
   }
   @override
@@ -3368,6 +3402,7 @@ class Download extends DataClass implements Insertable<Download> {
       'problem': serializer.toJson<String?>(problem),
       'addedAt': serializer.toJson<DateTime>(addedAt),
       'folder': serializer.toJson<String?>(folder),
+      'quality': serializer.toJson<String?>(quality),
     };
   }
 
@@ -3386,6 +3421,7 @@ class Download extends DataClass implements Insertable<Download> {
     Value<String?> problem = const Value.absent(),
     DateTime? addedAt,
     Value<String?> folder = const Value.absent(),
+    Value<String?> quality = const Value.absent(),
   }) => Download(
     sourceId: sourceId ?? this.sourceId,
     entryId: entryId ?? this.entryId,
@@ -3401,6 +3437,7 @@ class Download extends DataClass implements Insertable<Download> {
     problem: problem.present ? problem.value : this.problem,
     addedAt: addedAt ?? this.addedAt,
     folder: folder.present ? folder.value : this.folder,
+    quality: quality.present ? quality.value : this.quality,
   );
   Download copyWithCompanion(DownloadsCompanion data) {
     return Download(
@@ -3418,6 +3455,7 @@ class Download extends DataClass implements Insertable<Download> {
       problem: data.problem.present ? data.problem.value : this.problem,
       addedAt: data.addedAt.present ? data.addedAt.value : this.addedAt,
       folder: data.folder.present ? data.folder.value : this.folder,
+      quality: data.quality.present ? data.quality.value : this.quality,
     );
   }
 
@@ -3437,7 +3475,8 @@ class Download extends DataClass implements Insertable<Download> {
           ..write('files: $files, ')
           ..write('problem: $problem, ')
           ..write('addedAt: $addedAt, ')
-          ..write('folder: $folder')
+          ..write('folder: $folder, ')
+          ..write('quality: $quality')
           ..write(')'))
         .toString();
   }
@@ -3458,6 +3497,7 @@ class Download extends DataClass implements Insertable<Download> {
     problem,
     addedAt,
     folder,
+    quality,
   );
   @override
   bool operator ==(Object other) =>
@@ -3476,7 +3516,8 @@ class Download extends DataClass implements Insertable<Download> {
           other.files == this.files &&
           other.problem == this.problem &&
           other.addedAt == this.addedAt &&
-          other.folder == this.folder);
+          other.folder == this.folder &&
+          other.quality == this.quality);
 }
 
 class DownloadsCompanion extends UpdateCompanion<Download> {
@@ -3494,6 +3535,7 @@ class DownloadsCompanion extends UpdateCompanion<Download> {
   final Value<String?> problem;
   final Value<DateTime> addedAt;
   final Value<String?> folder;
+  final Value<String?> quality;
   final Value<int> rowid;
   const DownloadsCompanion({
     this.sourceId = const Value.absent(),
@@ -3510,6 +3552,7 @@ class DownloadsCompanion extends UpdateCompanion<Download> {
     this.problem = const Value.absent(),
     this.addedAt = const Value.absent(),
     this.folder = const Value.absent(),
+    this.quality = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   DownloadsCompanion.insert({
@@ -3527,6 +3570,7 @@ class DownloadsCompanion extends UpdateCompanion<Download> {
     this.problem = const Value.absent(),
     required DateTime addedAt,
     this.folder = const Value.absent(),
+    this.quality = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : sourceId = Value(sourceId),
        entryId = Value(entryId),
@@ -3550,6 +3594,7 @@ class DownloadsCompanion extends UpdateCompanion<Download> {
     Expression<String>? problem,
     Expression<DateTime>? addedAt,
     Expression<String>? folder,
+    Expression<String>? quality,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -3567,6 +3612,7 @@ class DownloadsCompanion extends UpdateCompanion<Download> {
       if (problem != null) 'problem': problem,
       if (addedAt != null) 'added_at': addedAt,
       if (folder != null) 'folder': folder,
+      if (quality != null) 'quality': quality,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -3586,6 +3632,7 @@ class DownloadsCompanion extends UpdateCompanion<Download> {
     Value<String?>? problem,
     Value<DateTime>? addedAt,
     Value<String?>? folder,
+    Value<String?>? quality,
     Value<int>? rowid,
   }) {
     return DownloadsCompanion(
@@ -3603,6 +3650,7 @@ class DownloadsCompanion extends UpdateCompanion<Download> {
       problem: problem ?? this.problem,
       addedAt: addedAt ?? this.addedAt,
       folder: folder ?? this.folder,
+      quality: quality ?? this.quality,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -3656,6 +3704,9 @@ class DownloadsCompanion extends UpdateCompanion<Download> {
     if (folder.present) {
       map['folder'] = Variable<String>(folder.value);
     }
+    if (quality.present) {
+      map['quality'] = Variable<String>(quality.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -3679,6 +3730,7 @@ class DownloadsCompanion extends UpdateCompanion<Download> {
           ..write('problem: $problem, ')
           ..write('addedAt: $addedAt, ')
           ..write('folder: $folder, ')
+          ..write('quality: $quality, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -8735,6 +8787,7 @@ typedef $$DownloadsTableCreateCompanionBuilder = DownloadsCompanion Function({
   Value<String?> problem,
   required DateTime addedAt,
   Value<String?> folder,
+  Value<String?> quality,
   Value<int> rowid,
 });
 typedef $$DownloadsTableUpdateCompanionBuilder = DownloadsCompanion Function({
@@ -8752,6 +8805,7 @@ typedef $$DownloadsTableUpdateCompanionBuilder = DownloadsCompanion Function({
   Value<String?> problem,
   Value<DateTime> addedAt,
   Value<String?> folder,
+  Value<String?> quality,
   Value<int> rowid,
 });
 
@@ -8835,6 +8889,11 @@ class $$DownloadsTableFilterComposer
     column: $table.folder,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnFilters<String> get quality => $composableBuilder(
+    column: $table.quality,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$DownloadsTableOrderingComposer
@@ -8915,6 +8974,11 @@ class $$DownloadsTableOrderingComposer
     column: $table.folder,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get quality => $composableBuilder(
+    column: $table.quality,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$DownloadsTableAnnotationComposer
@@ -8967,6 +9031,9 @@ class $$DownloadsTableAnnotationComposer
 
   GeneratedColumn<String> get folder =>
       $composableBuilder(column: $table.folder, builder: (column) => column);
+
+  GeneratedColumn<String> get quality =>
+      $composableBuilder(column: $table.quality, builder: (column) => column);
 }
 
 class $$DownloadsTableTableManager
@@ -9011,6 +9078,7 @@ class $$DownloadsTableTableManager
                 Value<String?> problem = const Value.absent(),
                 Value<DateTime> addedAt = const Value.absent(),
                 Value<String?> folder = const Value.absent(),
+                Value<String?> quality = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => DownloadsCompanion(
                 sourceId: sourceId,
@@ -9027,6 +9095,7 @@ class $$DownloadsTableTableManager
                 problem: problem,
                 addedAt: addedAt,
                 folder: folder,
+                quality: quality,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -9045,6 +9114,7 @@ class $$DownloadsTableTableManager
                 Value<String?> problem = const Value.absent(),
                 required DateTime addedAt,
                 Value<String?> folder = const Value.absent(),
+                Value<String?> quality = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => DownloadsCompanion.insert(
                 sourceId: sourceId,
@@ -9061,6 +9131,7 @@ class $$DownloadsTableTableManager
                 problem: problem,
                 addedAt: addedAt,
                 folder: folder,
+                quality: quality,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

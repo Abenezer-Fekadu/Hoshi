@@ -44,7 +44,7 @@ final unpackerProvider = Provider<Unpacker>(
   ),
 );
 
-/// The manga in the folders that the person chose.
+/// The anime and manga in the folders that the person chose.
 class LocalLibrary {
   const LocalLibrary({
     this.folders = const [],
@@ -57,18 +57,17 @@ class LocalLibrary {
   });
 
   final List<String> folders;
-  final List<LocalManga> titles;
+  final List<LocalTitle> titles;
 
-  /// Pictures, by the name of the manga.
+  /// Pictures, by the id of the title.
   final Map<String, RemoteFile> covers;
 
   /// The covers they were published with, from the catalogue.
   final Map<String, RemoteFile> originals;
 
   /// A picture that the person put into the folder goes before anything else.
-  RemoteFile? coverOf(LocalManga manga) =>
-      (manga.cover == null ? originals[manga.name] : null) ??
-      covers[manga.name];
+  RemoteFile? coverOf(LocalTitle manga) =>
+      (manga.cover == null ? originals[manga.id] : null) ?? covers[manga.id];
 
   /// Goes up when pages about these titles should be built again.
   final int revision;
@@ -77,12 +76,15 @@ class LocalLibrary {
   /// Why the last look at the folders did not work.
   final String? problem;
 
-  LocalManga? find(String name) =>
-      titles.where((manga) => manga.name == name).firstOrNull;
+  LocalTitle? find(String id) =>
+      titles.where((title) => title.id == id).firstOrNull;
+
+  Iterable<LocalTitle> of(MediaType type) =>
+      titles.where((title) => title.type == type);
 
   LocalLibrary _with({
     List<String>? folders,
-    List<LocalManga>? titles,
+    List<LocalTitle>? titles,
     Map<String, RemoteFile>? covers,
     Map<String, RemoteFile>? originals,
     int? revision,
@@ -201,7 +203,7 @@ class LocalLibraryNotifier extends AsyncNotifier<LocalLibrary> {
       final before = await future;
       if (!ref.mounted) return;
       state = AsyncData(before._with(scanning: true));
-      final titles = <String, LocalManga>{};
+      final titles = <String, LocalTitle>{};
       String? problem;
       for (final folder in before.folders) {
         try {
@@ -209,8 +211,8 @@ class LocalLibraryNotifier extends AsyncNotifier<LocalLibrary> {
           final found = await compute(_index, (files, _folders.nameOf(folder)));
           for (final manga in found) {
             titles.update(
-              manga.name,
-              (other) => _joined(other, manga),
+              manga.id,
+              (other) => other.joinedWith(manga),
               ifAbsent: () => manga,
             );
           }
@@ -243,18 +245,9 @@ class LocalLibraryNotifier extends AsyncNotifier<LocalLibrary> {
     if (ref.mounted) _findOriginals().ignore();
   }
 
-  static LocalManga _joined(LocalManga a, LocalManga b) {
-    final known = {for (final unit in a.units) unit.id};
-    return LocalManga(a.name, [
-      ...a.units,
-      for (final unit in b.units)
-        if (!known.contains(unit.id)) unit,
-    ], cover: a.cover ?? b.cover);
-  }
-
   // The index
 
-  static String _encode(List<LocalManga> titles) => jsonEncode({
+  static String _encode(List<LocalTitle> titles) => jsonEncode({
     'format': _format,
     'titles': [for (final manga in titles) manga.toJson()],
   });
@@ -262,7 +255,7 @@ class LocalLibraryNotifier extends AsyncNotifier<LocalLibrary> {
   Future<File> _file(String name) async =>
       File('${(await ref.read(localFoldersProvider).kept()).path}/$name');
 
-  Future<List<LocalManga>> _read() async {
+  Future<List<LocalTitle>> _read() async {
     try {
       final file = await _file('index.json');
       if (!await file.exists()) return const [];
@@ -270,7 +263,7 @@ class LocalLibraryNotifier extends AsyncNotifier<LocalLibrary> {
       if (json['format'] != _format) return const [];
       return [
         for (final manga in json['titles'] as List)
-          LocalManga.fromJson((manga as Map).cast()),
+          LocalTitle.fromJson((manga as Map).cast()),
       ];
     } on Object catch (error) {
       // It is made again right away.
@@ -291,7 +284,9 @@ class LocalLibraryNotifier extends AsyncNotifier<LocalLibrary> {
 
   // Covers
 
-  Future<String> _coverPath(LocalManga manga) async {
+  /// Null when there is nothing to make one of: a video has no first page.
+  Future<String?> _coverPath(LocalTitle manga) async {
+    if (manga.cover == null && manga.type == MediaType.anime) return null;
     final from = manga.cover == null
         ? manga.units.first.version
         : '${manga.cover!.path} ${manga.cover!.size} ${manga.cover!.modified}';
@@ -299,19 +294,19 @@ class LocalLibraryNotifier extends AsyncNotifier<LocalLibrary> {
     return (await _file('covers/$name')).path;
   }
 
-  Future<Map<String, RemoteFile>> _coversOf(List<LocalManga> titles) async => {
+  Future<Map<String, RemoteFile>> _coversOf(List<LocalTitle> titles) async => {
     for (final manga in titles)
-      if (await _coverPath(manga) case final path
+      if (await _coverPath(manga) case final path?
           when await File(path).exists())
-        manga.name: RemoteFile(Uri.file(path)),
+        manga.id: RemoteFile(Uri.file(path)),
   };
 
   Future<void> _findCovers() async {
     final library = state.requireValue;
     final missing = {
       for (final manga in library.titles)
-        if (!library.covers.containsKey(manga.name))
-          await _coverPath(manga): manga,
+        if (!library.covers.containsKey(manga.id))
+          ?await _coverPath(manga): manga,
     };
     if (missing.isNotEmpty) {
       await Directory((await _file('covers')).path).create(recursive: true);
@@ -330,7 +325,7 @@ class LocalLibraryNotifier extends AsyncNotifier<LocalLibrary> {
       final sinceShown = Stopwatch()..start();
       await for (final path in Unpacker.covers(missing)) {
         if (!ref.mounted) return;
-        found[missing[path]!.name] = RemoteFile(Uri.file(path));
+        found[missing[path]!.id] = RemoteFile(Uri.file(path));
         if (sinceShown.elapsedMilliseconds < 800) continue;
         sinceShown.reset();
         show(done: false);
@@ -353,11 +348,11 @@ class LocalLibraryNotifier extends AsyncNotifier<LocalLibrary> {
     return {for (final row in rows) row.entryId: row.anilistId};
   }
 
-  Future<Map<String, RemoteFile>> _originalsOf(List<LocalManga> titles) async =>
+  Future<Map<String, RemoteFile>> _originalsOf(List<LocalTitle> titles) async =>
       _wantsOriginals && titles.isNotEmpty
       ? ref
             .read(originalCoversProvider)
-            .kept(titles.map((manga) => manga.name), await _links())
+            .kept(titles.map((manga) => manga.id), await _links())
       : const {};
 
   Future<void>? _looking;
@@ -383,7 +378,7 @@ class LocalLibraryNotifier extends AsyncNotifier<LocalLibrary> {
       final found = {...kept};
       final search = ref.read(originalCoversProvider).find([
         for (final manga in titles)
-          if (manga.cover == null) manga.name,
+          if (manga.cover == null) (manga.id, manga.name, manga.type),
       ], links);
       await for (final (name, cover) in search) {
         if (!ref.mounted || !_wantsOriginals) return;
@@ -416,7 +411,7 @@ class LocalLibraryNotifier extends AsyncNotifier<LocalLibrary> {
           database.titles,
           TitlesCompanion(coverUrl: Value(next.coverOf(manga)?.url.toString())),
           where: (t) =>
-              t.sourceId.equals(localSourceId) & t.entryId.equals(manga.name),
+              t.sourceId.equals(localSourceId) & t.entryId.equals(manga.id),
         );
       }
     });
@@ -439,5 +434,5 @@ class LocalLibraryNotifier extends AsyncNotifier<LocalLibrary> {
   }
 }
 
-List<LocalManga> _index((List<FoundFile>, String) found) =>
+List<LocalTitle> _index((List<FoundFile>, String) found) =>
     indexFiles(found.$1, found.$2);

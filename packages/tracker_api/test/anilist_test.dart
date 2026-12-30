@@ -66,6 +66,19 @@ void main() {
       expect(await names(FavouriteKind.character), isEmpty);
     });
 
+    test('puts a story in order', () async {
+      Future<List<(int, bool)>> parts(int id) async => [
+        for (final part in await anilist.series(id))
+          (part.media.ids.anilist, part.isMain),
+      ];
+      const story = [(1, true), (2, true), (3, false)];
+      expect(await parts(1), story);
+      // From the side story as well.
+      expect(await parts(3), story);
+      final first = (await anilist.series(1)).first;
+      expect('${first.startsOn}', '4 February 2026');
+    });
+
     test('filters what it finds', () async {
       final all = (await anilist.search('', MediaType.anime, 1)).media;
       Future<List<CatalogMedia>> with_(
@@ -118,7 +131,10 @@ void main() {
       final id = found.media.single.ids.anilist;
       final details = await anilist.details(id);
       expect(details.media.unitCount, 3);
-      expect(details.related.first.relation, 'Sequel');
+      expect(
+        details.related.first.relation,
+        isIn(['Sequel', 'Prequel', 'Parent']),
+      );
 
       expect(details.trailer?.site, 'YouTube');
       expect(details.studios, hasLength(1));

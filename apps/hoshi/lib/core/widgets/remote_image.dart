@@ -37,7 +37,11 @@ class CoverImage extends StatelessWidget {
     this.radius = 20,
     this.heroTag,
     this.shape = 2 / 3,
+    this.otherwise,
   });
+
+  /// What to show without a picture, in place of the initial it is given.
+  final Widget Function(Widget initial)? otherwise;
 
   /// How wide it is for its height.
   final double shape;
@@ -62,10 +66,11 @@ class CoverImage extends StatelessWidget {
       ),
     );
     final file = cover;
+    Widget nothing() => otherwise?.call(placeholder) ?? placeholder;
     final image = ClipRRect(
       borderRadius: context.corner(radius),
       child: file == null
-          ? placeholder
+          ? nothing()
           : file.url.isScheme('file')
           ? Image(
               // Pages are much larger than a cover has to be.
@@ -77,7 +82,7 @@ class CoverImage extends StatelessWidget {
               fit: BoxFit.cover,
               frameBuilder: (_, child, frame, _) =>
                   frame == null ? placeholder : child,
-              errorBuilder: (_, _, _) => placeholder,
+              errorBuilder: (_, _, _) => nothing(),
             )
           : CachedNetworkImage(
               imageUrl: '${file.url}',
@@ -87,7 +92,7 @@ class CoverImage extends StatelessWidget {
               fadeInDuration: Motion.quick,
               fadeOutDuration: Motion.quick,
               placeholder: (_, _) => placeholder,
-              errorWidget: (_, _, _) => placeholder,
+              errorWidget: (_, _, _) => nothing(),
             ),
     );
     return AspectRatio(
