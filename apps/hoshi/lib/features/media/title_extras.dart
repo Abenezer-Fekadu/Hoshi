@@ -5,6 +5,7 @@ import 'package:source_api/source_api.dart' show MediaType;
 import 'package:tracker_api/tracker_api.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../app/card_style.dart';
 import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../core/format.dart';
@@ -14,54 +15,85 @@ import '../../core/tracking/title_extras.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/remote_image.dart';
+import 'fold.dart';
 import 'media_tile.dart';
 
-/// Waits for what a part of the page needs, and says when there is nothing.
-class _Extra<T> extends StatelessWidget {
-  const _Extra(
-    this.value, {
-    super.key,
+/// A card in the place of what could not be had.
+class _Failed extends StatelessWidget {
+  const _Failed({
+    required this.title,
+    required this.error,
     required this.onRetry,
-    required this.children,
-    required this.empty,
+    required this.elsewhere,
   });
 
-  final AsyncValue<T> value;
+  final String title;
+  final Object error;
   final VoidCallback onRetry;
-  final List<Widget> Function(T value) children;
-  final String empty;
+
+  /// Another place to look.
+  final ({String label, Uri url}) elsewhere;
 
   @override
   Widget build(BuildContext context) {
-    final muted = TextStyle(
-      color: Theme.of(context).colorScheme.onSurfaceVariant,
-    );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(gutter, 0, gutter, 6),
-      child: switch (value) {
-        AsyncValue(:final value?) => switch (children(value)) {
-          [] => Text(empty, style: muted),
-          final found => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: found,
-          ),
-        },
-        AsyncValue(:final error?, isLoading: false) => Row(
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 16,
           children: [
-            Expanded(child: Text(errorMessage(error), style: muted)),
-            TextButton(onPressed: onRetry, child: const Text('Try again')),
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: colors.secondaryContainer,
+                borderRadius: context.corner(14),
+              ),
+              child: Icon(
+                Icons.cloud_off_rounded,
+                size: 22,
+                color: colors.primary,
+              ),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 4,
+                children: [
+                  Text(title, style: theme.textTheme.titleMedium),
+                  Text(
+                    errorMessage(error),
+                    style: TextStyle(color: colors.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: 4),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      FilledButton.tonalIcon(
+                        onPressed: onRetry,
+                        icon: const Icon(Icons.refresh_rounded, size: 18),
+                        label: const Text('Try again'),
+                      ),
+                      TextButton(
+                        onPressed: () => launchUrl(
+                          elsewhere.url,
+                          mode: LaunchMode.externalApplication,
+                        ),
+                        child: Text(elsewhere.label),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
-        _ => const Padding(
-          padding: EdgeInsets.symmetric(vertical: 14),
-          child: Center(
-            child: SizedBox.square(
-              dimension: 24,
-              child: CircularProgressIndicator(strokeWidth: 3),
-            ),
-          ),
-        ),
-      },
+      ),
     );
   }
 }
@@ -76,23 +108,46 @@ class WatchOrder extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final id = media.ids.anilist;
-    return _Extra(
-      ref.watch(seriesProvider(id)),
-      onRetry: () => ref.invalidate(seriesProvider(id)),
-      empty: 'There is nothing else to this story.',
-      children: (parts) {
-        var number = 0;
-        return [
-          for (final (index, part) in parts.indexed)
-            _Part(
-              part,
-              number: part.isMain ? ++number : null,
-              isHere: part.media.ids.anilist == id,
-              isFirst: index == 0,
-              isLast: index == parts.length - 1,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(gutter, 0, gutter, 6),
+      child: switch (ref.watch(seriesProvider(id))) {
+        AsyncValue(value: final parts?) => _list(parts, id),
+        AsyncValue(:final error?, isLoading: false) => _Failed(
+          title: 'The order could not be loaded',
+          error: error,
+          onRetry: () => ref.invalidate(seriesProvider(id)),
+          elsewhere: (
+            label: 'Open AniList',
+            url: Uri.https('anilist.co', '/${media.type.name}/$id'),
+          ),
+        ),
+        _ => const Padding(
+          padding: EdgeInsets.symmetric(vertical: 14),
+          child: Center(
+            child: SizedBox.square(
+              dimension: 24,
+              child: CircularProgressIndicator(strokeWidth: 3),
             ),
-        ];
+          ),
+        ),
       },
+    );
+  }
+
+  Widget _list(List<SeriesPart> parts, int id) {
+    var number = 0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (index, part) in parts.indexed)
+          _Part(
+            part,
+            number: part.isMain ? ++number : null,
+            isHere: part.media.ids.anilist == id,
+            isFirst: index == 0,
+            isLast: index == parts.length - 1,
+          ),
+      ],
     );
   }
 }
@@ -250,45 +305,94 @@ class _Part extends ConsumerWidget {
   }
 }
 
-/// The songs of an anime. Each one is looked for at YouTube.
-class ThemeSongList extends ConsumerWidget {
-  const ThemeSongList(this.malId, {super.key, required this.anime});
+/// The songs of a title and the news about it. Each is only there when there
+/// is something in it, so nothing is while that is not known.
+class SongsAndNews extends ConsumerWidget {
+  const SongsAndNews(this.title, this.name, {super.key});
 
-  final int malId;
-  final String anime;
+  final MalTitle title;
+  final String name;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final style = Theme.of(context).textTheme.titleSmall
-        ?.copyWith(color: Theme.of(context).colorScheme.primary);
-    return _Extra(
-      ref.watch(themeSongsProvider(malId)),
-      onRetry: () => ref.invalidate(themeSongsProvider(malId)),
-      empty: 'Nobody has written down its songs yet.',
-      children: (songs) => [
-        for (final (name, list) in [
-          ('Openings', songs.openings),
-          ('Endings', songs.endings),
-        ])
-          if (list.isNotEmpty) ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 6, 4, 8),
-              child: Text(name, style: style),
+    final page = ref.watch(malTitleProvider(title)).value;
+    return AnimatedSize(
+      duration: Motion.of(context, Motion.standard),
+      curve: Motion.settle,
+      alignment: Alignment.topCenter,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (page != null &&
+              (page.songs.openings.isNotEmpty || page.songs.endings.isNotEmpty))
+            Fold(
+              'songs',
+              page.songs.endings.isEmpty
+                  ? 'Openings'
+                  : page.songs.openings.isEmpty
+                  ? 'Endings'
+                  : 'Openings and endings',
+              startsOpen: false,
+              builder: (_) => _SongList(page.songs, anime: name),
             ),
-            Card(
-              child: Column(
-                children: [
-                  for (final (index, song) in list.indexed)
-                    _Song(index + 1, song, anime: anime),
-                ],
-              ),
+          if (page != null && page.news.isNotEmpty)
+            Fold(
+              'news',
+              'Recent news',
+              startsOpen: false,
+              builder: (_) => _NewsList(title, first: page.news),
             ),
-            const SizedBox(height: 10),
-          ],
-      ],
+        ],
+      ),
     );
   }
 }
+
+class _SongList extends StatelessWidget {
+  const _SongList(this.songs, {required this.anime});
+
+  final ThemeSongs songs;
+  final String anime;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.titleSmall
+        ?.copyWith(color: Theme.of(context).colorScheme.primary);
+    final ThemeSongs(:openings, :endings) = songs;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(gutter, 0, gutter, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (name, list) in [
+            ('Openings', openings),
+            ('Endings', endings),
+          ])
+            if (list.isNotEmpty) ...[
+              // Otherwise the name of the whole part says it.
+              if (openings.isNotEmpty && endings.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 6, 4, 8),
+                  child: Text(name, style: style),
+                ),
+              Card(
+                child: Column(
+                  children: [
+                    for (final (index, song) in list.indexed)
+                      _Song(index + 1, song, anime: anime),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
+        ],
+      ),
+    );
+  }
+}
+
+Uri _search(String words) =>
+    Uri.https('www.youtube.com', 'results', {'search_query': words});
 
 class _Song extends StatelessWidget {
   const _Song(this.number, this.song, {required this.anime});
@@ -313,20 +417,20 @@ class _Song extends StatelessWidget {
       subtitle: about.isEmpty ? null : Text(about),
       trailing: const Icon(Icons.play_circle_outline_rounded),
       onTap: () => launchUrl(
-        Uri.https('www.youtube.com', 'results', {
-          'search_query': [anime, song.name, ?song.artist].join(' '),
-        }),
+        song.link ?? _search([anime, song.name, ?song.artist].join(' ')),
         mode: LaunchMode.externalApplication,
       ),
     );
   }
 }
 
-class TitleNewsList extends ConsumerWidget {
-  const TitleNewsList(this.type, this.malId, {super.key});
+class _NewsList extends ConsumerWidget {
+  const _NewsList(this.title, {required this.first});
 
-  final MediaType type;
-  final int malId;
+  final MalTitle title;
+
+  /// Shown until all are there.
+  final List<TitleNews> first;
 
   /// Older news are hardly news.
   static const _most = 6;
@@ -337,64 +441,65 @@ class TitleNewsList extends ConsumerWidget {
     final muted = theme.textTheme.bodySmall?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
-    final provider = titleNewsProvider((type: type, malId: malId));
-    return _Extra(
-      ref.watch(provider),
-      onRetry: () => ref.invalidate(provider),
-      empty: 'MyAnimeList has not written about it.',
-      children: (news) => [
-        for (final item in news.take(_most))
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Pressable(
-              onTap: () =>
-                  launchUrl(item.link, mode: LaunchMode.externalApplication),
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 14,
-                    children: [
-                      if (item.picture != null)
-                        SizedBox(
-                          width: 60,
-                          child: CoverImage(
-                            cover: item.picture,
-                            title: '',
-                            radius: 12,
+    final news = ref.watch(titleNewsProvider(title)).value ?? const [];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(gutter, 0, gutter, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final item in (news.isEmpty ? first : news).take(_most))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Pressable(
+                onTap: () =>
+                    launchUrl(item.link, mode: LaunchMode.externalApplication),
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 14,
+                      children: [
+                        if (item.picture != null)
+                          SizedBox(
+                            width: 60,
+                            child: CoverImage(
+                              cover: item.picture,
+                              title: '',
+                              radius: 12,
+                            ),
+                          ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 3,
+                            children: [
+                              Text(
+                                item.title,
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleMedium,
+                              ),
+                              if (item.at case final at?)
+                                Text(formatDay(context, at), style: muted),
+                              if (item.text.isNotEmpty)
+                                Text(
+                                  item.text,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: muted,
+                                ),
+                            ],
                           ),
                         ),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 3,
-                          children: [
-                            Text(
-                              item.title,
-                              maxLines: 3,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.titleMedium,
-                            ),
-                            if (item.at case final at?)
-                              Text(formatDay(context, at), style: muted),
-                            if (item.text.isNotEmpty)
-                              Text(
-                                item.text,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: muted,
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }

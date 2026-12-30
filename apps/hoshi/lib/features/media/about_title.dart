@@ -82,21 +82,8 @@ class AboutTitle extends StatelessWidget {
             startsOpen: false,
             builder: (_) => WatchOrder(media),
           ),
-        if (media.ids.mal case final mal?) ...[
-          if (anime)
-            Fold(
-              'songs',
-              'Openings and endings',
-              startsOpen: false,
-              builder: (_) => ThemeSongList(mal, anime: media.titles.all.first),
-            ),
-          Fold(
-            'news',
-            'Recent news',
-            startsOpen: false,
-            builder: (_) => TitleNewsList(media.type, mal),
-          ),
-        ],
+        if (media.ids.mal case final mal?)
+          SongsAndNews((type: media.type, malId: mal), media.titles.all.first),
         if (details.characters.isNotEmpty)
           Fold(
             'characters',

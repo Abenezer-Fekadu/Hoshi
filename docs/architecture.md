@@ -166,7 +166,7 @@ dependency_overrides:
 Stremio, and only when someone opens that search.
 
 `core/sources/episode_facts.dart` knows where openings, endings and recaps are (AniSkip)
-and which episodes are filler (Jikan), by the number at MyAnimeList. Answers are kept
+and which episodes are filler (the pages of MyAnimeList), by the number at MyAnimeList. Answers are kept
 for a week. `openUnit` leaves out what the person does not want, so the player, the
 television and downloads all pass over the same episodes.
 
@@ -267,7 +267,9 @@ can be done with one of them, by sliding, holding or a button.
 ## About a title
 
 `core/tracking/title_extras.dart` finds the other parts of a series at AniList, in the order
-they came out, and songs and news through Jikan. Each part of the page is a `Fold`, which
+they came out, and songs and news with `MyAnimeListPages`, which reads
+the pages of the site: its interface for apps does not have them, and Jikan, which had,
+closed in 2026. If the site changes, `myanimelist_pages_test.dart` shows what is expected. Each part of the page is a `Fold`, which
 builds and asks for what is in it only once it is open.
 
 `title_pictures.dart` finds pictures for titles that were stored without one, such as in the

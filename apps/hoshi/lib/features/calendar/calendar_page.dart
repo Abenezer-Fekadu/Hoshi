@@ -152,6 +152,8 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
   /// The only day to show, or null for all of them.
   DateTime? _day;
 
+  void _showAllDays() => setState(() => _day = null);
+
   void _move(int steps) => setState(() {
     _steps += steps;
     _day = null;
@@ -463,7 +465,12 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
             message: mine
                 ? 'Nothing that you follow comes out then.'
                 : 'Nothing is known to come out then.',
-            action: mine && widget.onShowAll != null
+            action: _day != null
+                ? OutlinedButton(
+                    onPressed: _showAllDays,
+                    child: const Text('Show all days'),
+                  )
+                : mine && widget.onShowAll != null
                 ? OutlinedButton(
                     onPressed: widget.onShowAll,
                     child: const Text('Show everything'),
@@ -478,12 +485,17 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
         SliverToBoxAdapter(
           child: SectionTitle(
             _nameOf(context, day),
-            trailing: Text(
-              '${list.length}',
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
+            trailing: _day != null
+                ? TextButton(
+                    onPressed: _showAllDays,
+                    child: const Text('Show all days'),
+                  )
+                : Text(
+                    '${list.length}',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
           ),
         ),
         SliverList.builder(
@@ -504,6 +516,9 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
 }
 
 /// The seven days, each with how much comes out. Choosing one hides the rest.
+///
+/// Only the chosen day has a shape of its own. Today has a color, so that it
+/// does not look chosen.
 class _DayStrip extends StatelessWidget {
   const _DayStrip({
     required this.days,
@@ -558,19 +573,13 @@ class _DayStrip extends StatelessWidget {
                             ? colors.primary
                             : colors.surfaceContainerHigh,
                         borderRadius: BorderRadius.circular(18),
-                        border: Border.all(
-                          color: day == today
-                              ? colors.primary
-                              : Colors.transparent,
-                          width: 1.5,
-                        ),
                       ),
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Column(
                           children: [
                             Text(
-                              _names[day.weekday - 1],
+                              day == today ? 'Today' : _names[day.weekday - 1],
                               style: theme.textTheme.labelMedium?.copyWith(
                                 color: color,
                               ),
@@ -694,10 +703,6 @@ class _MonthGrid extends StatelessWidget {
               ? colors.surfaceContainerHighest
               : colors.surfaceContainerLow,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: day == today ? colors.primary : Colors.transparent,
-            width: 1.5,
-          ),
         ),
         child: FittedBox(
           fit: BoxFit.scaleDown,

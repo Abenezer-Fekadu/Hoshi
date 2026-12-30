@@ -3,6 +3,17 @@
 Each version's part of this file becomes its release notes, in the app and on
 GitHub. Write for the people who use the app.
 
+## 0.17.1
+
+- **Songs and news are back.** The service they came from, Jikan, has closed. Hoshi now reads
+  openings, endings, recent news and which episodes are filler from MyAnimeList itself, and asks
+  again by itself when the first try fails. Many songs now open directly on YouTube Music.
+- **Only what is there.** Openings and endings, and recent news, are on the page of a title only
+  when there are some. If the watch order cannot be loaded, a card says so, with buttons to try
+  again or to open AniList.
+- **The calendar begins with no day chosen.** Today had an outline that looked like a choice. It
+  is now named “Today” instead. Tap a day to see only that one, and **Show all days** to go back.
+
 ## 0.17.0
 
 - **Updates are a third of the size.** There is now a small package for each kind of phone,

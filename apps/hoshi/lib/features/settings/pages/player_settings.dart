@@ -52,7 +52,7 @@ class PlayerSettingsPage extends StatelessWidget {
           ToggleRow(
             Settings.episodeFacts,
             'Look up where they are',
-            subtitle: 'At AniSkip and Jikan, by the number of the anime',
+            subtitle: 'At AniSkip and MyAnimeList, by the number of the anime',
           ),
         ],
         note:

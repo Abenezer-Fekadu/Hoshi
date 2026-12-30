@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,8 +9,6 @@ import 'package:hoshi/core/tracking/accounts.dart';
 import 'package:hoshi/core/tracking/title_extras.dart';
 import 'package:hoshi/features/media/about_title.dart';
 import 'package:hoshi/features/media/title_extras.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart' show MediaType;
 import 'package:tracker_api/tracker_api.dart';
@@ -22,51 +22,6 @@ CatalogMedia _media(int id) => CatalogMedia(
 );
 
 void main() {
-  test('reads songs the way people write them', () {
-    void reads(String text, String name, String? artist, String? episodes) {
-      final song = ThemeSong.parse(text);
-      expect(
-        (song.name, song.artist, song.episodes),
-        (name, artist, episodes),
-        reason: text,
-      );
-    }
-
-    reads(
-      '1: "Guren no Yumiya (紅蓮の弓矢)" by Linked Horizon (eps 1-13)',
-      'Guren no Yumiya (紅蓮の弓矢)',
-      'Linked Horizon',
-      '1-13',
-    );
-    reads('"Lamp" by A "B" C (ep 4)', 'Lamp" by A "B', 'C', '4');
-    reads('"Row"', 'Row', null, null);
-    reads('No quotes at all', 'No quotes at all', null, null);
-  });
-
-  test('asks Jikan and says when it is silent', () async {
-    final asked = <String>[];
-    var status = 200;
-    final service = TitleExtrasService(
-      MockClient((request) async {
-        asked.add(request.url.path);
-        return http.Response(
-          '{"data": [{"title": "A", "url": "https://x.com/1", '
-          '"date": "2026-01-02T00:00:00+00:00", "excerpt": "b\\n c", '
-          '"images": {"jpg": {"image_url": "https://x.com/1.jpg"}}}, '
-          '{"title": "No link", "url": "ftp://x"}]}',
-          status,
-        );
-      }),
-      Uri.parse('https://jikan.test/v4'),
-    );
-    final news = await service.news(MediaType.manga, 7);
-    expect(asked, ['/v4/manga/7/news']);
-    expect(news.single.text, 'b c');
-    expect('${news.single.picture!.url}', 'https://x.com/1.jpg');
-    status = 504;
-    await expectLater(service.songs(7), throwsA(isA<TrackerException>()));
-  });
-
   testWidgets('parts of the page open, ask then, and stay open', (
     tester,
   ) async {
@@ -101,14 +56,23 @@ void main() {
                 ),
             ];
           }),
-          themeSongsProvider.overrideWith((ref, id) {
-            asked.add('songs $id');
+          malTitleProvider.overrideWith((ref, title) {
+            asked.add('page ${title.malId}');
             return (
-              openings: const [ThemeSong('Lamp', artist: 'B', episodes: '4')],
-              endings: const <ThemeSong>[],
+              songs: (
+                openings: const [ThemeSong('Lamp', artist: 'B', episodes: '4')],
+                endings: const [ThemeSong('Row')],
+              ),
+              news: [TitleNews('First', link: Uri.https('x.com'))],
             );
           }),
-          titleNewsProvider.overrideWith((ref, _) => const []),
+          titleNewsProvider.overrideWith((ref, title) {
+            asked.add('news ${title.malId}');
+            return [
+              for (final name in ['First', 'Second'])
+                TitleNews(name, link: Uri.https('x.com')),
+            ];
+          }),
         ],
         child: MaterialApp(
           home: Scaffold(
@@ -123,27 +87,100 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(asked, isEmpty);
+    expect(asked, ['page 2']);
     expect(find.text('Prequel'), findsWidgets);
     expect(find.text('Openings'), findsNothing);
 
     await tester.tap(find.text('Watch order'));
     await tester.tap(find.text('Openings and endings'));
     await tester.pumpAndSettle();
-    expect(asked, unorderedEquals(['series 2', 'songs 2']));
+    expect(asked, ['page 2', 'series 2']);
     expect(find.text('You are here'), findsOneWidget);
     expect(find.textContaining('Side story · 2023'), findsOneWidget);
     expect(find.text('B · Episode 4'), findsOneWidget);
-    expect(find.text('Endings'), findsNothing);
+    expect(find.text('Endings'), findsOneWidget);
 
     await tester.tap(find.text('Openings and endings'));
     await tester.tap(find.text('Recent news'));
     await tester.pumpAndSettle();
     expect(find.text('Openings'), findsNothing);
-    expect(find.text('MyAnimeList has not written about it.'), findsOneWidget);
+    expect(find.text('Second'), findsOneWidget);
+    expect(asked.last, 'news 2');
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(hours: 2));
     await database.close();
+  });
+
+  testWidgets('parts with nothing in them are not there', (tester) async {
+    final database = AppDatabase(NativeDatabase.memory());
+    Future<void> show(FutureOr<TitlePage> Function() page) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          key: UniqueKey(),
+          retry: (_, _) => null,
+          overrides: [
+            databaseProvider.overrideWithValue(database),
+            malTitleProvider.overrideWith((_, _) => page()),
+          ],
+          child: const MaterialApp(
+            home: Scaffold(
+              body: SongsAndNews((type: MediaType.anime, malId: 2), 'Season 2'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+
+    const none = <ThemeSong>[];
+    await show(
+      () => (songs: (openings: none, endings: none), news: const <TitleNews>[]),
+    );
+    expect(find.byType(Text), findsNothing);
+    await show(() async => throw const TrackerException('No answer'));
+    expect(find.byType(Text), findsNothing);
+    await show(
+      () => (
+        songs: (openings: none, endings: const [ThemeSong('Row')]),
+        news: const <TitleNews>[],
+      ),
+    );
+    expect(find.text('Endings'), findsOneWidget);
+    expect(find.text('Recent news'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(hours: 2));
+    await database.close();
+  });
+
+  testWidgets('an order that could not be had says so and leads elsewhere', (
+    tester,
+  ) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(320, 800);
+    addTearDown(tester.view.reset);
+    var asked = 0;
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: (_, _) => null,
+        overrides: [
+          seriesProvider.overrideWith((ref, id) async {
+            if (asked++ == 0) throw const TrackerException('No answer.');
+            return const [];
+          }),
+        ],
+        child: MaterialApp(home: Scaffold(body: WatchOrder(_media(2)))),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('The order could not be loaded'), findsOneWidget);
+    expect(find.text('No answer.'), findsOneWidget);
+    expect(find.text('Open AniList'), findsOneWidget);
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('The order could not be loaded'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 }

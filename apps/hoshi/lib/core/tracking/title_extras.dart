@@ -1,7 +1,5 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:http/http.dart' as http;
-import 'package:source_api/source_api.dart' show MediaType, RemoteFile;
+import 'package:source_api/source_api.dart' show MediaType;
 import 'package:tracker_api/tracker_api.dart';
 
 import '../providers.dart';
@@ -30,129 +28,31 @@ bool isPartOfSeries(CatalogDetails details) => details.related.any(
       }.contains(related.relation),
 );
 
-/// A song at the beginning or end of an anime.
-@immutable
-class ThemeSong {
-  const ThemeSong(this.name, {this.artist, this.episodes});
-
-  /// Reads what people write down, such as
-  /// `2: "Guren no Yumiya (紅蓮の弓矢)" by Linked Horizon (eps 1-13)`.
-  factory ThemeSong.parse(String text) {
-    final match = _form.firstMatch(text.trim());
-    if (match == null) return ThemeSong(text.trim());
-    final rest = match[2]!.trim();
-    final episodes = _episodes.firstMatch(rest);
-    final artist = (episodes == null ? rest : rest.substring(0, episodes.start))
-        .trim()
-        .replaceFirst(RegExp(r'^by\s+'), '');
-    return ThemeSong(
-      match[1]!.trim(),
-      artist: artist.isEmpty ? null : artist,
-      episodes: episodes?[1],
-    );
-  }
-
-  static final _form = RegExp(r'^(?:\d+:\s*)?"(.+)"(.*)$');
-  static final _episodes = RegExp(
-    r'\((?:eps?|episodes?)\.?\s*([^)]+)\)$',
-    caseSensitive: false,
-  );
-
-  final String name;
-  final String? artist;
-
-  /// Such as "1-13".
-  final String? episodes;
-}
-
-typedef ThemeSongs = ({List<ThemeSong> openings, List<ThemeSong> endings});
-
-@immutable
-class TitleNews {
-  const TitleNews(
-    this.title, {
-    required this.link,
-    this.text = '',
-    this.at,
-    this.picture,
-  });
-
-  final String title;
-  final Uri link;
-  final String text;
-  final DateTime? at;
-  final RemoteFile? picture;
-}
-
-/// Asks Jikan, which reads MyAnimeList, about titles by their number there.
-class TitleExtrasService {
-  const TitleExtrasService(this._client, this._site);
-
-  final http.Client _client;
-  final Uri _site;
-
-  Future<ThemeSongs> songs(int malId) async {
-    final data = await _get('anime/$malId/themes');
-    List<ThemeSong> read(String name) => [
-      for (final text in (data is Map ? data[name] : null) as List? ?? const [])
-        if (text is String && text.trim().isNotEmpty) ThemeSong.parse(text),
-    ];
-    return (openings: read('openings'), endings: read('endings'));
-  }
-
-  /// The newest first.
-  Future<List<TitleNews>> news(MediaType type, int malId) async {
-    final data = await _get('${type.name}/$malId/news');
-    return [
-      for (final item in data is List ? data : const [])
-        if (item case {'title': final String title, 'url': final String url}
-            when url.startsWith('https://'))
-          TitleNews(
-            title,
-            link: Uri.parse(url),
-            text: '${item['excerpt'] ?? ''}'
-                .replaceAll(RegExp(r'\s+'), ' ')
-                .trim(),
-            at: DateTime.tryParse('${item['date']}')?.toLocal(),
-            picture: switch (item['images']) {
-              {'jpg': {'image_url': final String picture}}
-                  when picture.startsWith('http') =>
-                RemoteFile(Uri.parse(picture)),
-              _ => null,
-            },
-          ),
-    ];
-  }
-
-  Future<Object?> _get(String path) async {
-    final answer = await getJson(
-      _client,
-      _site.replace(path: '${_site.path}/$path'),
-    );
-    if (answer is! Map) {
-      throw const TrackerException('Jikan did not answer. Try again later.');
-    }
-    return answer['data'];
-  }
-}
-
-final titleExtrasProvider = Provider<TitleExtrasService>(
-  (ref) => TitleExtrasService(ref.watch(httpClientProvider), jikanAddress),
+/// The pages of MyAnimeList, or of the stand-in at `MAL_URL`.
+final malPagesProvider = Provider<MyAnimeListPages>(
+  (ref) => MyAnimeListPages(ref.watch(httpClientProvider), site: malSite),
 );
 
-final themeSongsProvider = FutureProvider.autoDispose.family<ThemeSongs, int>((
-  ref,
-  malId,
-) async {
-  final songs = await ref.watch(titleExtrasProvider).songs(malId);
-  ref.keepFor(const Duration(hours: 1));
-  return songs;
-});
+typedef MalTitle = ({MediaType type, int malId});
 
+/// The songs of a title and its newest news. A part of the page is only there
+/// when this has something for it, so nobody hears of it when it fails: it is
+/// asked for again when the page is opened the next time.
+final malTitleProvider = FutureProvider.autoDispose.family<TitlePage, MalTitle>(
+  (ref, title) async {
+    final page = await ref
+        .watch(malPagesProvider)
+        .title(title.type, title.malId);
+    ref.keepFor(const Duration(hours: 1));
+    return page;
+  },
+);
+
+/// All news about a title.
 final titleNewsProvider = FutureProvider.autoDispose
-    .family<List<TitleNews>, ({MediaType type, int malId})>((ref, title) async {
+    .family<List<TitleNews>, MalTitle>((ref, title) async {
       final news = await ref
-          .watch(titleExtrasProvider)
+          .watch(malPagesProvider)
           .news(title.type, title.malId);
       ref.keepFor(const Duration(minutes: 30));
       return news;

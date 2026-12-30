@@ -74,45 +74,42 @@ class PracticeMyAnimeList {
             'S1': {'title': null},
           },
         });
-      case ['jikan', 'anime', _, 'themes']:
-        return _json({
-          'data': {
-            'openings': [
-              '1: "Tide Table (潮時)" by Aoi Sato (eps 1-3)',
-              '2: "Lamp" by The Ferrymen (eps 4)',
-            ],
-            'endings': ['"Row Home" by Hana Mori'],
-          },
-        });
-      case ['jikan', final String type, final String id, 'news']:
-        return _json({
-          'data': [
-            for (var i = 1; i <= 2; i++)
-              {
-                'mal_id': i,
-                'url': 'https://myanimelist.net/news/$type-$id-$i',
-                'title': i == 1
-                    ? 'A second season sails next spring'
-                    : 'The cast talks about a year at sea',
-                'date': DateTime.now()
-                    .toUtc()
-                    .subtract(Duration(days: i * 5))
-                    .toIso8601String(),
-                'images': {
-                  'jpg': {'image_url': null},
-                },
-                'excerpt': 'The studio said so on its site, \n and more.',
-              },
-          ],
-        });
-      case ['jikan', 'anime', _, 'episodes']:
-        return _json({
-          'pagination': {'has_next_page': false},
-          'data': [
+      // Pages for people, which Hoshi reads as well.
+      case ['anime', final id]:
+        String song(String name, String artist, String about) =>
+            '<tr><td></td><td><span class="theme-song-title">"$name"</span>'
+            '<span class="theme-song-artist"> by $artist</span> '
+            '<span class="theme-song-episode">$about</span></td></tr>';
+        return _page('''
+<div class="theme-songs js-theme-songs opnening"><table>
+${song('Tide Table (潮時)', 'Aoi Sato', '(eps 1-3)')}
+${song('Lamp', 'The Ferrymen', '(eps 4)')}
+</table></div>
+<div class="theme-songs js-theme-songs ending"><table>
+${song('Row Home', 'Hana Mori', '')}
+</table></div>${_news('anime', id)}''');
+      // This one has neither songs nor news.
+      case ['manga', '7']:
+        return _page('');
+      case ['manga', final id]:
+        return _page(_news('manga', id));
+      case [final String type, final String id, '_', 'news']:
+        return _page(_news(type, id));
+      case ['anime', _, '_', 'episode']:
+        return _page(
+          [
+            '<table>',
             for (var i = 1; i <= unitCount; i++)
-              {'mal_id': i, 'filler': i == 2, 'recap': i == 4},
-          ],
-        });
+              '<tr class="episode-list-data">'
+                  '<td class="episode-number" data-raw="$i">$i</td><td>'
+                  '${switch (i) {
+                    2 => '<span class="icon-episode-type-bg">Filler</span>',
+                    4 => '<span class="icon-episode-type-bg">Recap</span>',
+                    _ => '',
+                  }}Episode $i</td></tr>',
+            '</table>',
+          ].join(),
+        );
     }
     if (request.headers['authorization'] != 'Bearer mal-token-$_issued' ||
         DateTime.now().isAfter(_endsAt!)) {
@@ -261,3 +258,22 @@ Response _json(Object? body, [int status = 200]) => Response(
   body: jsonEncode(body),
   headers: {'content-type': 'application/json'},
 );
+
+Response _page(String content) => Response.ok(
+  '<!doctype html><div id="contentWrapper">$content</div>',
+  headers: {'content-type': 'text/html; charset=utf-8'},
+);
+
+String _news(String type, String id) => [
+  for (final (index, title) in const [
+    'A second season sails next spring',
+    'The cast talks about a year at sea',
+  ].indexed)
+    '<div class="clearfix"><p class="spaceit">'
+        '<a href="/news/$type-$id-$index"><strong>$title</strong></a>'
+        '</p><div class="clearfix"><p>The studio said so on its site, '
+        'and more.<a href="/news/$type-$id-$index">read more</a></p>'
+        '</div><p class="lightLink spaceit">'
+        '${index == 0 ? 'Yesterday, 3:00 PM' : 'Mar 10, 2026 1:00 PM'}'
+        ' by <a href="/profile/x">x</a></p></div>',
+].join();

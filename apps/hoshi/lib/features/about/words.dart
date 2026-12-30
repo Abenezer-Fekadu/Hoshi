@@ -58,7 +58,8 @@ const questions = <Part>[
   (
     title: 'How do I skip openings, endings, recaps and filler?',
     text:
-        'Under Settings, Player. Where they are comes from AniSkip and Jikan, '
+        'Under Settings, Player. Where they are comes from AniSkip and '
+        'MyAnimeList, '
         'which volunteers fill, so new or rare anime may be missing. You can '
         'mark an opening yourself in the menu of the player.',
   ),
@@ -140,15 +141,16 @@ const privacyPolicy = <Part>[
         'out under Settings, Tracking.',
   ),
   (
-    title: 'AniSkip, Jikan and ani.zip',
+    title: 'AniSkip, MyAnimeList and ani.zip',
     text:
         'To find openings and filler, Hoshi sends the number of the anime and '
-        'of the episode to AniSkip, and the number of the anime to Jikan. '
+        'of the episode to AniSkip, and opens the list of episodes at '
+        'MyAnimeList. '
         'Pictures and descriptions of episodes come from ani.zip, which gets '
         'the number of the anime too, and from TheTVDB, where it keeps the '
-        'pictures. Turn these off under Settings, Player. Jikan also gets the '
-        'number of a title when you open its songs or its news. A tap on a '
-        'song searches for it on YouTube. Nothing about you is added.',
+        'pictures. Turn these off under Settings, Player. MyAnimeList is also '
+        'asked for the songs and news of a title when you open it. A tap on a '
+        'song opens it on YouTube. Nothing about you is added.',
   ),
   (
     title: 'Extensions',
@@ -198,7 +200,7 @@ const disclaimer = <Part>[
   (
     title: 'Nobody else is behind this',
     text:
-        'Hoshi is not affiliated with AniList, MyAnimeList, AniSkip, Jikan or '
+        'Hoshi is not affiliated with AniList, MyAnimeList, AniSkip or '
         'any site, studio or publisher. Names and covers belong to their '
         'owners.',
   ),

@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hoshi/core/database/database.dart';
@@ -9,7 +7,8 @@ import 'package:hoshi/core/sources/episode_notes.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:source_api/source_api.dart';
-import 'package:tracker_api/tracker_api.dart' show EpisodeStill;
+import 'package:tracker_api/tracker_api.dart'
+    show EpisodeStill, MyAnimeListPages;
 
 void main() {
   test('reads where the opening is', () {
@@ -43,39 +42,39 @@ void main() {
     final asked = <String>[];
     var now = DateTime(2026, 5, 1);
     var works = true;
+    final client = MockClient((request) async {
+      asked.add('${request.url.path}?${request.url.query}');
+      if (!works) return http.Response('', 500);
+      final first = request.url.query.isEmpty;
+      String row(int number, String mark) =>
+          '<tr class="episode-list-data"><td class="episode-number" '
+          'data-raw="$number"></td><td>'
+          '<span class="icon-episode-type-bg">$mark</span></td></tr>';
+      return http.Response(
+        '<div id="contentWrapper"><table>'
+        '${first ? [for (var i = 1; i <= 100; i++) row(i, i == 2 ? 'Filler' : '')].join() : row(104, 'Recap') + row(4, 'Recap')}'
+        '</table></div>',
+        200,
+      );
+    });
     final service = EpisodeFactsService(
-      MockClient((request) async {
-        asked.add('${request.url.path}?${request.url.query}');
-        if (!works) return http.Response('', 500);
-        final page = int.parse(request.url.queryParameters['page']!);
-        return http.Response(
-          jsonEncode({
-            'pagination': {'has_next_page': page == 1},
-            'data': [
-              {'mal_id': page * 2 - 1, 'filler': false, 'recap': false},
-              {'mal_id': page * 2, 'filler': page == 1, 'recap': page == 2},
-            ],
-          }),
-          200,
-        );
-      }),
+      client,
       database,
+      pages: MyAnimeListPages(client, pause: Duration.zero),
       now: () => now,
     );
     final kinds = await service.kinds(20);
     expect(kinds.filler, {2});
-    expect(kinds.recaps, {4});
-    expect(asked, [
-      '/v4/anime/20/episodes?page=1',
-      '/v4/anime/20/episodes?page=2',
-    ]);
+    expect(kinds.recaps, {4, 104});
+    expect(asked, ['/anime/20/_/episode?', '/anime/20/_/episode?offset=100']);
     await service.kinds(20);
     expect(asked, hasLength(2));
     // Later it asks again, and keeps what it knows when that fails.
     now = now.add(const Duration(days: 8));
     works = false;
     expect((await service.kinds(20)).filler, {2});
-    expect(asked, hasLength(3));
+    // It asks twice before it gives up.
+    expect(asked, hasLength(4));
 
     final units = [
       for (var i = 1; i < 6; i++)

@@ -233,7 +233,7 @@ abstract final class Settings {
   /// Episodes that are not in the manga, on the way to the next one.
   static const skipFiller = Toggle('player.skipFiller', false);
 
-  /// Asks AniSkip where openings and endings are, and Jikan which episodes
+  /// Asks AniSkip where openings and endings are, and MyAnimeList which episodes
   /// are filler. See `episode_facts.dart`.
   static const episodeFacts = Toggle('player.episodeFacts', true);
 

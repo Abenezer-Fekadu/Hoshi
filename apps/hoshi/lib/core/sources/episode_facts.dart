@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:source_api/source_api.dart' show MediaType, MediaUnit;
+import 'package:tracker_api/tracker_api.dart'
+    show MyAnimeListPages, TrackerException;
 
 import '../database/database.dart';
 import '../preferences/preferences.dart';
@@ -79,11 +81,11 @@ class EpisodeFactsService {
     this._client,
     this._db, {
     Uri? parts,
-    Uri? kinds,
+    MyAnimeListPages? pages,
     Uri? notes,
     DateTime Function()? now,
   }) : _parts = parts ?? Uri.parse('https://api.aniskip.com/v2'),
-       _kinds = kinds ?? jikanAddress,
+       _pages = pages ?? MyAnimeListPages(_client),
        _notes = notes ?? Uri.parse('https://api.ani.zip/mappings'),
        _now = now ?? DateTime.now;
 
@@ -92,7 +94,7 @@ class EpisodeFactsService {
   final http.Client _client;
   final AppDatabase _db;
   final Uri _parts;
-  final Uri _kinds;
+  final MyAnimeListPages _pages;
   final Uri _notes;
   final DateTime Function() _now;
 
@@ -156,30 +158,20 @@ class EpisodeFactsService {
       return _read(saved);
     }
     final filler = <int>[], recaps = <int>[];
-    // A hundred on each page. No anime has as many as this allows.
-    for (var page = 1; page <= 30; page++) {
-      final answer = await _get(
-        _kinds.replace(
-          path: '${_kinds.path}/anime/$malId/episodes',
-          queryParameters: {'page': '$page'},
-        ),
-      );
-      if (answer is! Map || answer['data'] is! List) {
-        // What was known before is better than half of something new.
-        return saved == null ? EpisodeKinds.none : _read(saved);
+    try {
+      // A hundred on each page. No anime has as many as this allows.
+      for (var page = 0; page < 30; page++) {
+        final marks = await _pages.episodes(malId, page: page);
+        filler.addAll(marks.filler);
+        recaps.addAll(marks.recaps);
+        if (marks.count < MyAnimeListPages.episodesOnPage) break;
+        // Nobody waits for this, so the site can take its time.
+        await Future<void>.delayed(const Duration(milliseconds: 600));
       }
-      for (final episode in answer['data'] as List) {
-        if (episode case {'mal_id': final int number}) {
-          if (episode['filler'] == true) filler.add(number);
-          if (episode['recap'] == true) recaps.add(number);
-        }
-      }
-      if (answer['pagination'] case {'has_next_page': true}) {
-        // It allows three requests a second.
-        await Future<void>.delayed(const Duration(milliseconds: 400));
-      } else {
-        break;
-      }
+    } on TrackerException catch (error) {
+      debugPrint('Filler is not known: $error');
+      // What was known before is better than half of something new.
+      return saved == null ? EpisodeKinds.none : _read(saved);
     }
     final found = {
       'at': _now().toIso8601String(),
@@ -226,15 +218,14 @@ Future<Object?> getJson(http.Client client, Uri url) async {
   }
 }
 
-/// Jikan, which reads MyAnimeList.
-final Uri jikanAddress = Uri.parse(
-  _practice.isEmpty ? 'https://api.jikan.moe/v4' : '$_practice/jikan',
-);
+/// Null is the real MyAnimeList.
+final Uri? malSite = _practice.isEmpty ? null : Uri.parse(_practice);
 
 final episodeFactsProvider = Provider<EpisodeFactsService>(
   (ref) => EpisodeFactsService(
     ref.watch(httpClientProvider),
     ref.watch(databaseProvider),
+    pages: MyAnimeListPages(ref.watch(httpClientProvider), site: malSite),
     parts: _practice.isEmpty ? null : Uri.parse('$_practice/aniskip'),
     notes: _practice.isEmpty ? null : Uri.parse('$_practice/anizip'),
   ),
