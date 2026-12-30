@@ -5,4 +5,5 @@
     <exclude domain="sharedpref" path="." />
     <!-- Too large, and quick to get again. -->
     <exclude domain="file" path="downloads" />
+    <exclude domain="file" path="updates" />
 </full-backup-content>

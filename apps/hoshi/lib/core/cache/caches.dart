@@ -13,6 +13,7 @@ import '../local/local_library.dart';
 import '../preferences/preferences.dart';
 import '../providers.dart';
 import '../tracking/title_pictures.dart';
+import '../updates/updates.dart';
 import '../widgets/image_store.dart';
 
 /// What Hoshi keeps only to be quicker. All of it can go at any time.
@@ -71,7 +72,7 @@ class Caches {
     final root = (await _ref.read(temporaryFolderProvider)()).path;
     return switch (kind) {
       CacheKind.unpacked => await _ref.read(localFoldersProvider).passing(),
-      CacheKind.updates => Directory('$root/updates'),
+      CacheKind.updates => await _ref.read(updatesFolderProvider)(),
       _ => Directory('$root/${kind.name}'),
     };
   }
@@ -136,8 +137,7 @@ class Caches {
       case CacheKind.facts:
         await (_db.delete(_db.preferences)..where(_facts)).go();
       case CacheKind.updates:
-        final folder = await _folder(kind);
-        if (await folder.exists()) await folder.delete(recursive: true);
+        await _ref.read(installProvider.notifier).remove();
     }
   }
 

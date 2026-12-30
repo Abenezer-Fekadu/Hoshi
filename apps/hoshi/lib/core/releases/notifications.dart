@@ -31,6 +31,10 @@ abstract interface class Notifications {
     Iterable<StoredNotice>? notices,
   });
 
+  /// Shows how far a new version of Hoshi is, in one notification that stays.
+  /// Null takes it away.
+  Future<void> showUpdate(UpdateNote? note);
+
   /// Takes back that downloads have ended.
   Future<void> clearDownloadsEnded();
 }
@@ -49,6 +53,31 @@ class DownloadStatus {
   final double? progress;
 }
 
+/// What there is to say about a new version of Hoshi.
+sealed class UpdateNote {
+  const UpdateNote(this.version);
+
+  final String version;
+}
+
+class UpdateLoading extends UpdateNote {
+  const UpdateLoading(super.version, this.progress);
+
+  /// From 0 to 1.
+  final double progress;
+}
+
+/// It is downloaded and waits to be installed.
+class UpdateWaiting extends UpdateNote {
+  const UpdateWaiting(super.version);
+}
+
+class UpdateFailed extends UpdateNote {
+  const UpdateFailed(super.version, this.reason);
+
+  final String reason;
+}
+
 final notificationsProvider = Provider<Notifications>(
   (ref) => SystemNotifications(),
 );
@@ -60,6 +89,11 @@ class SystemNotifications implements Notifications {
   static const _downloading = -1;
   static const _downloaded = -2;
   static const _announced = -3;
+  static const _updating = -4;
+  static const _updateReady = -5;
+
+  /// These say what is going on, whether anybody saw them or not.
+  static const _lasting = {_downloading, _downloaded, _updating, _updateReady};
   static const _group = 'dev.hoshi.hoshi.new';
 
   final _plugin = FlutterLocalNotificationsPlugin();
@@ -281,6 +315,107 @@ class SystemNotifications implements Notifications {
     );
   }
 
+  var _keepsGoing = false;
+
+  @override
+  Future<void> showUpdate(UpdateNote? note) async {
+    await _start();
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    if (android == null) return;
+    if (note is UpdateLoading) {
+      if (!_keepsGoing) await android.cancel(id: _updateReady);
+      final title = 'Downloading Hoshi ${note.version}';
+      final percent = (note.progress * 100).floor();
+      final details = AndroidNotificationDetails(
+        'updating',
+        'Update in progress',
+        importance: Importance.low,
+        priority: Priority.low,
+        ongoing: true,
+        autoCancel: false,
+        onlyAlertOnce: true,
+        showWhen: false,
+        showProgress: true,
+        maxProgress: 100,
+        progress: percent,
+      );
+      if (!_keepsGoing) {
+        _keepsGoing = true;
+        try {
+          // Otherwise Android stops the download soon after somebody opens
+          // another app.
+          return await android.startForegroundService(
+            id: _updating,
+            title: title,
+            body: '$percent %',
+            notificationDetails: details,
+            payload: updatePayload,
+            startType: AndroidServiceStartType.startNotSticky,
+            foregroundServiceTypes: {
+              AndroidServiceForegroundType.foregroundServiceTypeDataSync,
+            },
+          );
+        } on Object catch (error) {
+          debugPrint('The download may stop in the background: $error');
+        }
+      }
+      return android.show(
+        id: _updating,
+        title: title,
+        body: '$percent %',
+        notificationDetails: details,
+        payload: updatePayload,
+      );
+    }
+    if (_keepsGoing) await android.stopForegroundService();
+    _keepsGoing = false;
+    await android.cancel(id: _updating);
+    switch (note) {
+      case UpdateLoading():
+        break;
+      case null:
+        await android.cancel(id: _updateReady);
+      case UpdateWaiting(:final version):
+        await android.show(
+          id: _updateReady,
+          title: 'Hoshi $version is ready',
+          body: 'Tap to install it, now or later',
+          notificationDetails: const AndroidNotificationDetails(
+            'update',
+            'Updates of Hoshi',
+            // Stays until it is installed or removed.
+            ongoing: true,
+            autoCancel: false,
+            onlyAlertOnce: true,
+            actions: [
+              AndroidNotificationAction(
+                'install',
+                'Install',
+                showsUserInterface: true,
+                cancelNotification: false,
+              ),
+            ],
+          ),
+          payload: installPayload,
+        );
+      case UpdateFailed(:final version, :final reason):
+        await android.show(
+          id: _updateReady,
+          title: 'Hoshi $version was not downloaded',
+          body: reason,
+          notificationDetails: const AndroidNotificationDetails(
+            'update',
+            'Updates of Hoshi',
+            styleInformation: BigTextStyleInformation(''),
+          ),
+          payload: updatePayload,
+        );
+    }
+  }
+
   /// Linux cannot do this for notifications of an earlier run.
   static final _canTakeBack = Platform.isAndroid || Platform.isIOS;
 
@@ -301,8 +436,7 @@ class SystemNotifications implements Notifications {
     };
     final all = units == null && notices == null;
     for (final id in shown.keys) {
-      // What is being downloaded goes on whether it was seen or not.
-      if (id == _downloading || id == _downloaded) continue;
+      if (_lasting.contains(id)) continue;
       if (all || some.contains(id)) await _plugin.cancel(id: id);
     }
     // Android leaves the head of a group when nothing is below it any more.
@@ -328,6 +462,12 @@ const newPayload = 'new';
 const noticesPayload = 'notices';
 
 const downloadsPayload = 'downloads';
+
+/// Leads to the notes of the new version.
+const updatePayload = 'update';
+
+/// Leads there too, and opens the installer.
+const installPayload = 'install';
 
 /// Leads to one title: `media|anime|12` or `title|manga|source|entry`.
 String payloadOf(NewUnit unit) => unit.sourceId == catalogueId

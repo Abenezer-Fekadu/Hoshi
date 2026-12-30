@@ -8,6 +8,7 @@ import 'package:hoshi/core/cache/caches.dart';
 import 'package:hoshi/core/database/database.dart';
 import 'package:hoshi/core/local/local_library.dart';
 import 'package:hoshi/core/providers.dart';
+import 'package:hoshi/core/updates/updates.dart';
 
 void main() {
   CacheObject object(String name, int daysAgo) => CacheObject(
@@ -44,6 +45,9 @@ void main() {
       overrides: [
         databaseProvider.overrideWithValue(db),
         temporaryFolderProvider.overrideWithValue(() async => root),
+        updatesFolderProvider.overrideWithValue(
+          () async => Directory('${root.path}/updates'),
+        ),
         localFoldersProvider.overrideWithValue((
           kept: () async => Directory('${root.path}/kept'),
           passing: () async => Directory('${root.path}/unpacked'),

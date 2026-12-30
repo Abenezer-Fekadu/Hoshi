@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <!-- To go on downloading an update while another app is open. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
     <application
         android:label="Hoshi"
         android:name="${applicationName}"
@@ -102,6 +104,13 @@
             android:name=".CastService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice"/>
+        <!-- Shows how far the download of an update is. It ends with the app,
+             because the app is what downloads. -->
+        <service
+            android:name="com.dexterous.flutterlocalnotifications.ForegroundService"
+            android:exported="false"
+            android:stopWithTask="true"
+            android:foregroundServiceType="dataSync"/>
         <!-- Lets the installer read a downloaded update. -->
         <provider
             android:name="androidx.core.content.FileProvider"

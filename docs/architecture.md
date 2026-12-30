@@ -384,6 +384,16 @@ back, at most every six hours. A new version is announced once, and stays marked
 on the Settings tab. After an update, the notes since the version that ran before
 are shown.
 
+Each version has one APK for every phone and a small one for each kind of processor.
+`Release.parse` picks the small one that fits. All of them have the same version code
+(`tools/build_apk.sh`), so people can go from one to another. Hoshi 0.16 and older take
+the first APK that GitHub lists, so the one for every phone has to stay first.
+
+`InstallNotifier` downloads it, goes on where it was interrupted, and keeps it in the
+app's own folder until it is installed or deleted. Meanwhile a notification shows how far
+it is; on Android that notification belongs to a service, or the system would stop the
+download in the background. The service ends with the app.
+
 The APK must match the SHA-256 that GitHub lists for it. `MainActivity` then
 opens Android's own installer, which asks the person and refuses anything not
 signed with the same key. On other systems the button opens the download page.

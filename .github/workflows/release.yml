@@ -68,8 +68,18 @@ jobs:
         # Android refuses an update signed with another one.
         run: |
           signer=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-          "$signer" verify --print-certs dist/*.apk | tee "$RUNNER_TEMP/certs"
-          grep -q c28e170166bee3415362351bfee8ef26e212303cec2a3c66855becbbcd39783c "$RUNNER_TEMP/certs"
+          for package in dist/*.apk; do
+            "$signer" verify --print-certs "$package" | tee "$RUNNER_TEMP/certs"
+            grep -q c28e170166bee3415362351bfee8ef26e212303cec2a3c66855becbbcd39783c "$RUNNER_TEMP/certs"
+          done
+      - name: Check that all have the same number
+        # Android refuses to go back to a lower one.
+        run: |
+          reader=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          for package in dist/*.apk; do
+            "$reader" dump badging "$package" | grep -E "^(package|native-code)" | sed 's/ platformBuild.*//' | tee -a "$RUNNER_TEMP/numbers"
+          done
+          [ "$(grep -o "versionCode='[0-9]*'" "$RUNNER_TEMP/numbers" | sort -u | wc -l)" = 1 ]
       - name: Keep it with this run
         uses: actions/upload-artifact@v4
         with:
@@ -81,5 +91,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v$VERSION" dist/*.apk --target "$GITHUB_SHA" \
-            --title "Hoshi $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+          # Hoshi 0.16 and older take the first package they find, so the one
+          # for every phone is uploaded first and also comes first by name.
+          gh release create "v$VERSION" --draft --target "$GITHUB_SHA" \
+            --title "Hoshi $VERSION" --notes-file "$RUNNER_TEMP/notes.md" \
+            "dist/hoshi-$VERSION.apk#Hoshi $VERSION for every phone (large)"
+          gh release upload "v$VERSION" "dist/hoshi-arm64-v8a-$VERSION.apk#Hoshi $VERSION for current phones (64-bit ARM, small)"
+          gh release upload "v$VERSION" "dist/hoshi-armeabi-v7a-$VERSION.apk#Hoshi $VERSION for old phones (32-bit ARM, small)"
+          gh release upload "v$VERSION" "dist/hoshi-x86_64-$VERSION.apk#Hoshi $VERSION for emulators and Chromebooks (x86_64, small)"
+          gh release edit "v$VERSION" --draft=false --latest

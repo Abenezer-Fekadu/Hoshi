@@ -26,6 +26,7 @@ import '../core/tracking/my_list.dart';
 import '../core/tracking/other_lists.dart';
 import '../core/tracking/progress_sync.dart';
 import '../core/tracking/sign_in_return.dart';
+import '../core/updates/updates.dart';
 import '../core/widgets/floating_sheet.dart';
 import '../core/widgets/message_view.dart';
 import '../core/widgets/motion.dart';
@@ -107,8 +108,10 @@ class _AppShellState extends ConsumerState<AppShell> {
       final notifications = ref.read(notificationsProvider);
       if (notifications is SystemNotifications) {
         notifications.open((payload) {
-          if (mounted) {
-            context.push(notificationRoute(payload)).ignore();
+          if (!mounted) return;
+          context.push(notificationRoute(payload)).ignore();
+          if (payload == installPayload) {
+            ref.read(installProvider.notifier).install().ignore();
           }
         }).ignore();
       }

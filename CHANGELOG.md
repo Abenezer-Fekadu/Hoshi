@@ -3,6 +3,16 @@
 Each version's part of this file becomes its release notes, in the app and on
 GitHub. Write for the people who use the app.
 
+## 0.17.0
+
+- **Updates are a third of the size.** There is now a small package for each kind of phone,
+  about 30 MB instead of 90. Hoshi picks the right one by itself from the next version on;
+  this one still arrives as the large package that works on every phone.
+- **The download of an update shows in your notifications**, with how far it is, and goes on
+  while you use another app. If it is interrupted, it goes on where it stopped.
+- **Install later.** An update that is downloaded waits for you, in a notification that stays and
+  in the settings, also after you closed Hoshi. You can stop a download and delete one, too.
+
 ## 0.16.0
 
 - **Choose the quality**: before a download, Hoshi asks which one, with the size where it is known.

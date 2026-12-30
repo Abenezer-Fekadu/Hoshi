@@ -183,8 +183,10 @@ themselves, go to **Settings → Tracking → Links** and allow `anilist.co` and
 
 Download the APK from the
 [latest release](https://github.com/Abenezer-Fekadu/Hoshi/releases/latest) on an
-Android phone and open it. After that Hoshi looks for new versions itself, shows
-what changed since yours, and installs them once you agree. The notes of every
+Android phone and open it. `hoshi-<version>.apk` works on every phone. The one with
+`arm64-v8a` in its name is a third of the size and right for nearly all current
+phones; you can go from one to the other at any time. After that Hoshi looks for new versions itself, shows
+what changed since yours, and installs them once you agree, now or later. The notes of every
 version are under **Settings → Release notes**.
 
 ### Publish a version
@@ -195,10 +197,10 @@ version are under **Settings → Release notes**.
 3. Push both to `main`.
 4. Open [the Release page under Actions](https://github.com/Abenezer-Fekadu/Hoshi/actions/workflows/release.yml),
    choose **Run workflow** and confirm. Pushing a tag such as `v0.2.0` does the
-   same. To try it first, switch off **Publish it for everyone**: the APK is then
+   same. To try it first, switch off **Publish it for everyone**: the APKs are then
    only attached to the run.
 
-GitHub then runs the tests, builds the signed APK and publishes it with the
+GitHub then runs the tests, builds the signed APKs and publishes them with the
 notes. It needs these once, under **Settings → Secrets and variables →
 Actions**:
 

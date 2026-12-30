@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -78,6 +79,33 @@ void main() {
     expect(releases.first.package!.size, _apk.length);
   });
 
+  test('finds the package for this kind of processor', () {
+    Map<String, Object?> package(String name, int size) => {
+      'name': name,
+      'size': size,
+      'digest': 'sha256:${sha256.convert([size])}',
+      'browser_download_url': 'https://example.com/$name',
+    };
+    int? sizeFor(String processor, List<Map<String, Object?>> assets) =>
+        Release.parse({
+          ..._json('v1.0.0'),
+          'assets': assets,
+        }, processor: processor)!.package?.size;
+    final all = [
+      package('hoshi-arm64-v8a-1.0.0.apk', 1),
+      package('hoshi-1.0.0.apk', 9),
+      package('hoshi-armeabi-v7a-1.0.0.apk', 2),
+      package('hoshi-x86_64-1.0.0.apk', 3),
+    ];
+    expect(sizeFor('arm64-v8a', all), 1);
+    expect(sizeFor('armeabi-v7a', all), 2);
+    expect(sizeFor('x86_64', all), 3);
+    expect(sizeFor('riscv64', all), 9);
+    // One that cannot run here is never offered.
+    expect(sizeFor('x86_64', [all.first]), isNull);
+    expect(sizeFor('arm64-v8a', [all[1]]), 9);
+  });
+
   test('a package that cannot be checked is not offered', () {
     final json = _json('v1.0.0');
     ((json['assets']! as List).last as Map).remove('digest');
@@ -123,6 +151,92 @@ void main() {
     expect(old.existsSync(), isFalse);
     await service().download(release, (_) {});
     expect(downloads, 1);
+  });
+
+  test('goes on where it was interrupted', () async {
+    final asked = <String?>[];
+    var most = 2000;
+    UpdateService broken({bool resumes = true}) => UpdateService(
+      MockClient.streaming((request, _) async {
+        final range = request.headers['range'];
+        asked.add(range);
+        final from = range == null || !resumes
+            ? 0
+            : int.parse(range.substring('bytes='.length, range.length - 1));
+        Stream<List<int>> body() async* {
+          final end = most < _apk.length ? most : _apk.length;
+          yield _apk.sublist(from, end);
+          if (end < _apk.length) throw http.ClientException('Lost');
+        }
+
+        return http.StreamedResponse(body(), from == 0 ? 200 : 206);
+      }),
+      folder: () async => Directory('${folder.path}/updates'),
+    );
+    await expectLater(
+      broken().download(release, (_) {}),
+      _failsWith('goes on'),
+    );
+    most = 3000;
+    await expectLater(
+      broken().download(release, (_) {}),
+      _failsWith('goes on'),
+    );
+    most = 9000;
+    final first = <double>[];
+    final file = await broken().download(release, first.add);
+    expect(await file.readAsBytes(), _apk);
+    expect(asked, [null, 'bytes=2000-', 'bytes=3000-']);
+    expect(first.first, 1);
+
+    // One that does not know ranges sends everything.
+    await file.delete();
+    most = 2000;
+    await expectLater(
+      broken().download(release, (_) {}),
+      _failsWith('goes on'),
+    );
+    most = 9000;
+    final again = await broken(resumes: false).download(release, (_) {});
+    expect(await again.readAsBytes(), _apk);
+  });
+
+  test('stops when asked to, and keeps what is there', () async {
+    final stop = Completer<void>();
+    final slow = UpdateService(
+      MockClient.streaming((_, _) async {
+        Stream<List<int>> body() async* {
+          yield _apk.sublist(0, 1000);
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+          yield _apk.sublist(1000);
+        }
+
+        return http.StreamedResponse(body(), 200);
+      }),
+      folder: () async => Directory('${folder.path}/updates'),
+    );
+    await expectLater(
+      slow.download(release, (_) => stop.complete(), stop: stop.future),
+      throwsA(isA<UpdateStopped>()),
+    );
+    final left = Directory('${folder.path}/updates').listSync().single as File;
+    expect(left.path, endsWith('.part'));
+    expect(left.lengthSync(), 1000);
+  });
+
+  test('finds what waits to be installed', () async {
+    final updates = Directory('${folder.path}/updates');
+    Future<String?> find(String installed) async =>
+        '${(await service().downloaded(Version.parse(installed)))?.version}';
+    expect(await find('1.0.0'), 'null');
+    await service().download(release, (_) {});
+    File('${updates.path}/hoshi-1.1.0.apk').createSync();
+    File('${updates.path}/hoshi-1.3.0.apk.abc.part').createSync();
+    expect(await find('1.0.0'), '1.2.0');
+    expect(File('${updates.path}/hoshi-1.1.0.apk').existsSync(), isFalse);
+    // Once it is installed, nobody needs it any more.
+    expect(await find('1.2.0'), 'null');
+    expect(File('${updates.path}/hoshi-1.2.0.apk').existsSync(), isFalse);
   });
 
   test('refuses a file that is not the one published', () async {

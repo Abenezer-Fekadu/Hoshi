@@ -136,6 +136,7 @@ class UpdateButton extends ConsumerWidget {
       );
     }
     final colors = Theme.of(context).colorScheme;
+    final change = ref.read(installProvider.notifier);
     final megabytes = (package.size / 1e6).ceil();
     return switch (ref.watch(installProvider)) {
       InstallDownloading(:final progress) => Column(
@@ -152,21 +153,61 @@ class UpdateButton extends ConsumerWidget {
                 ? 'Downloading, ${(progress * 100).floor()}% of $megabytes MB'
                 : 'Checking the download',
           ),
-        ],
-      ),
-      InstallIdle(:final error) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 12,
-        children: [
-          if (error != null) Text(error, style: TextStyle(color: colors.error)),
-          FilledButton.icon(
-            onPressed: () => ref.read(installProvider.notifier).start(release),
-            icon: const Icon(Icons.download_rounded, size: 20),
-            label: Text(error == null ? 'Update ($megabytes MB)' : 'Try again'),
+          Text(
+            'You can go on with something else meanwhile.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: colors.onSurfaceVariant),
           ),
+          TextButton(onPressed: change.stop, child: const Text('Stop')),
         ],
       ),
+      InstallReady(:final version, :final error)
+          when version == release.version =>
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
+          children: [
+            Text(
+              error ??
+                  'It is downloaded. Install it now, or whenever you like.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: error == null ? colors.onSurfaceVariant : colors.error,
+              ),
+            ),
+            FilledButton.icon(
+              onPressed: change.install,
+              icon: const Icon(Icons.install_mobile_rounded, size: 20),
+              label: const Text('Install'),
+            ),
+            TextButton(
+              onPressed: change.remove,
+              child: const Text('Delete the download'),
+            ),
+          ],
+        ),
+      InstallReady() => _start(null, colors, megabytes, change),
+      InstallIdle(:final error) => _start(error, colors, megabytes, change),
     };
   }
+
+  Widget _start(
+    String? error,
+    ColorScheme colors,
+    int megabytes,
+    InstallNotifier change,
+  ) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 12,
+    children: [
+      if (error != null) Text(error, style: TextStyle(color: colors.error)),
+      FilledButton.icon(
+        onPressed: () => change.start(release),
+        icon: const Icon(Icons.download_rounded, size: 20),
+        label: Text(error == null ? 'Update ($megabytes MB)' : 'Try again'),
+      ),
+    ],
+  );
 }

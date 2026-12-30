@@ -390,6 +390,7 @@ String notificationRoute(String payload) {
       )),
       [noticesPayload] => Routes.news,
       [downloadsPayload] => Routes.downloads,
+      [updatePayload] || [installPayload] => Routes.releases,
       _ => Routes.latest,
     };
   } on FormatException {

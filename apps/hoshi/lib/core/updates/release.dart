@@ -1,3 +1,5 @@
+import 'dart:ffi' show Abi;
+
 import 'package:flutter/foundation.dart';
 import 'package:pub_semver/pub_semver.dart';
 
@@ -13,7 +15,8 @@ class Release {
   });
 
   /// Null for anything that is not a finished version of the app.
-  static Release? parse(Object? json) {
+  /// [processor] is the kind of processor to find a package for.
+  static Release? parse(Object? json, {String? processor}) {
     if (json is! Map || json['draft'] == true || json['prerelease'] == true) {
       return null;
     }
@@ -28,9 +31,37 @@ class Release {
       page: page,
       publishedAt: DateTime.tryParse('${json['published_at']}'),
       package: assets is List
-          ? assets.map(AppPackage.parse).nonNulls.firstOrNull
+          ? _packageFor(assets, processor ?? thisProcessor)
           : null,
     );
+  }
+
+  /// How Android calls the processors that a version has a package of its own
+  /// for. A package that names none of them is for all.
+  static const _processors = ['arm64-v8a', 'armeabi-v7a', 'x86_64'];
+
+  static final thisProcessor = switch (Abi.current()) {
+    Abi.androidArm64 => 'arm64-v8a',
+    Abi.androidArm => 'armeabi-v7a',
+    Abi.androidX64 => 'x86_64',
+    _ => '',
+  };
+
+  /// The small package for [processor], or else the one for all.
+  static AppPackage? _packageFor(List<Object?> assets, String processor) {
+    AppPackage? forAll;
+    for (final json in assets) {
+      final package = AppPackage.parse(json);
+      if (package == null) continue;
+      final name = '${(json! as Map)['name']}';
+      final only = _processors.where(name.contains).firstOrNull;
+      if (only == null) {
+        forAll ??= package;
+      } else if (only == processor) {
+        return package;
+      }
+    }
+    return forAll;
   }
 
   final Version version;

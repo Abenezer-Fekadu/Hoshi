@@ -11,6 +11,7 @@ import '../../core/updates/updates.dart';
 class SettingsNews {
   const SettingsNews({
     this.version,
+    this.updateStep = 'is available',
     this.left = 0,
     this.paused = 0,
     this.failed = 0,
@@ -20,6 +21,9 @@ class SettingsNews {
 
   /// The new version of the app.
   final String? version;
+
+  /// How far it is on its way to this device.
+  final String updateStep;
 
   /// Episodes and chapters that are not here yet, without those that failed or
   /// were paused.
@@ -58,7 +62,7 @@ class SettingsNews {
   /// What to say about downloads where there is nothing to mark.
   String? get resting => paused == 0 ? null : '$paused paused';
 
-  String? get update => version == null ? null : '$version is available';
+  String? get update => version == null ? null : '$version $updateStep';
 
   String? get words {
     final all = [?update, ?downloads];
@@ -69,6 +73,7 @@ class SettingsNews {
   bool operator ==(Object other) =>
       other is SettingsNews &&
       other.version == version &&
+      other.updateStep == updateStep &&
       other.left == left &&
       other.paused == paused &&
       other.failed == failed &&
@@ -76,7 +81,8 @@ class SettingsNews {
       other.percent == percent;
 
   @override
-  int get hashCode => Object.hash(version, left, paused, failed, busy, percent);
+  int get hashCode =>
+      Object.hash(version, updateStep, left, paused, failed, busy, percent);
 }
 
 final settingsNewsProvider = Provider<SettingsNews>((ref) {
@@ -93,9 +99,18 @@ final settingsNewsProvider = Provider<SettingsNews>((ref) {
     for (final item in rows)
       if (item.row.state == DownloadState.running) item,
   ];
+  final install = ref.watch(installProvider);
   final known = [for (final item in running) ?item.progress];
   return SettingsNews(
-    version: ref.watch(newReleaseProvider)?.version.toString(),
+    version:
+        ref.watch(newReleaseProvider)?.version.toString() ??
+        (install is InstallReady ? '${install.version}' : null),
+    updateStep: switch (install) {
+      InstallIdle() => 'is available',
+      InstallDownloading(:final progress) =>
+        'is ${(progress * 100).floor()}% here',
+      InstallReady() => 'can be installed',
+    },
     left: rows.length - failed - paused,
     paused: paused,
     failed: failed,

@@ -13,16 +13,34 @@ class VersionTile extends ConsumerWidget {
     final version = ref.watch(appVersionProvider).value;
     final (:releases, :checking, :error) = ref.watch(updateCheckProvider);
     final newest = ref.watch(newReleaseProvider);
+    final install = ref.watch(installProvider);
+    // Also without a connection, when nobody can say whether it is the newest.
+    final ready = switch (install) {
+      InstallReady(:final version)
+          when newest == null || newest.version == version =>
+        version,
+      _ => null,
+    };
     return ListTile(
       title: Text('Hoshi ${version ?? ''}'),
       subtitle: Text(
-        checking
+        ready != null
+            ? '$ready is downloaded'
+            : install is InstallDownloading && newest != null
+            ? 'Downloading ${newest.version}, '
+                  '${(install.progress * 100).floor()}%'
+            : checking
             ? 'Looking for updates'
             : newest != null
             ? '${newest.version} is available'
             : error ?? (releases == null ? 'Installed' : 'Up to date'),
       ),
-      trailing: newest != null
+      trailing: ready != null
+          ? FilledButton(
+              onPressed: () => ref.read(installProvider.notifier).install(),
+              child: const Text('Install'),
+            )
+          : newest != null
           ? FilledButton(
               onPressed: () => showUpdate(context, newest),
               child: const Text('Update'),
