@@ -8,7 +8,8 @@ import 'remote_image.dart';
 /// Opens a panel that floats up from the bottom, like the dock.
 ///
 /// It wears the colours of [cover] when it is about one title, and otherwise
-/// those of the theme around an [icon].
+/// those of the theme around an [icon]. [barrierColor] is for what lies
+/// behind it, where that has to stay in view.
 Future<T?> showFloatingSheet<T>(
   BuildContext context, {
   required String title,
@@ -16,6 +17,7 @@ Future<T?> showFloatingSheet<T>(
   required Widget Function(BuildContext context) builder,
   String? subtitle,
   RemoteFile? cover,
+  Color? barrierColor,
 }) {
   final colors = Theme.of(context).colorScheme;
   return showModalBottomSheet<T>(
@@ -24,11 +26,9 @@ Future<T?> showFloatingSheet<T>(
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
-    barrierColor: Color.lerp(
-      Colors.black,
-      colors.primary,
-      .14,
-    )!.withValues(alpha: .6),
+    barrierColor:
+        barrierColor ??
+        Color.lerp(Colors.black, colors.primary, .14)!.withValues(alpha: .6),
     elevation: 0,
     constraints: const BoxConstraints(maxWidth: 560),
     sheetAnimationStyle: const AnimationStyle(

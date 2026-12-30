@@ -28,11 +28,13 @@ import '../../core/widgets/page_shortcuts.dart';
 import '../settings/pages/reader_settings.dart';
 import 'chapter_join.dart';
 import 'full_page.dart';
+import 'page_colors.dart';
 import 'paged_view.dart';
 import 'pull_beyond.dart';
 import 'reader_chapter.dart';
 import 'reader_controller.dart';
 import 'reader_look.dart';
+import 'side_slider.dart';
 import 'strip_view.dart';
 import 'tap_areas.dart';
 
@@ -83,7 +85,9 @@ class ReaderPage extends ConsumerWidget {
         ),
       _ => null,
     };
-    final paper = ref.setting(Settings.paper);
+    final paper = ref
+        .setting(Settings.paper)
+        .under(Theme.of(context).brightness);
     // Dark unless the pages lie on something light: it keeps the attention on
     // them.
     return Theme(
@@ -428,13 +432,19 @@ class _ReaderState extends ConsumerState<_Reader> {
 
   void _step(int by) => _controller.step(by);
 
+  void _zoomBy(double factor) =>
+      _controller.onZoomTo?.call(_controller.zoom.value * factor);
+
   void _openUnit(MediaUnit unit) =>
       context.pushReplacement(Routes.unit(_open.key, unit.id));
 
   void _onTap(TapUpDetails tap) {
+    if (_controller.pinched) return;
     final preferences = ref.read(preferencesProvider);
-    final x = tap.localPosition.dx / MediaQuery.sizeOf(context).width;
-    switch (tapAreaAt(x, widget.look, preferences)) {
+    final Offset(:dx, :dy) = tap.localPosition;
+    final Size(:width, :height) = MediaQuery.sizeOf(context);
+    final at = Offset(dx / width, dy / height);
+    switch (tapAreaAt(at, widget.look, preferences)) {
       case TapArea.back:
         _step(-1);
       case TapArea.forward:
@@ -468,6 +478,7 @@ class _ReaderState extends ConsumerState<_Reader> {
   );
 
   void _holdPage(ReaderChapter chapter, int index) {
+    if (_controller.pinched) return;
     Haptics.hold();
     switch (ref.read(preferencesProvider).get(Settings.holdPage)) {
       case HoldPage.open:
@@ -537,6 +548,15 @@ class _ReaderState extends ConsumerState<_Reader> {
       layout == ReaderLayout.flowing ? Settings.flowingGap : Settings.stripGap,
     );
     final closeUp = ref.setting(Settings.closeUp);
+    final split = layout == ReaderLayout.strip
+        ? ref.setting(Settings.splitWide)
+        : SplitWide.never;
+    final inverted = ref.setting(Settings.inverted);
+    final colors = ref.watch(preferencesProvider.select(PageColors.of));
+    final paper = colors.of(
+      ref.setting(Settings.paper).under(Theme.of(context).brightness).color,
+    );
+    final margins = ref.setting(Settings.stripMargins);
     final coverAlone = ref.setting(Settings.coverAlone);
     final turnWide = ref.setting(Settings.turnWide);
     final screen = MediaQuery.sizeOf(context);
@@ -571,11 +591,23 @@ class _ReaderState extends ConsumerState<_Reader> {
     Widget view = layout != ReaderLayout.paged
         ? StripView(
             // Another size needs other positions.
-            key: ValueKey((layout, direction, width, gap, crop, closeUp)),
+            key: ValueKey((
+              layout,
+              direction,
+              width,
+              gap,
+              crop,
+              closeUp,
+              split,
+            )),
             direction: direction,
             whole: layout == ReaderLayout.flowing,
             closeUp: closeUp,
             maxWidth: width,
+            margins: margins,
+            zoomOut: ref.setting(Settings.zoomOut),
+            split: split,
+            inverted: inverted,
             gap: gap,
             crop: crop,
             loadAhead: loadAhead,
@@ -601,7 +633,8 @@ class _ReaderState extends ConsumerState<_Reader> {
             leading: leading,
             onBeginning: _lookBack,
             join: join,
-            paper: ref.setting(Settings.paper).color,
+            paper: paper,
+            inverted: inverted,
             book:
                 direction.axis == Axis.horizontal &&
                 ref.setting(Settings.pageTurn) == PageTurn.book,
@@ -642,11 +675,24 @@ class _ReaderState extends ConsumerState<_Reader> {
           const SingleActivator(LogicalKeyboardKey.audioVolumeUp): () =>
               _step(-volumeForward),
         },
+        for (final key in const [
+          LogicalKeyboardKey.equal,
+          LogicalKeyboardKey.add,
+          LogicalKeyboardKey.numpadAdd,
+        ])
+          SingleActivator(key): () => _zoomBy(1.25),
+        for (final key in const [
+          LogicalKeyboardKey.minus,
+          LogicalKeyboardKey.numpadSubtract,
+        ])
+          SingleActivator(key): () => _zoomBy(.8),
+        const SingleActivator(LogicalKeyboardKey.digit0): () =>
+            _controller.onZoomTo?.call(1),
         const SingleActivator(LogicalKeyboardKey.keyA): _toggleAuto,
         const SingleActivator(LogicalKeyboardKey.escape): () => context.pop(),
       },
       child: Scaffold(
-        backgroundColor: ref.setting(Settings.paper).color,
+        backgroundColor: paper,
         body: Stack(
           fit: StackFit.expand,
           children: [
@@ -654,13 +700,26 @@ class _ReaderState extends ConsumerState<_Reader> {
               onPointerDown: (_) => _touch(true),
               onPointerUp: (_) => _touch(false),
               onPointerCancel: (_) => _touch(false),
-              child: GestureDetector(onTapUp: _onTap, child: view),
+              child: GestureDetector(
+                onTapUp: _onTap,
+                child: ImageFiltered(
+                  enabled: !colors.isPlain,
+                  imageFilter: colors.filter,
+                  child: view,
+                ),
+              ),
             ),
             if (ref.setting(Settings.pageNumber))
               _PageNumber(_controller, visible: !_showBars),
             if (_hint) TapAreasHint(widget.look, ref.read(preferencesProvider)),
-            if (slider == PageSlider.side)
-              _SideSlider(_controller, visible: _showBars),
+            if (slider == PageSlider.side || slider == PageSlider.left)
+              SideSlider(
+                _controller,
+                visible: _showBars,
+                left: slider == PageSlider.left,
+                upwards: direction == ReaderDirection.up,
+              ),
+            _ZoomSize(_controller, barsVisible: _showBars),
             ListenableBuilder(
               listenable: _controller,
               builder: (_, _) => _Bars(
@@ -804,6 +863,7 @@ class _Bars extends ConsumerWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 620),
               child: FloatingPanel(
+                opacity: ref.setting(Settings.barOpacity),
                 child: SizedBox(
                   height: 62,
                   child: Padding(
@@ -849,7 +909,9 @@ class _Bars extends ConsumerWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                        color: theme.colorScheme.onSurface.withValues(
+                          alpha: .8,
+                        ),
                       ),
                     ),
                   ],
@@ -887,10 +949,10 @@ class _Bars extends ConsumerWidget {
                   context,
                   title: 'Reader',
                   icon: Icons.auto_stories_rounded,
-                  builder: (_) => SingleChildScrollView(
-                    padding: const EdgeInsets.only(bottom: 16),
-                    child: ReaderSettings(title: open.key, webtoon: webtoon),
-                  ),
+                  // What is changed can be seen at once.
+                  barrierColor: Colors.transparent,
+                  builder: (_) =>
+                      ReaderSheet(title: open.key, webtoon: webtoon),
                 ),
               ),
             ],
@@ -922,19 +984,9 @@ class _Bars extends ConsumerWidget {
                     const Spacer()
                   else
                     Expanded(
-                      child: Slider(
-                        value: controller.page.toDouble(),
-                        max: (controller.count - 1).toDouble().clamp(
-                          1,
-                          double.infinity,
-                        ),
-                        divisions: controller.count > 1
-                            ? controller.count - 1
-                            : null,
+                      child: PagesSlider(
+                        controller,
                         label: '${controller.page + 1}',
-                        onChanged: controller.count > 1
-                            ? (value) => controller.jumpTo(value.round())
-                            : null,
                       ),
                     ),
                   Text(
@@ -958,39 +1010,87 @@ class _Bars extends ConsumerWidget {
   }
 }
 
-/// Goes through the pages along the edge, where a thumb is.
-class _SideSlider extends StatelessWidget {
-  const _SideSlider(this.controller, {required this.visible});
+/// How large the pages are, while that changes and as long as it is not the
+/// usual size. A tap brings that back.
+class _ZoomSize extends ConsumerStatefulWidget {
+  const _ZoomSize(this.controller, {required this.barsVisible});
 
   final ReaderController controller;
-  final bool visible;
+  final bool barsVisible;
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-    minimum: const EdgeInsets.fromLTRB(12, 96, 12, 96),
-    child: Align(
-      alignment: Alignment.centerRight,
-      child: AnimatedSlide(
-        offset: Offset(visible ? 0 : 1.4, 0),
-        duration: Motion.of(context, Motion.standard),
-        curve: Motion.settle,
-        child: ExcludeFocus(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 420),
-            child: FloatingPanel(
-              child: RotatedBox(
-                quarterTurns: 1,
-                child: ListenableBuilder(
-                  listenable: controller,
-                  builder: (_, _) => Slider(
-                    value: controller.page.toDouble(),
-                    max: controller.count > 1 ? controller.count - 1 : 1,
-                    divisions: controller.count > 1
-                        ? controller.count - 1
-                        : null,
-                    onChanged: controller.count > 1
-                        ? (value) => controller.jumpTo(value.round())
-                        : null,
+  ConsumerState<_ZoomSize> createState() => _ZoomSizeState();
+}
+
+class _ZoomSizeState extends ConsumerState<_ZoomSize> {
+  Timer? _away;
+  late var _percent = _now;
+
+  int get _now => (widget.controller.zoom.value * 100).round();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.zoom.addListener(_onZoom);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.zoom.removeListener(_onZoom);
+    _away?.cancel();
+    super.dispose();
+  }
+
+  void _onZoom() {
+    if (_now == _percent) return;
+    _away?.cancel();
+    _away = Timer(const Duration(milliseconds: 1100), () {
+      if (mounted) setState(() => _away = null);
+    });
+    setState(() => _percent = _now);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final changed = _percent != 100;
+    final visible = _away != null || widget.barsVisible && changed;
+    return SafeArea(
+      minimum: const EdgeInsets.all(12),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: AnimatedPadding(
+          duration: Motion.of(context, Motion.standard),
+          curve: Motion.settle,
+          padding: EdgeInsets.only(top: widget.barsVisible ? 74 : 8),
+          child: IgnorePointer(
+            ignoring: !visible,
+            child: AnimatedOpacity(
+              opacity: visible ? 1 : 0,
+              duration: Motion.of(context, Motion.standard),
+              child: Pressable(
+                radius: 20,
+                label: 'Back to the usual size',
+                onTap: () => widget.controller.onZoomTo?.call(1),
+                child: FloatingPanel(
+                  radius: 20,
+                  opacity: ref.setting(Settings.barOpacity),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 9,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 8,
+                      children: [
+                        Text(
+                          '$_percent%',
+                          style: Theme.of(context).textTheme.labelLarge,
+                        ),
+                        if (changed)
+                          const Icon(Icons.zoom_in_map_rounded, size: 18),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -998,8 +1098,8 @@ class _SideSlider extends StatelessWidget {
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// How fast it goes, above the lower bar.
@@ -1035,6 +1135,7 @@ class _AutoSpeed extends ConsumerWidget {
               padding: const EdgeInsets.only(bottom: 74),
               child: ExcludeFocus(
                 child: FloatingPanel(
+                  opacity: ref.setting(Settings.barOpacity),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 6),
                     child: Row(

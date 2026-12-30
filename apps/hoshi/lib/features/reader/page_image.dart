@@ -1,12 +1,21 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart';
 
+import '../../core/preferences/settings.dart';
 import '../../core/widgets/remote_image.dart';
 import 'cropped_image.dart';
+import 'page_colors.dart';
 
-ImageProvider readerImage(RemoteFile file, {required bool crop}) {
+ImageProvider readerImage(
+  RemoteFile file, {
+  required bool crop,
+  SplitWide split = SplitWide.never,
+}) {
   final whole = pageImageProvider(file);
-  return crop ? CroppedImage(whole) : whole;
+  final page = crop ? CroppedImage(whole) : whole;
+  return split == SplitWide.never
+      ? page
+      : SplitImage(page, rightFirst: split == SplitWide.rightFirst);
 }
 
 /// One page of a chapter, with progress while loading and a way to retry.
@@ -16,6 +25,8 @@ class PageImage extends StatefulWidget {
     required this.file,
     this.onSize,
     this.crop = false,
+    this.split = SplitWide.never,
+    this.inverted = false,
     this.fitWidth = false,
     this.turnWide = false,
     this.alignment = Alignment.center,
@@ -25,6 +36,12 @@ class PageImage extends StatefulWidget {
 
   /// Leaves out an empty border.
   final bool crop;
+
+  /// Puts the halves of a wide page below each other.
+  final SplitWide split;
+
+  /// Light where it is dark.
+  final bool inverted;
 
   /// As wide as there is room, and as high as it then has to be.
   final bool fitWidth;
@@ -43,7 +60,11 @@ class PageImage extends StatefulWidget {
 }
 
 class _PageImageState extends State<PageImage> {
-  late final _provider = readerImage(widget.file, crop: widget.crop);
+  late final _provider = readerImage(
+    widget.file,
+    crop: widget.crop,
+    split: widget.split,
+  );
   late final _listener = ImageStreamListener(
     (image, _) {
       final ratio = image.image.height / image.image.width;
@@ -79,9 +100,11 @@ class _PageImageState extends State<PageImage> {
   }
 
   Future<void> _retry() async {
-    final provider = _provider;
-    if (provider is CroppedImage) await provider.original.evict();
-    await provider.evict();
+    if (_provider case final EditedImage edited) {
+      await edited.evictAll();
+    } else {
+      await _provider.evict();
+    }
     if (!mounted) return;
     setState(() => _attempt++);
     if (_needsSize) _listen();
@@ -106,7 +129,9 @@ class _PageImageState extends State<PageImage> {
     gaplessPlayback: true,
     filterQuality: FilterQuality.medium,
     frameBuilder: (_, child, frame, synchronous) => frame != null || synchronous
-        ? child
+        ? widget.inverted
+              ? ColorFiltered(colorFilter: invertedColors, child: child)
+              : child
         : const Center(child: CircularProgressIndicator()),
     errorBuilder: (_, _, _) => Center(
       child: Column(

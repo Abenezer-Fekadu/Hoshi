@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/preferences/settings.dart';
+import '../../core/widgets/motion.dart';
 import 'book_turn.dart';
 import 'page_image.dart';
 import 'reader_chapter.dart';
@@ -46,6 +47,7 @@ class PagedView extends StatefulWidget {
     this.animate = true,
     this.crop = false,
     this.fitWidth = false,
+    this.inverted = false,
     this.loadAhead = 2,
     this.onHold,
   });
@@ -69,6 +71,7 @@ class PagedView extends StatefulWidget {
 
   final bool crop;
   final bool fitWidth;
+  final bool inverted;
 
   /// Pages to load before they are turned to.
   final int loadAhead;
@@ -91,7 +94,8 @@ class PagedView extends StatefulWidget {
   State<PagedView> createState() => _PagedViewState();
 }
 
-class _PagedViewState extends State<PagedView> {
+class _PagedViewState extends State<PagedView>
+    with SingleTickerProviderStateMixin {
   late List<ReaderItem> _items = _itemsNow();
   late final _pages = PageController(
     initialPage: _items.indexOfPage(
@@ -109,9 +113,16 @@ class _PagedViewState extends State<PagedView> {
     widget.controller
       ..onJump = _jump
       ..onStep = _step
-      ..onZoom = _zoomAt;
+      ..onZoom = _zoomAt
+      ..onZoomTo = _zoomTo;
+    // Not while the page is being built.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.controller.zoom.value = 1;
+    });
     _zoom.addListener(() {
-      final zoomed = _zoom.value.getMaxScaleOnAxis() > 1.01;
+      final scale = _zoom.value.getMaxScaleOnAxis();
+      widget.controller.zoom.value = scale;
+      final zoomed = scale > 1.01;
       if (zoomed != _zoomed) setState(() => _zoomed = zoomed);
     });
     _pages.addListener(_onMoved);
@@ -157,9 +168,11 @@ class _PagedViewState extends State<PagedView> {
       widget.controller
         ..onJump = null
         ..onStep = null
-        ..onZoom = null;
+        ..onZoom = null
+        ..onZoomTo = null;
     }
     _pages.dispose();
+    _zooming.dispose();
     _zoom.dispose();
     super.dispose();
   }
@@ -186,12 +199,46 @@ class _PagedViewState extends State<PagedView> {
     }
   }
 
+  late final AnimationController _zooming = AnimationController(vsync: this)
+    ..addListener(() {
+      final part = Motion.settle.transform(_zooming.value);
+      _zoom.value = _zoomPath.transform(part);
+    });
+  var _zoomPath = Matrix4Tween();
+
+  void _zoomAround(Offset point, double scale) {
+    final now = _zoom.value.getMaxScaleOnAxis();
+    final size = context.size ?? Size.zero;
+    final at = _zoom.toScene(point);
+    // Never past the edges of the page.
+    double shift(double point, double at, double length) =>
+        (point - at * scale).clamp(length * (1 - scale), 0);
+    _zoomPath = Matrix4Tween(
+      begin: _zoom.value.clone(),
+      end: scale <= 1
+          ? Matrix4.identity()
+          : (Matrix4.identity()
+              ..translateByDouble(
+                shift(point.dx, at.dx, size.width),
+                shift(point.dy, at.dy, size.height),
+                0,
+                1,
+              )
+              ..scaleByDouble(scale, scale, 1, 1)),
+    );
+    if (now == scale) return;
+    _zooming
+      ..duration = Motion.of(context, Motion.standard)
+      ..forward(from: 0).ignore();
+  }
+
   /// Twice as large around a point, or back to normal.
-  void _zoomAt(Offset point) => _zoom.value = _zoomed
-      ? Matrix4.identity()
-      : (Matrix4.identity()
-          ..translateByDouble(-point.dx, -point.dy, 0, 1)
-          ..scaleByDouble(2, 2, 1, 1));
+  void _zoomAt(Offset point) => _zoomAround(point, _zoomed ? 1 : 2);
+
+  void _zoomTo(double scale) => _zoomAround(
+    (context.size ?? Size.zero).center(Offset.zero),
+    scale.clamp(1, 4),
+  );
 
   void _step(int by) => _turnTo((_pages.page?.round() ?? 0) + by);
 
@@ -208,6 +255,7 @@ class _PagedViewState extends State<PagedView> {
   }
 
   void _onTurned(int index) {
+    _zooming.stop();
     _zoom.value = Matrix4.identity();
     setState(() => _current = index);
     switch (_items[index]) {
@@ -235,6 +283,7 @@ class _PagedViewState extends State<PagedView> {
     child: PageImage(
       file: chapter.pages[index],
       crop: widget.crop,
+      inverted: widget.inverted,
       fitWidth:
           widget.fitWidth &&
           !widget.two &&
@@ -317,6 +366,7 @@ class _PagedViewState extends State<PagedView> {
       maxScale: 4,
       minScale: 1,
       panEnabled: _zoomed,
+      onInteractionStart: (_) => _zooming.stop(),
       child: content,
     );
   }

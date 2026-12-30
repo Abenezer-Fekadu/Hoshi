@@ -31,6 +31,15 @@ class ReaderController extends ChangeNotifier {
   /// Zooms in on a point, or out again. Only where pages can be zoomed.
   void Function(Offset point)? onZoom;
 
+  /// The same around the middle, to a certain size.
+  void Function(double scale)? onZoomTo;
+
+  /// How large the pages are now. 1 is as they are laid out.
+  final zoom = ValueNotifier<double>(1);
+
+  /// Whether the last touch was one with two fingers, and so no tap.
+  var pinched = false;
+
   /// How fast the strip moves by itself, in points a second. Zero for not at
   /// all.
   final speed = ValueNotifier<double>(0);
@@ -41,6 +50,7 @@ class ReaderController extends ChangeNotifier {
   @override
   void dispose() {
     atEnd.dispose();
+    zoom.dispose();
     speed.dispose();
     super.dispose();
   }

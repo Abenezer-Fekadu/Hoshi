@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -9,33 +10,84 @@ import 'motion.dart';
 /// The raised, rounded surface of everything that floats over a page: the
 /// dock, the action bar of a title, and the reader's controls.
 class FloatingPanel extends StatelessWidget {
-  const FloatingPanel({super.key, required this.child, this.radius = 34});
+  const FloatingPanel({
+    super.key,
+    required this.child,
+    this.radius = 34,
+    this.opacity = 1,
+  });
 
   final Widget child;
   final double radius;
+
+  /// Below 1 it is frosted glass: what lies behind it shines through, but too
+  /// blurred to be in the way of what is on it.
+  final double opacity;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final dark = colors.brightness == Brightness.dark;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerHigh,
-        borderRadius: context.corner(radius),
-        border: Border.all(color: colors.outlineVariant),
-        boxShadow: [
-          BoxShadow(
-            color: Color.fromRGBO(8, 10, 16, dark ? .5 : .16),
-            blurRadius: 28,
-            offset: const Offset(0, 10),
-          ),
-        ],
+    final corners = context.corner(radius);
+    final glass = opacity < 1;
+    final surface = BoxDecoration(
+      color: colors.surfaceContainerHigh.withValues(alpha: opacity),
+      borderRadius: corners,
+      border: Border.all(
+        color: glass
+            ? colors.onSurface.withValues(alpha: .14)
+            : colors.outlineVariant,
       ),
+    );
+    final shadow = [
+      BoxShadow(
+        color: Color.fromRGBO(
+          8,
+          10,
+          16,
+          !dark
+              ? .16
+              : glass
+              ? .26
+              : .5,
+        ),
+        blurRadius: glass ? 18 : 28,
+        offset: glass ? Offset.zero : const Offset(0, 10),
+        // It would be seen through the glass.
+        blurStyle: glass ? BlurStyle.outer : BlurStyle.normal,
+      ),
+    ];
+    return DecoratedBox(
+      decoration: glass
+          ? BoxDecoration(borderRadius: corners, boxShadow: shadow)
+          : surface.copyWith(boxShadow: shadow),
       child: Material(
         type: MaterialType.transparency,
-        borderRadius: context.corner(radius),
+        borderRadius: corners,
         clipBehavior: Clip.antiAlias,
-        child: child,
+        child: glass
+            ? BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                child: DecoratedBox(
+                  decoration: surface,
+                  // Not a muted color, as anything may be behind it.
+                  child: IconButtonTheme(
+                    data: IconButtonThemeData(
+                      style: ButtonStyle(
+                        foregroundColor: WidgetStateProperty.resolveWith(
+                          (states) => states.contains(WidgetState.disabled)
+                              ? colors.onSurface.withValues(alpha: .35)
+                              : states.contains(WidgetState.selected)
+                              ? colors.primary
+                              : colors.onSurface,
+                        ),
+                      ),
+                    ),
+                    child: child,
+                  ),
+                ),
+              )
+            : child,
       ),
     );
   }

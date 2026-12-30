@@ -5,20 +5,23 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Another picture without the empty border around it.
+/// Another picture with something done to it. Equal when both are.
 @immutable
-class CroppedImage extends ImageProvider<CroppedImage> {
-  const CroppedImage(this.original);
+abstract class EditedImage extends ImageProvider<EditedImage> {
+  const EditedImage(this.original);
 
   final ImageProvider original;
 
+  /// Null to leave [image] as it is.
+  Future<ui.Image?> edit(ui.Image image);
+
   @override
-  Future<CroppedImage> obtainKey(ImageConfiguration configuration) =>
+  Future<EditedImage> obtainKey(ImageConfiguration configuration) =>
       SynchronousFuture(this);
 
   @override
   ImageStreamCompleter loadImage(
-    CroppedImage key,
+    EditedImage key,
     ImageDecoderCallback decode,
   ) => OneFrameImageStreamCompleter(_load());
 
@@ -34,23 +37,10 @@ class CroppedImage extends ImageProvider<CroppedImage> {
     stream.addListener(listener);
     try {
       final info = await loaded.future;
-      final image = info.image;
-      final pixels = await image.toByteData();
-      final inside = pixels == null
-          ? null
-          : contentOf(pixels, image.width, image.height);
-      if (inside == null) return info;
-      final recorder = ui.PictureRecorder();
-      Canvas(recorder)
-          .drawImageRect(image, inside, Offset.zero & inside.size, Paint());
-      final picture = recorder.endRecording();
-      final cropped = await picture.toImage(
-        inside.width.round(),
-        inside.height.round(),
-      );
-      picture.dispose();
+      final edited = await edit(info.image);
+      if (edited == null) return info;
       info.dispose();
-      return ImageInfo(image: cropped);
+      return ImageInfo(image: edited);
     } on Object {
       // So that "Try again" starts over.
       scheduleMicrotask(() => PaintingBinding.instance.imageCache.evict(this));
@@ -60,12 +50,94 @@ class CroppedImage extends ImageProvider<CroppedImage> {
     }
   }
 
+  /// Forgets it, and what it was made from.
+  Future<void> evictAll() async {
+    if (original case final EditedImage original) {
+      await original.evictAll();
+    } else {
+      await original.evict();
+    }
+    await evict();
+  }
+
+  static Future<ui.Image> _draw(
+    Size size,
+    void Function(Canvas canvas) paint,
+  ) async {
+    final recorder = ui.PictureRecorder();
+    paint(Canvas(recorder));
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(
+      size.width.round(),
+      size.height.round(),
+    );
+    picture.dispose();
+    return image;
+  }
+}
+
+/// Another picture without the empty border around it.
+class CroppedImage extends EditedImage {
+  const CroppedImage(super.original);
+
+  @override
+  Future<ui.Image?> edit(ui.Image image) async {
+    final pixels = await image.toByteData();
+    final inside = pixels == null
+        ? null
+        : contentOf(pixels, image.width, image.height);
+    if (inside == null) return null;
+    return EditedImage._draw(
+      inside.size,
+      (canvas) => canvas.drawImageRect(
+        image,
+        inside,
+        Offset.zero & inside.size,
+        Paint(),
+      ),
+    );
+  }
+
   @override
   bool operator ==(Object other) =>
       other is CroppedImage && other.original == original;
 
   @override
   int get hashCode => Object.hash(CroppedImage, original);
+}
+
+/// Another picture, with its two halves below each other when it is wide.
+class SplitImage extends EditedImage {
+  const SplitImage(super.original, {required this.rightFirst});
+
+  final bool rightFirst;
+
+  @override
+  Future<ui.Image?> edit(ui.Image image) async {
+    if (image.width <= image.height) return null;
+    final half = Size(image.width / 2, image.height.toDouble());
+    final left = Offset.zero & half, right = left.shift(Offset(half.width, 0));
+    return EditedImage._draw(
+      Size(half.width, half.height * 2),
+      (canvas) => canvas
+        ..drawImageRect(image, rightFirst ? right : left, left, Paint())
+        ..drawImageRect(
+          image,
+          rightFirst ? left : right,
+          left.shift(Offset(0, half.height)),
+          Paint(),
+        ),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is SplitImage &&
+      other.original == original &&
+      other.rightFirst == rightFirst;
+
+  @override
+  int get hashCode => Object.hash(SplitImage, original, rightFirst);
 }
 
 /// The part of a picture inside an even border, or null when there is none

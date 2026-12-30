@@ -3,6 +3,23 @@
 Each version's part of this file becomes its release notes, in the app and on
 GitHub. Write for the people who use the app.
 
+## 0.18.0
+
+- **Zoom in and out while you scroll.** Two fingers make the pages larger, up to four times, or
+  small enough to see several at once, also in the long strip and the flowing layout. Double tap
+  the middle for twice the size. A tap on the percentage brings the usual size back.
+- **See-through controls.** The bars of the reader are frosted glass now, so the page shines
+  through. You choose how solid they are.
+- **The slider at the side is slim again.** It had filled the screen. It can be on the left now,
+  too, and says which page you are on.
+- **Colours for the pages**: brightness, a tint such as sepia or amber, without colours, and dark
+  pages that turn white into black.
+- **Tap areas.** Four ways to divide the page for tapping, each to be swapped around, and taps
+  that move the long strip on.
+- **More for the long strip**: free space at the sides, and wide pages cut in two.
+- **The settings of the reader are in three parts**, and leave the page in view, so that you see
+  what each one does.
+
 ## 0.17.1
 
 - **Songs and news are back.** The service they came from, Jikan, has closed. Hoshi now reads

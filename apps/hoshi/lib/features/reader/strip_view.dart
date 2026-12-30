@@ -5,9 +5,11 @@ import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/preferences/settings.dart';
+import '../../core/widgets/motion.dart';
 import 'page_image.dart';
 import 'reader_chapter.dart';
 import 'reader_controller.dart';
+import 'strip_zoom.dart';
 
 /// All pages after each other, in one long strip.
 ///
@@ -24,6 +26,10 @@ class StripView extends StatefulWidget {
     this.onBeginning,
     this.maxWidth = 820,
     this.gap = 0,
+    this.margins = 0,
+    this.zoomOut = true,
+    this.split = SplitWide.never,
+    this.inverted = false,
     this.crop = false,
     this.loadAhead = 2,
     this.onHold,
@@ -50,6 +56,14 @@ class StripView extends StatefulWidget {
   final void Function(ReaderChapter chapter, int page)? onHold;
 
   final double maxWidth;
+
+  /// Left free at each side, as a share of the width.
+  final double margins;
+
+  /// Whether two fingers also make it smaller than the screen.
+  final bool zoomOut;
+  final SplitWide split;
+  final bool inverted;
 
   /// Between two pages.
   final double gap;
@@ -144,7 +158,9 @@ class _StripViewState extends State<StripView>
         scroll.position.isScrollingNotifier.value) {
       return;
     }
-    final to = scroll.offset + widget.controller.speed.value * min(passed, .1);
+    // As fast for the eye when it is larger.
+    final speed = widget.controller.speed.value / widget.controller.zoom.value;
+    final to = scroll.offset + speed * min(passed, .1);
     scroll.jumpTo(min(to, scroll.position.maxScrollExtent));
   }
 
@@ -218,6 +234,7 @@ class _StripViewState extends State<StripView>
 
   /// To the next page or the one before, also in another chapter.
   void _step(int by) {
+    if (!widget.whole) return _scrollBy(by);
     var index = _here + by;
     if (index < 0 || index >= _items.length) return;
     if (_items[index] is JoinItem &&
@@ -227,6 +244,32 @@ class _StripViewState extends State<StripView>
     }
     _goTo(index);
   }
+
+  /// Pages of a long strip can be higher than the screen, so it moves by a
+  /// good part of what is seen.
+  void _scrollBy(int by) {
+    final scroll = _scroll;
+    if (scroll == null || !scroll.hasClients) return;
+    final ScrollPosition(:pixels, :viewportDimension) = scroll.position;
+    // From where it is going when somebody taps faster than it moves.
+    final from = scroll.position.isScrollingNotifier.value
+        ? _heading ?? pixels
+        : pixels;
+    final to = (from + by * viewportDimension * .8).clamp(
+      scroll.position.minScrollExtent,
+      scroll.position.maxScrollExtent,
+    );
+    _heading = to;
+    unawaited(
+      scroll.animateTo(
+        to,
+        duration: Motion.of(context, Motion.glide),
+        curve: Motion.settle,
+      ),
+    );
+  }
+
+  double? _heading;
 
   void _reportPage() {
     final position = _scroll!.position;
@@ -255,7 +298,7 @@ class _StripViewState extends State<StripView>
     for (final file in _items.filesAfter(_here).take(widget.loadAhead)) {
       unawaited(
         precacheImage(
-          readerImage(file, crop: widget.crop),
+          readerImage(file, crop: widget.crop, split: widget.split),
           context,
           onError: (_, _) {}, // Reported when the page itself is shown.
         ),
@@ -310,54 +353,69 @@ class _StripViewState extends State<StripView>
     builder: (context, constraints) {
       final across = _down ? constraints.maxWidth : constraints.maxHeight;
       _setSize(
-        _down && !widget.whole ? min(across, widget.maxWidth) : across,
+        _down && !widget.whole
+            ? min(across * (1 - 2 * widget.margins), widget.maxWidth)
+            : across,
         _down ? constraints.maxHeight : constraints.maxWidth,
       );
-      final margin = (across - _width) / 2;
-      return ListView.builder(
-        controller: _scroll,
-        scrollDirection: widget.direction.axis,
-        reverse: widget.direction.reversed,
-        padding: _down
-            ? EdgeInsets.symmetric(horizontal: margin)
-            : EdgeInsets.zero,
-        itemCount: _items.length,
-        itemExtentBuilder: (index, _) =>
-            index < _items.length ? _extent(index) : null,
-        findChildIndexCallback: (key) {
-          final index = _items.indexWhere(
-            (item) => item.key == (key as ValueKey).value,
-          );
-          return index < 0 ? null : index;
-        },
-        itemBuilder: (context, index) => switch (_items[index]) {
-          final JoinItem join => Center(
-            key: ValueKey(join.key),
-            child: widget.join(join),
-          ),
-          final PagesItem item => Padding(
-            key: ValueKey(item.key),
-            padding: switch (widget.direction) {
-              ReaderDirection.down => EdgeInsets.only(bottom: widget.gap),
-              ReaderDirection.up => EdgeInsets.only(top: widget.gap),
-              ReaderDirection.leftToRight => EdgeInsets.only(right: widget.gap),
-              ReaderDirection.rightToLeft => EdgeInsets.only(left: widget.gap),
-            },
-            child: GestureDetector(
-              onLongPress: widget.onHold == null
-                  ? null
-                  : () => widget.onHold!(item.chapter, item.pages.single),
-              child: PageImage(
-                file: item.chapter.pages[item.pages.single],
-                crop: widget.crop,
-                onSize: (ratio) => WidgetsBinding.instance.addPostFrameCallback(
-                  (_) => _setRatio(item.chapter, item.pages.single, ratio),
-                ),
-              ),
-            ),
-          ),
-        },
+      return StripZoom(
+        controller: widget.controller,
+        scroll: _scroll!,
+        axis: widget.direction.axis,
+        reversed: widget.direction.reversed,
+        smallest: widget.zoomOut ? .5 : 1,
+        child: LayoutBuilder(builder: (_, room) => _list(room)),
       );
     },
   );
+
+  Widget _list(BoxConstraints room) {
+    final margin = ((_down ? room.maxWidth : room.maxHeight) - _width) / 2;
+    return ListView.builder(
+      controller: _scroll,
+      scrollDirection: widget.direction.axis,
+      reverse: widget.direction.reversed,
+      padding: _down
+          ? EdgeInsets.symmetric(horizontal: margin)
+          : EdgeInsets.symmetric(vertical: margin),
+      itemCount: _items.length,
+      itemExtentBuilder: (index, _) =>
+          index < _items.length ? _extent(index) : null,
+      findChildIndexCallback: (key) {
+        final index = _items.indexWhere(
+          (item) => item.key == (key as ValueKey).value,
+        );
+        return index < 0 ? null : index;
+      },
+      itemBuilder: (context, index) => switch (_items[index]) {
+        final JoinItem join => Center(
+          key: ValueKey(join.key),
+          child: widget.join(join),
+        ),
+        final PagesItem item => Padding(
+          key: ValueKey(item.key),
+          padding: switch (widget.direction) {
+            ReaderDirection.down => EdgeInsets.only(bottom: widget.gap),
+            ReaderDirection.up => EdgeInsets.only(top: widget.gap),
+            ReaderDirection.leftToRight => EdgeInsets.only(right: widget.gap),
+            ReaderDirection.rightToLeft => EdgeInsets.only(left: widget.gap),
+          },
+          child: GestureDetector(
+            onLongPress: widget.onHold == null
+                ? null
+                : () => widget.onHold!(item.chapter, item.pages.single),
+            child: PageImage(
+              file: item.chapter.pages[item.pages.single],
+              crop: widget.crop,
+              split: widget.split,
+              inverted: widget.inverted,
+              onSize: (ratio) => WidgetsBinding.instance.addPostFrameCallback(
+                (_) => _setRatio(item.chapter, item.pages.single, ratio),
+              ),
+            ),
+          ),
+        ),
+      },
+    );
+  }
 }

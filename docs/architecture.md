@@ -136,6 +136,10 @@ of the catalogue have `catalogueId` as their source.
 
 Any failure arrives as a `SourceException` with a message fit to show.
 
+Zooming a strip is `StripZoom`: it gives the list as much room as can be seen of it, so that the
+list itself goes on scrolling to its ends. `PageColors` is one filter over all pages, and
+`EditedImage` the base of whatever changes a page itself (cropped, cut in two).
+
 The reader keeps a list of chapters, puts a `ChapterJoin` between them, and adds the next
 or the one before while the person comes near. It drops those far away.
 

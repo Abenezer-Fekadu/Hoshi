@@ -6,17 +6,55 @@ import 'reader_look.dart';
 /// What a tap in the reader does.
 enum TapArea { back, menu, forward }
 
-/// Tapping the sides turns the page; the middle shows or hides the controls.
-TapArea tapAreaAt(double x, ReaderLook look, AppPreferences preferences) {
-  if (look.isStrip ||
-      !preferences.get(Settings.tapToTurn) ||
-      (x > .3 && x < .7)) {
-    return TapArea.menu;
-  }
-  final right = (x >= .7) != preferences.get(Settings.swapTaps);
-  return right == (look.direction != ReaderDirection.rightToLeft)
-      ? TapArea.forward
-      : TapArea.back;
+/// Whether taps turn pages at all with this [look].
+bool tapsTurn(ReaderLook look, AppPreferences preferences) =>
+    preferences.get(look.isStrip ? Settings.stripTaps : Settings.tapToTurn);
+
+/// What a tap [at] a point does, as shares of the width and height.
+TapArea tapAreaAt(Offset at, ReaderLook look, AppPreferences preferences) {
+  if (!tapsTurn(look, preferences)) return TapArea.menu;
+  int third(double share) => share <= .3
+      ? 0
+      : share < .7
+      ? 1
+      : 2;
+  return tapAreaOf(
+    preferences.get(Settings.tapZones),
+    third(at.dx),
+    third(at.dy),
+    mirrored:
+        preferences.get(Settings.swapTaps) !=
+        (look.direction == ReaderDirection.rightToLeft),
+    flipped: preferences.get(Settings.flipTaps),
+  );
+}
+
+/// The same for one of nine fields, each counted from 0.
+TapArea tapAreaOf(
+  TapZones zones,
+  int column,
+  int row, {
+  bool mirrored = false,
+  bool flipped = false,
+}) {
+  if (mirrored) column = 2 - column;
+  if (flipped) row = 2 - row;
+  return switch (zones) {
+    TapZones.sides => TapArea.values[column],
+    TapZones.corner => TapArea.values[row == 1 ? column : row],
+    TapZones.wide =>
+      row == 0
+          ? TapArea.menu
+          : column == 0
+          ? TapArea.back
+          : TapArea.forward,
+    TapZones.edges =>
+      column != 1
+          ? TapArea.forward
+          : row == 2
+          ? TapArea.back
+          : TapArea.menu,
+  };
 }
 
 /// Shows for a moment where to tap, and which way the pages go.
@@ -53,11 +91,17 @@ class _TapAreasHintState extends State<TapAreasHint>
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme.titleMedium
         ?.copyWith(color: Colors.white);
-    final areas = [
-      for (final x in const [.1, .5, .9])
-        tapAreaAt(x, widget.look, widget.preferences),
-    ];
-    Widget area(TapArea area, int flex) => Expanded(
+    TapArea at(int column, int row) => tapAreaAt(
+      Offset(.1 + column * .4, .1 + row * .4),
+      widget.look,
+      widget.preferences,
+    );
+    // Its name once in each area that is on its own.
+    bool named(int column, int row) =>
+        row == 1 ||
+        ![for (var x = 0; x < 3; x++) at(x, 1)].contains(at(column, row)) &&
+            column == 1;
+    Widget area(TapArea area, int flex, {required bool named}) => Expanded(
       flex: flex,
       child: ColoredBox(
         color: switch (area) {
@@ -66,11 +110,13 @@ class _TapAreasHintState extends State<TapAreasHint>
           TapArea.forward => const Color(0x991F7A55),
         },
         child: Center(
-          child: Text(switch (area) {
-            TapArea.back => 'Back',
-            TapArea.menu => 'Controls',
-            TapArea.forward => 'Next',
-          }, style: style),
+          child: !named
+              ? null
+              : Text(switch (area) {
+                  TapArea.back => 'Back',
+                  TapArea.menu => 'Controls',
+                  TapArea.forward => 'Next',
+                }, style: style),
         ),
       ),
     );
@@ -79,14 +125,26 @@ class _TapAreasHintState extends State<TapAreasHint>
         opacity: _opacity,
         child: Stack(
           children: [
-            if (areas.toSet().length == 1)
-              Row(children: [area(TapArea.menu, 1)])
+            if (!tapsTurn(widget.look, widget.preferences))
+              Row(children: [area(TapArea.menu, 1, named: true)])
             else
-              Row(
+              Column(
                 children: [
-                  area(areas[0], 3),
-                  area(areas[1], 4),
-                  area(areas[2], 3),
+                  for (var row = 0; row < 3; row++)
+                    Expanded(
+                      flex: row == 1 ? 4 : 3,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (var column = 0; column < 3; column++)
+                            area(
+                              at(column, row),
+                              column == 1 ? 4 : 3,
+                              named: named(column, row),
+                            ),
+                        ],
+                      ),
+                    ),
                 ],
               ),
             Align(

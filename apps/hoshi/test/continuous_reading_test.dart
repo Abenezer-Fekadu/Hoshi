@@ -96,7 +96,8 @@ void main() {
       await settle();
       expect(place(), ('2', 3));
       final seen = <String>{};
-      for (var i = 0; i < 12; i++) {
+      // A strip moves by most of a screen and not by a whole page.
+      for (var i = 0; i < (strip ? 40 : 12); i++) {
         await step(1);
         seen.add(place().$1);
       }

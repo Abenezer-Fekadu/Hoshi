@@ -319,12 +319,45 @@ abstract final class Settings {
   static const paper = Choice('reader.paper', Paper.black, Paper.values);
   static const tapToTurn = Toggle('reader.tapToTurn', true);
   static const swapTaps = Toggle('reader.swapTaps', false);
+  static const flipTaps = Toggle('reader.flipTaps', false);
+  static const tapZones = Choice(
+    'reader.tapZones',
+    TapZones.sides,
+    TapZones.values,
+  );
+
+  /// The same in a long strip, which most people move with a finger.
+  static const stripTaps = Toggle('reader.stripTaps', false);
   static const animateTurns = Toggle('reader.animateTurns', true);
   static const pageNumber = Toggle('reader.pageNumber', true);
   static const keepAwake = Toggle('reader.keepAwake', true);
   static const hideBars = Toggle('reader.hideBars', false);
   static const pageFit = Choice('reader.fit', PageFit.page, PageFit.values);
   static const cropBorders = Toggle('reader.cropBorders', false);
+  static const zoomOut = Toggle('reader.zoomOut', true);
+
+  /// Of a long strip, on each side.
+  static const stripMargins = NumberSetting('reader.stripMargins', 0, [
+    ...[0, .05, .1, .15, .2, .25, .3],
+  ]);
+  static const splitWide = Choice(
+    'reader.splitWide',
+    SplitWide.never,
+    SplitWide.values,
+  );
+
+  // What the pages look like. See `page_colors.dart`.
+  static const pageBrightness = NumberSetting('reader.brightness', 1, _tenths);
+  static const pageTint = Choice('reader.tint', Tint.none, Tint.values);
+  static const tintStrength = NumberSetting('reader.tintStrength', .5, _tenths);
+  static const grayscale = Toggle('reader.grayscale', false);
+  static const inverted = Toggle('reader.inverted', false);
+  static const _tenths = <double>[.2, .3, .4, .5, .6, .7, .8, .9, 1];
+
+  /// How much of the pages the controls hide.
+  static const barOpacity = NumberSetting('reader.barOpacity', .7, [
+    ...[.5, .6, .7, .8, .9, 1],
+  ]);
   static const doubleTapZoom = Toggle('reader.doubleTapZoom', true);
   static const tapHint = Toggle('reader.tapHint', false);
   static const fullScreen = Toggle('reader.fullScreen', true);
@@ -604,7 +637,8 @@ enum TwoPages {
 /// Where to put the slider that goes through the pages.
 enum PageSlider {
   below('Below'),
-  side('At the side'),
+  left('Left'),
+  side('Right'),
   hidden('Hidden');
 
   const PageSlider(this.label);
@@ -633,8 +667,52 @@ enum LockWith {
   final String label;
 }
 
+/// Where to tap to turn a page.
+enum TapZones {
+  sides('Sides', 'The left and the right turn the page'),
+  corner('L shape', 'The top and left go back, the bottom and right go on'),
+  wide(
+    'Wide',
+    'Most of the page goes on, for one hand. The top is for the controls',
+  ),
+  edges('Edges', 'Both sides go on, and the bottom goes back');
+
+  const TapZones(this.label, this.description);
+
+  final String label;
+  final String description;
+}
+
+/// What to do with a wide page in a long strip.
+enum SplitWide {
+  never('Never'),
+  leftFirst('Left first'),
+  rightFirst('Right first');
+
+  const SplitWide(this.label);
+
+  final String label;
+}
+
+/// A color that lies over the pages.
+enum Tint {
+  none('None', Color(0xFFFFFFFF)),
+  sepia('Sepia', Color(0xFFF0D3A0)),
+  amber('Amber', Color(0xFFFFA040)),
+  rose('Rose', Color(0xFFFF9AA8)),
+  green('Green', Color(0xFF9BDB96)),
+  blue('Blue', Color(0xFF8FB8FF));
+
+  const Tint(this.label, this.color);
+
+  final String label;
+  final Color color;
+}
+
 /// What is around the pages in the reader.
 enum Paper {
+  /// Like the app. See [under].
+  auto('Auto', Color(0xFF7A7F8C)),
   black('Black', Color(0xFF000000)),
   grey('Grey', Color(0xFF24272E)),
   cream('Cream', Color(0xFFEFE6D5)),
@@ -646,6 +724,13 @@ enum Paper {
   final Color color;
 
   bool get isLight => color.computeLuminance() > .5;
+
+  /// The one that is meant where the app is dark or light.
+  Paper under(Brightness brightness) => this != auto
+      ? this
+      : brightness == Brightness.dark
+      ? black
+      : white;
 }
 
 /// How large a page is before zooming in.

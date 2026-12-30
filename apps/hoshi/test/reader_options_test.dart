@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,7 @@ import 'package:hoshi/core/sources/link_finder.dart';
 import 'package:hoshi/core/sources/open_unit.dart';
 import 'package:hoshi/core/widgets/image_store.dart';
 import 'package:hoshi/features/reader/cropped_image.dart';
+import 'package:hoshi/features/reader/page_colors.dart';
 import 'package:hoshi/features/reader/reader_look.dart';
 import 'package:hoshi/features/reader/tap_areas.dart';
 import 'package:http/http.dart' as http;
@@ -46,7 +48,11 @@ void main() {
           .having(Settings.swapTaps, swap);
       return [
         for (final x in [.1, .5, .9])
-          tapAreaAt(x, ReaderLook(layout, direction), preferences).name[0],
+          tapAreaAt(
+            Offset(x, .5),
+            ReaderLook(layout, direction),
+            preferences,
+          ).name[0],
       ].join();
     }
 
@@ -58,6 +64,85 @@ void main() {
     expect(areas(left, swap: true), 'bmf');
     expect(areas(left, tap: false), 'mmm');
     expect(areas(ReaderDirection.down, layout: ReaderLayout.strip), 'mmm');
+  });
+
+  test('the page can be divided for taps in other ways', () {
+    String rows(
+      TapZones zones, {
+      bool mirrored = false,
+      bool flipped = false,
+    }) => [
+      for (var row = 0; row < 3; row++)
+        [
+          for (var column = 0; column < 3; column++)
+            tapAreaOf(
+              zones,
+              column,
+              row,
+              mirrored: mirrored,
+              flipped: flipped,
+            ).name[0],
+        ].join(),
+    ].join(' ');
+    expect(rows(TapZones.sides), 'bmf bmf bmf');
+    expect(rows(TapZones.corner), 'bbb bmf fff');
+    expect(rows(TapZones.corner, mirrored: true), 'bbb fmb fff');
+    expect(rows(TapZones.wide), 'mmm bff bff');
+    expect(rows(TapZones.wide, flipped: true), 'bff bff mmm');
+    expect(rows(TapZones.edges), 'fmf fmf fbf');
+    // A long strip only listens to taps when it is asked to.
+    const strip = ReaderLook.webtoon;
+    final on = const AppPreferences().having(Settings.stripTaps, true);
+    expect(tapAreaAt(const Offset(.9, .5), strip, on), TapArea.forward);
+  });
+
+  test('colors around the pages match those of the pages', () {
+    const page = Color(0xFFFFFFFF);
+    expect(const PageColors().isPlain, isTrue);
+    expect(const PageColors().of(page), page);
+    final dim = const PageColors(brightness: .5).of(page);
+    expect((dim.r, dim.g, dim.b), (.5, .5, .5));
+    final sepia = const PageColors(tint: Tint.sepia, strength: 1).of(page);
+    expect(sepia.b, closeTo(Tint.sepia.color.b, .001));
+    final gray = const PageColors(gray: true).of(const Color(0xFFFF0000));
+    expect((gray.r, gray.g), (gray.b, gray.b));
+    expect(Paper.auto.under(ui.Brightness.light), Paper.white);
+    expect(Paper.cream.under(ui.Brightness.dark), Paper.cream);
+  });
+
+  testWidgets('a wide page is cut in two', (tester) async {
+    await tester.runAsync(() async {
+      final recorder = ui.PictureRecorder();
+      Canvas(recorder)
+        ..drawRect(
+          const Rect.fromLTWH(0, 0, 20, 10),
+          Paint()..color = const Color(0xFFFF0000),
+        )
+        ..drawRect(
+          const Rect.fromLTWH(20, 0, 20, 10),
+          Paint()..color = const Color(0xFF0000FF),
+        );
+      final wide = await recorder.endRecording().toImage(40, 10);
+      Future<(int, int, int)> cut({required bool rightFirst}) async {
+        final image = await SplitImage(
+          const AssetImage('none'),
+          rightFirst: rightFirst,
+        ).edit(wide);
+        final pixels = (await image!.toByteData())!;
+        return (image.width, image.height, pixels.getUint32(0));
+      }
+
+      expect(await cut(rightFirst: false), (20, 20, 0xFF0000FF));
+      expect(await cut(rightFirst: true), (20, 20, 0x0000FFFF));
+      final tall = await SplitImage(const AssetImage('none'), rightFirst: true)
+          .edit(
+            (await SplitImage(
+              const AssetImage('none'),
+              rightFirst: true,
+            ).edit(wide))!,
+          );
+      expect(tall, isNull);
+    });
   });
 
   test('what was one setting before is kept', () {
