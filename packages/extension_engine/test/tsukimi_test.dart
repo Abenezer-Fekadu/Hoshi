@@ -129,6 +129,7 @@ void main() {
     );
     expect(details.units.first.title, 'Chapitre 1');
     expect(details.units.first.number, 1);
+    expect(details.units.first.webUrl?.path, details.units.first.id);
     expect(details.status, PublishStatus.completed);
   });
 

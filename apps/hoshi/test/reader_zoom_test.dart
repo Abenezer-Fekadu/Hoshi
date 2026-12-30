@@ -5,11 +5,14 @@ import 'package:hoshi/core/database/database.dart';
 import 'package:hoshi/core/preferences/preferences.dart';
 import 'package:hoshi/core/providers.dart';
 import 'package:hoshi/features/reader/paged_view.dart';
+import 'package:hoshi/features/reader/reader_bars.dart';
 import 'package:hoshi/features/reader/reader_controller.dart';
+import 'package:hoshi/features/reader/reader_look.dart';
 import 'package:hoshi/features/reader/side_slider.dart';
 import 'package:hoshi/features/reader/strip_view.dart';
 import 'package:hoshi/features/settings/pages/reader_settings.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:source_api/source_api.dart' show MediaUnit;
 
 import 'support/chapters.dart';
 
@@ -223,4 +226,61 @@ void main() {
     }
     expect(find.text('Sepia'), findsOneWidget);
   });
+
+  for (final width in [320.0, 412.0, 900.0]) {
+    testWidgets('the controls fit a screen of $width', (tester) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = Size(width, 640);
+      addTearDown(tester.view.reset);
+      final controller = ReaderController(chapter: chapterOf(3, 9), page: 2);
+      addTearDown(controller.dispose);
+      MediaUnit? opened;
+      final done = <String>[];
+      await show(
+        tester,
+        ReaderBars(
+          visible: true,
+          open: controller.chapter.open,
+          controller: controller,
+          look: ReaderLook.webtoon,
+          webtoon: false,
+          withSlider: true,
+          onOpen: (unit) => opened = unit,
+          onAuto: () => done.add('auto'),
+          onSavePage: () => done.add('save'),
+          onSharePage: () => done.add('share'),
+        ),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      // Nobody knows where it is on the web.
+      expect(find.byIcon(Icons.language_rounded), findsNothing);
+      await tester.tap(find.text('Auto scroll'));
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      expect(find.text('Share the link'), findsNothing);
+      await tester.tap(find.text('Save this page'));
+      await tester.pumpAndSettle();
+      expect(done, ['auto', 'save']);
+
+      await tester.tap(find.text('Long strip'));
+      await tester.pumpAndSettle();
+      expect(find.text('Direction'), findsOneWidget);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Chapters'));
+      await tester.pumpAndSettle();
+      expect(find.text('You are reading this'), findsOneWidget);
+      await tester.tap(find.text('Chapter 4'));
+      await tester.pumpAndSettle();
+      expect(opened?.id, '4');
+      expect(find.text('You are reading this'), findsNothing);
+      expect(tester.takeException(), isNull);
+      // Lets go of the library, so that it can be closed.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+    });
+  }
 }

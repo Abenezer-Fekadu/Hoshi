@@ -17,6 +17,14 @@ GitHub. Write for the people who use the app.
 - **Tap areas.** Four ways to divide the page for tapping, each to be swapped around, and taps
   that move the long strip on.
 - **More for the long strip**: free space at the sides, and wide pages cut in two.
+- **Open and share a chapter.** The bar at the top opens its web page in Hoshi or in your browser,
+  and shares the link. You can also share or save the page you are looking at. Where an extension
+  does not know the page of a chapter, it is the one of the title.
+- **Everything else is at the bottom now**, with names: a list of all chapters, the layout,
+  rotation, auto scroll and the settings.
+- **No break between chapters, if you like**: without the card, one begins right after the other.
+  It still appears when a chapter is missing.
+- **Pages around the camera** or not: you choose whether that edge of the screen stays empty.
 - **The settings of the reader are in three parts**, and leave the page in view, so that you see
   what each one does.
 

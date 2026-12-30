@@ -1,5 +1,6 @@
 package dev.hoshi.hoshi
 
+import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -16,6 +17,7 @@ import java.io.File
 class MainActivity : FlutterFragmentActivity() {
     private val folders = Folders(this)
     private var started = false
+    private var usualCutoutMode: Int? = null
 
     /**
      * A link that came before the app could listen. Android may close the app
@@ -82,12 +84,20 @@ class MainActivity : FlutterFragmentActivity() {
                     when (call.method) {
                         "openSettings" -> openLinkSettings()
                         "share" -> share(call.arguments as String)
+                        "shareFile" -> shareFile(File(call.arguments as String))
                         else -> return@setMethodCallHandler result.notImplemented()
                     }
                     result.success(null)
                 } catch (e: Exception) {
                     result.error("links", e.message, null)
                 }
+            }
+        // The other side is `reader_screen.dart`.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "hoshi/screen")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "aroundCamera") return@setMethodCallHandler result.notImplemented()
+                drawAroundCamera(call.arguments == true)
+                result.success(null)
             }
         // The other side is `privacy.dart`.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "hoshi/privacy")
@@ -107,6 +117,35 @@ class MainActivity : FlutterFragmentActivity() {
             Settings.ACTION_APPLICATION_DETAILS_SETTINGS
         }
         startActivity(Intent(action, Uri.parse("package:$packageName")))
+    }
+
+    /**
+     * Whether pages may be where the camera is. By default Android leaves a
+     * black bar there when an app fills the screen.
+     */
+    private fun drawAroundCamera(around: Boolean) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
+        val now = window.attributes
+        val usual = usualCutoutMode ?: now.layoutInDisplayCutoutMode.also { usualCutoutMode = it }
+        now.layoutInDisplayCutoutMode = when {
+            !around -> usual
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            else -> WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
+        window.attributes = now
+    }
+
+    /** Hands a picture to another app. It has to be in `shared` of the cache. */
+    private fun shareFile(file: File) {
+        val uri = FileProvider.getUriForFile(this, "$packageName.updates", file)
+        val send = Intent(Intent.ACTION_SEND)
+            .setType(contentResolver.getType(uri) ?: "image/*")
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        // The menu shows it, which needs the right to read it too.
+        send.clipData = ClipData.newRawUri(null, uri)
+        startActivity(Intent.createChooser(send, null))
     }
 
     private fun share(text: String) {

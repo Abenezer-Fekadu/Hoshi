@@ -86,6 +86,7 @@ class MediaUnit {
     this.image,
     this.description,
     this.length,
+    this.webUrl,
   });
 
   factory MediaUnit.fromJson(Object? value) {
@@ -106,6 +107,7 @@ class MediaUnit {
       length: minutes == null || minutes <= 0
           ? null
           : Duration(seconds: (minutes * 60).round()),
+      webUrl: json.httpUriOrNull('webUrl'),
     );
   }
 
@@ -118,6 +120,7 @@ class MediaUnit {
     image: image,
     description: description,
     length: length,
+    webUrl: webUrl,
   );
 
   final String id;
@@ -138,6 +141,9 @@ class MediaUnit {
 
   /// How long an episode is.
   final Duration? length;
+
+  /// Its own page in a browser.
+  final Uri? webUrl;
 }
 
 /// Everything shown on a title's own page.

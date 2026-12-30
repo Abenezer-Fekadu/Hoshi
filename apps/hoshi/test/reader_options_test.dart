@@ -12,6 +12,7 @@ import 'package:hoshi/core/widgets/image_store.dart';
 import 'package:hoshi/features/reader/cropped_image.dart';
 import 'package:hoshi/features/reader/page_colors.dart';
 import 'package:hoshi/features/reader/reader_look.dart';
+import 'package:hoshi/features/reader/reader_screen.dart';
 import 'package:hoshi/features/reader/tap_areas.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -94,6 +95,30 @@ void main() {
     const strip = ReaderLook.webtoon;
     final on = const AppPreferences().having(Settings.stripTaps, true);
     expect(tapAreaAt(const Offset(.9, .5), strip, on), TapArea.forward);
+  });
+
+  test('the camera takes no more than its edge', () {
+    ui.DisplayFeature camera(double l, double t, double r, double b) =>
+        ui.DisplayFeature(
+          bounds: Rect.fromLTRB(l, t, r, b),
+          type: ui.DisplayFeatureType.cutout,
+          state: ui.DisplayFeatureState.unknown,
+        );
+    const upright = Size(400, 860);
+    expect(
+      cameraInsets(upright, [camera(180, 0, 220, 36)]),
+      const EdgeInsets.only(top: 36),
+    );
+    expect(
+      cameraInsets(upright.flipped, [camera(0, 180, 36, 220)]),
+      const EdgeInsets.only(left: 36),
+    );
+    // In a corner, along the shorter way.
+    expect(
+      cameraInsets(upright.flipped, [camera(824, 0, 860, 90)]),
+      const EdgeInsets.only(right: 36),
+    );
+    expect(cameraInsets(upright, const []), EdgeInsets.zero);
   });
 
   test('colors around the pages match those of the pages', () {

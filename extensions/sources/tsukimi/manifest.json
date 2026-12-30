@@ -1,8 +1,9 @@
 {
   "id": "tsukimi",
   "name": "Tsukimi",
-  "version": 6,
+  "version": 7,
   "changes": {
+    "7": "Each chapter knows its own page, to open or share.",
     "6": "Says who its titles are for.",
     "5": "Has a picture of its own.",
     "4": "Genres and status to filter by, and links open from the search.",

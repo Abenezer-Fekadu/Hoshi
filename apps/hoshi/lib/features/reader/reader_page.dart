@@ -17,39 +17,27 @@ import '../../core/downloads/downloads.dart';
 import '../../core/haptics.dart';
 import '../../core/library_repository.dart';
 import '../../core/preferences/preferences.dart';
+import '../../core/share.dart';
 import '../../core/sources/open_unit.dart';
 import '../../core/sources/source_providers.dart';
-import '../../core/widgets/floating.dart';
-import '../../core/widgets/floating_sheet.dart';
 import '../../core/widgets/image_store.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/page_shortcuts.dart';
-import '../settings/pages/reader_settings.dart';
+import 'auto_reading.dart';
 import 'chapter_join.dart';
 import 'full_page.dart';
 import 'page_colors.dart';
 import 'paged_view.dart';
 import 'pull_beyond.dart';
+import 'reader_bars.dart';
 import 'reader_chapter.dart';
 import 'reader_controller.dart';
 import 'reader_look.dart';
+import 'reader_screen.dart';
 import 'side_slider.dart';
 import 'strip_view.dart';
 import 'tap_areas.dart';
-
-/// Whether pages go by on their own. It stays on from one chapter to the next,
-/// and ends with the reader.
-final autoReadingProvider = NotifierProvider.autoDispose<AutoReading, bool>(
-  AutoReading.new,
-);
-
-class AutoReading extends Notifier<bool> {
-  @override
-  bool build() => false;
-
-  void toggle() => state = !state;
-}
 
 class ReaderPage extends ConsumerWidget {
   const ReaderPage({super.key, required this.titleKey, required this.unitId});
@@ -181,6 +169,7 @@ class _ReaderState extends ConsumerState<_Reader> {
     _downloads = ref.read(downloadServiceProvider);
     _fullScreen = preferences.get(Settings.fullScreen);
     _turnScreen(preferences.get(Settings.rotation));
+    if (preferences.get(Settings.aroundCamera)) drawAroundCamera(true).ignore();
     unawaited(
       _downloads.addAhead(
         widget.open.key,
@@ -219,6 +208,7 @@ class _ReaderState extends ConsumerState<_Reader> {
     _controller.dispose();
     _hideSystemBars(false);
     _turnScreen(ScreenRotation.free);
+    drawAroundCamera(false).ignore();
     WakelockPlus.disable().ignore();
     unawaited(_downloads.tidy());
     super.dispose();
@@ -495,27 +485,45 @@ class _ReaderState extends ConsumerState<_Reader> {
     }
   }
 
-  Future<void> _savePage(ReaderChapter chapter, int index) async {
+  /// A page as a file with a name.
+  Future<({Uint8List bytes, String type, String name})> _file(
+    ReaderChapter chapter,
+    int index,
+  ) async {
     final page = chapter.pages[index];
+    final file = page.url.isScheme('file')
+        ? File.fromUri(page.url)
+        : await pageStore.getSingleFile('${page.url}', headers: page.headers);
+    final bytes = await file.readAsBytes();
+    final type = lookupMimeType('', headerBytes: bytes) ?? 'image/jpeg';
+    final name =
+        '${chapter.open.details.entry.title} ${chapter.open.unit.title} '
+                '${index + 1}'
+            .replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), '');
+    return (bytes: bytes, type: type, name: '$name.${extensionFromMime(type)}');
+  }
+
+  Future<void> _savePage(ReaderChapter chapter, int index) async {
     try {
-      final file = page.url.isScheme('file')
-          ? File.fromUri(page.url)
-          : await pageStore.getSingleFile('${page.url}', headers: page.headers);
-      final bytes = await file.readAsBytes();
-      final type = lookupMimeType('', headerBytes: bytes) ?? 'image/jpeg';
-      final name =
-          '${chapter.open.details.entry.title} ${chapter.open.unit.title} '
-                  '${index + 1}'
-              .replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), '');
+      final (:bytes, :type, :name) = await _file(chapter, index);
       final saved = await FilePicker.saveFile(
         dialogTitle: 'Save this page',
-        fileName: '$name.${extensionFromMime(type)}',
+        fileName: name,
         bytes: bytes,
         mimeType: type,
       );
       if (saved != null && mounted) showMessage(context, 'Page saved');
     } on Exception {
       if (mounted) showMessage(context, 'This page could not be saved.');
+    }
+  }
+
+  Future<void> _sharePage(ReaderChapter chapter, int index) async {
+    try {
+      final (:bytes, type: _, :name) = await _file(chapter, index);
+      await sharePicture(bytes, name);
+    } on Exception {
+      if (mounted) showMessage(context, 'This page could not be shared.');
     }
   }
 
@@ -560,6 +568,11 @@ class _ReaderState extends ConsumerState<_Reader> {
     final coverAlone = ref.setting(Settings.coverAlone);
     final turnWide = ref.setting(Settings.turnWide);
     final screen = MediaQuery.sizeOf(context);
+    final around = ref.setting(Settings.aroundCamera);
+    ref.listen(
+      preferencesProvider.select((p) => p.get(Settings.aroundCamera)),
+      (_, around) => drawAroundCamera(around).ignore(),
+    );
     final two = switch (ref.setting(Settings.twoPages)) {
       TwoPages.never => false,
       TwoPages.automatic => screen.width > screen.height,
@@ -574,6 +587,7 @@ class _ReaderState extends ConsumerState<_Reader> {
       preferencesProvider.select((p) => p.get(Settings.continuous)),
       (_, _) => _lookAhead(),
     );
+    final cards = ref.setting(Settings.chapterCards);
     final chapters = continuous ? _chapters : [_controller.chapter];
     final leading = continuous && chapters.first.open.previous != null;
     Widget join(JoinItem join) => continuous
@@ -615,6 +629,7 @@ class _ReaderState extends ConsumerState<_Reader> {
             controller: _controller,
             chapters: chapters,
             leading: leading,
+            cards: cards,
             onBeginning: _lookBack,
             join: join,
           )
@@ -631,6 +646,7 @@ class _ReaderState extends ConsumerState<_Reader> {
             controller: _controller,
             chapters: chapters,
             leading: leading,
+            cards: cards,
             onBeginning: _lookBack,
             join: join,
             paper: paper,
@@ -702,10 +718,18 @@ class _ReaderState extends ConsumerState<_Reader> {
               onPointerCancel: (_) => _touch(false),
               child: GestureDetector(
                 onTapUp: _onTap,
-                child: ImageFiltered(
-                  enabled: !colors.isPlain,
-                  imageFilter: colors.filter,
-                  child: view,
+                child: Padding(
+                  padding: around
+                      ? EdgeInsets.zero
+                      : cameraInsets(
+                          screen,
+                          MediaQuery.displayFeaturesOf(context),
+                        ),
+                  child: ImageFiltered(
+                    enabled: !colors.isPlain,
+                    imageFilter: colors.filter,
+                    child: view,
+                  ),
                 ),
               ),
             ),
@@ -719,10 +743,10 @@ class _ReaderState extends ConsumerState<_Reader> {
                 left: slider == PageSlider.left,
                 upwards: direction == ReaderDirection.up,
               ),
-            _ZoomSize(_controller, barsVisible: _showBars),
+            ZoomSize(_controller, barsVisible: _showBars),
             ListenableBuilder(
               listenable: _controller,
-              builder: (_, _) => _Bars(
+              builder: (_, _) => ReaderBars(
                 visible: _showBars,
                 open: _open,
                 controller: _controller,
@@ -731,6 +755,10 @@ class _ReaderState extends ConsumerState<_Reader> {
                 withSlider: slider == PageSlider.below,
                 onOpen: _openUnit,
                 onAuto: _toggleAuto,
+                onSavePage: () =>
+                    _savePage(_controller.chapter, _controller.page).ignore(),
+                onSharePage: () =>
+                    _sharePage(_controller.chapter, _controller.page).ignore(),
               ),
             ),
           ],
@@ -810,366 +838,6 @@ class _ChapterEnd extends StatelessWidget {
           ),
         ],
       ],
-    );
-  }
-}
-
-class _Bars extends ConsumerWidget {
-  const _Bars({
-    required this.visible,
-    required this.open,
-    required this.controller,
-    required this.look,
-    required this.webtoon,
-    required this.withSlider,
-    required this.onOpen,
-    required this.onAuto,
-  });
-
-  final VoidCallback onAuto;
-  final bool visible;
-  final OpenUnit open;
-  final ReaderController controller;
-  final ReaderLook look;
-  final bool webtoon;
-  final bool withSlider;
-  final ValueChanged<MediaUnit> onOpen;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final rightToLeft = look.direction == ReaderDirection.rightToLeft;
-    final source = ref.setting(Settings.sourceName)
-        ? ref
-              .watch(installedExtensionProvider(open.key.sourceId))
-              .value
-              ?.manifest
-              .name
-        : null;
-    final auto = ref.watch(autoReadingProvider);
-    final bookmarked =
-        ref.watch(bookmarksProvider(open.key)).value?.contains(open.unit.id) ??
-        false;
-
-    Widget bar({required bool top, required Widget child}) => Align(
-      alignment: top ? Alignment.topCenter : Alignment.bottomCenter,
-      child: AnimatedSlide(
-        offset: visible ? Offset.zero : Offset(0, top ? -1.2 : 1.2),
-        duration: Motion.of(context, Motion.standard),
-        curve: Motion.settle,
-        child: ExcludeFocus(
-          child: SafeArea(
-            minimum: const EdgeInsets.all(12),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 620),
-              child: FloatingPanel(
-                opacity: ref.setting(Settings.barOpacity),
-                child: SizedBox(
-                  height: 62,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: child,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-
-    Widget chapterButton(MediaUnit? unit, IconData icon, String tooltip) =>
-        IconButton(
-          tooltip: tooltip,
-          icon: Icon(icon),
-          onPressed: unit == null ? null : () => onOpen(unit),
-        );
-
-    return Stack(
-      children: [
-        bar(
-          top: true,
-          child: Row(
-            children: [
-              const BackButton(),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      open.details.entry.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium,
-                    ),
-                    Text(
-                      [open.unit.title, ?source].join(', '),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurface.withValues(
-                          alpha: .8,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                tooltip: bookmarked ? 'Remove bookmark' : 'Bookmark chapter',
-                isSelected: bookmarked,
-                icon: const Icon(Icons.bookmark_add_outlined),
-                selectedIcon: const Icon(Icons.bookmark_rounded),
-                onPressed: () => ref
-                    .read(libraryRepositoryProvider)
-                    .setBookmark(
-                      open.key,
-                      open.details.entry,
-                      open.unit.id,
-                      !bookmarked,
-                    )
-                    .ignore(),
-              ),
-              IconButton(
-                tooltip: auto ? 'Stop auto scroll' : 'Auto scroll',
-                isSelected: auto,
-                icon: Icon(
-                  auto
-                      ? Icons.stop_circle_rounded
-                      : Icons.play_circle_outline_rounded,
-                ),
-                onPressed: onAuto,
-              ),
-              IconButton(
-                tooltip: 'Reader settings',
-                icon: const Icon(Icons.tune_rounded),
-                onPressed: () => showFloatingSheet<void>(
-                  context,
-                  title: 'Reader',
-                  icon: Icons.auto_stories_rounded,
-                  // What is changed can be seen at once.
-                  barrierColor: Colors.transparent,
-                  builder: (_) =>
-                      ReaderSheet(title: open.key, webtoon: webtoon),
-                ),
-              ),
-            ],
-          ),
-        ),
-        if (auto)
-          // It would cover the way to the next chapter.
-          ValueListenableBuilder(
-            valueListenable: controller.atEnd,
-            builder: (_, atEnd, _) =>
-                _AutoSpeed(visible: visible && !atEnd, strip: !look.isPaged),
-          ),
-        bar(
-          top: false,
-          // Right to left turns the whole bar around, so that every control
-          // points the way the pages move.
-          child: Directionality(
-            textDirection: rightToLeft ? TextDirection.rtl : TextDirection.ltr,
-            child: ListenableBuilder(
-              listenable: controller,
-              builder: (context, _) => Row(
-                children: [
-                  chapterButton(
-                    open.previous,
-                    rightToLeft ? Icons.skip_next : Icons.skip_previous,
-                    'Previous chapter',
-                  ),
-                  if (!withSlider)
-                    const Spacer()
-                  else
-                    Expanded(
-                      child: PagesSlider(
-                        controller,
-                        label: '${controller.page + 1}',
-                      ),
-                    ),
-                  Text(
-                    '${controller.page + 1} / ${controller.count}',
-                    textDirection: TextDirection.ltr,
-                    style: theme.textTheme.labelLarge,
-                  ),
-                  if (!withSlider) const Spacer(),
-                  chapterButton(
-                    open.next,
-                    rightToLeft ? Icons.skip_previous : Icons.skip_next,
-                    'Next chapter',
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// How large the pages are, while that changes and as long as it is not the
-/// usual size. A tap brings that back.
-class _ZoomSize extends ConsumerStatefulWidget {
-  const _ZoomSize(this.controller, {required this.barsVisible});
-
-  final ReaderController controller;
-  final bool barsVisible;
-
-  @override
-  ConsumerState<_ZoomSize> createState() => _ZoomSizeState();
-}
-
-class _ZoomSizeState extends ConsumerState<_ZoomSize> {
-  Timer? _away;
-  late var _percent = _now;
-
-  int get _now => (widget.controller.zoom.value * 100).round();
-
-  @override
-  void initState() {
-    super.initState();
-    widget.controller.zoom.addListener(_onZoom);
-  }
-
-  @override
-  void dispose() {
-    widget.controller.zoom.removeListener(_onZoom);
-    _away?.cancel();
-    super.dispose();
-  }
-
-  void _onZoom() {
-    if (_now == _percent) return;
-    _away?.cancel();
-    _away = Timer(const Duration(milliseconds: 1100), () {
-      if (mounted) setState(() => _away = null);
-    });
-    setState(() => _percent = _now);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final changed = _percent != 100;
-    final visible = _away != null || widget.barsVisible && changed;
-    return SafeArea(
-      minimum: const EdgeInsets.all(12),
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: AnimatedPadding(
-          duration: Motion.of(context, Motion.standard),
-          curve: Motion.settle,
-          padding: EdgeInsets.only(top: widget.barsVisible ? 74 : 8),
-          child: IgnorePointer(
-            ignoring: !visible,
-            child: AnimatedOpacity(
-              opacity: visible ? 1 : 0,
-              duration: Motion.of(context, Motion.standard),
-              child: Pressable(
-                radius: 20,
-                label: 'Back to the usual size',
-                onTap: () => widget.controller.onZoomTo?.call(1),
-                child: FloatingPanel(
-                  radius: 20,
-                  opacity: ref.setting(Settings.barOpacity),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 9,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: 8,
-                      children: [
-                        Text(
-                          '$_percent%',
-                          style: Theme.of(context).textTheme.labelLarge,
-                        ),
-                        if (changed)
-                          const Icon(Icons.zoom_in_map_rounded, size: 18),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// How fast it goes, above the lower bar.
-class _AutoSpeed extends ConsumerWidget {
-  const _AutoSpeed({required this.visible, required this.strip});
-
-  final bool visible;
-  final bool strip;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final setting = strip ? Settings.scrollSpeed : Settings.turnEvery;
-    final value = ref.setting(setting);
-    final options = setting.options;
-    final at = options.indexOf(value);
-    // More seconds for each page is slower.
-    void change(int by) => ref.change(
-      setting,
-      options[(at + (strip ? by : -by)).clamp(0, options.length - 1)],
-    );
-    final slowest = strip ? at <= 0 : at >= options.length - 1;
-    final fastest = strip ? at >= options.length - 1 : at <= 0;
-    return IgnorePointer(
-      ignoring: !visible,
-      child: AnimatedOpacity(
-        opacity: visible ? 1 : 0,
-        duration: Motion.of(context, Motion.standard),
-        child: SafeArea(
-          minimum: const EdgeInsets.all(12),
-          child: Align(
-            alignment: Alignment.bottomCenter,
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 74),
-              child: ExcludeFocus(
-                child: FloatingPanel(
-                  opacity: ref.setting(Settings.barOpacity),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          tooltip: 'Slower',
-                          icon: const Icon(Icons.remove_rounded),
-                          onPressed: slowest ? null : () => change(-1),
-                        ),
-                        SizedBox(
-                          width: 130,
-                          child: Text(
-                            strip
-                                ? 'Speed ${at + 1} of ${options.length}'
-                                : 'Every ${value.round()} seconds',
-                            textAlign: TextAlign.center,
-                            style: Theme.of(context).textTheme.labelLarge,
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Faster',
-                          icon: const Icon(Icons.add_rounded),
-                          onPressed: fastest ? null : () => change(1),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

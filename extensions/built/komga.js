@@ -153,6 +153,7 @@ registerSource({
           title: book.metadata.title || book.name,
           number: book.metadata.numberSort,
           publishedAt: book.metadata.releaseDate ?? book.created,
+          webUrl: `${server}/book/${book.id}`,
         })),
     };
   },

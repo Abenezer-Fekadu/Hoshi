@@ -133,16 +133,12 @@ class ChapterJoin extends StatelessWidget {
       };
 
   /// Whether the source leaves something out here.
-  static String? _gap(MediaUnit? before, MediaUnit? after) {
-    final from = before?.number, to = after?.number;
-    if (from == null || to == null || to.floor() - from.floor() < 2) {
-      return null;
-    }
-    final count = to.floor() - from.floor() - 1;
-    return count == 1
-        ? 'A chapter in between is missing'
-        : '$count chapters in between are missing';
-  }
+  static String? _gap(MediaUnit? before, MediaUnit? after) =>
+      switch (missingBetween(before, after)) {
+        0 => null,
+        1 => 'A chapter in between is missing',
+        final count => '$count chapters in between are missing',
+      };
 }
 
 class _Name extends StatelessWidget {

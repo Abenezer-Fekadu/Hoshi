@@ -91,6 +91,106 @@ class _ReaderSheetState extends State<ReaderSheet> {
   );
 }
 
+ReaderLook _lookOf(
+  AppPreferences preferences,
+  TitleKey? title, {
+  required bool webtoon,
+}) =>
+    (title == null ? null : ownLook(preferences, title)) ??
+    (webtoon ? ReaderLook.webtoon : ReaderLook.of(preferences));
+
+/// How the pages are laid out and which way they go. Also a sheet of its own
+/// in the reader.
+class LookSettings extends ConsumerWidget {
+  const LookSettings({super.key, this.title, this.webtoon = false});
+
+  final TitleKey? title;
+  final bool webtoon;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final title = this.title;
+    final own =
+        title != null &&
+        ref.watch(preferencesProvider.select((p) => ownLook(p, title))) != null;
+    final look = ref.watch(
+      preferencesProvider.select((p) => _lookOf(p, title, webtoon: webtoon)),
+    );
+    void change(ReaderLook look) {
+      if (own || webtoon) {
+        ref.change(settingOfLook(title!), look.encode());
+      } else {
+        ref
+          ..change(Settings.readerLayout, look.layout)
+          ..change(Settings.readerDirection, look.direction);
+      }
+    }
+
+    return Column(
+      children: [
+        SettingsSection('Layout', [
+          PictureChoice(
+            options: ReaderLayout.values,
+            value: look.layout,
+            label: (layout) => layout.label,
+            description: (layout) => layout.description,
+            picture: (layout, color) => LayoutPicture(layout, color: color),
+            onChanged: (layout) => change(
+              look.having(
+                layout: layout,
+                // A strip that goes sideways is rarely what somebody wants.
+                direction: layout == ReaderLayout.strip && layout != look.layout
+                    ? ReaderDirection.down
+                    : null,
+              ),
+            ),
+          ),
+        ]),
+        SettingsSection('Direction', [
+          PictureChoice(
+            options: ReaderDirection.values,
+            value: look.direction,
+            label: (direction) => direction.label,
+            description: (direction) => direction.description,
+            picture: (direction, color) => Icon(
+              switch (direction) {
+                ReaderDirection.rightToLeft => Icons.arrow_back_rounded,
+                ReaderDirection.leftToRight => Icons.arrow_forward_rounded,
+                ReaderDirection.down => Icons.arrow_downward_rounded,
+                ReaderDirection.up => Icons.arrow_upward_rounded,
+              },
+              size: 30,
+              color: color,
+            ),
+            onChanged: (direction) => change(look.having(direction: direction)),
+          ),
+        ]),
+        SettingsSection(null, [
+          if (title != null)
+            SwitchListTile(
+              title: const Text('Only for this title'),
+              subtitle: Text(
+                own
+                    ? 'The others open as they did'
+                    : webtoon
+                    ? 'It is a webtoon, so it opens as a long strip'
+                    : 'Keeps this layout and direction for it',
+              ),
+              value: own,
+              onChanged: (on) =>
+                  ref.change(settingOfLook(title), on ? look.encode() : ''),
+            ),
+          const ToggleRow(
+            Settings.detectWebtoons,
+            'Recognise webtoons',
+            subtitle: 'What is not from Japan opens as a long strip',
+          ),
+        ]),
+      ],
+    );
+  }
+}
+
 /// Also opened from inside the reader, see [ReaderSheet].
 class ReaderSettings extends ConsumerWidget {
   const ReaderSettings({
@@ -112,22 +212,9 @@ class ReaderSettings extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final title = this.title;
-    final own = title == null
-        ? null
-        : ref.watch(preferencesProvider.select((p) => ownLook(p, title)));
-    final common = ref.watch(preferencesProvider.select(ReaderLook.of));
-    final look = own ?? (webtoon ? ReaderLook.webtoon : common);
-    final apart = own != null || webtoon;
-    void change(ReaderLook look) {
-      if (apart) {
-        ref.change(settingOfLook(title!), look.encode());
-      } else {
-        ref
-          ..change(Settings.readerLayout, look.layout)
-          ..change(Settings.readerDirection, look.direction);
-      }
-    }
-
+    final look = ref.watch(
+      preferencesProvider.select((p) => _lookOf(p, title, webtoon: webtoon)),
+    );
     final paged = look.isPaged;
     final flowing = look.layout == ReaderLayout.flowing;
     final phone = Platform.isAndroid || Platform.isIOS;
@@ -135,66 +222,7 @@ class ReaderSettings extends ConsumerWidget {
     return Column(
       children: [
         if (part == null || part == ReaderPart.pages) ...[
-          SettingsSection('Layout', [
-            PictureChoice(
-              options: ReaderLayout.values,
-              value: look.layout,
-              label: (layout) => layout.label,
-              description: (layout) => layout.description,
-              picture: (layout, color) => LayoutPicture(layout, color: color),
-              onChanged: (layout) => change(
-                look.having(
-                  layout: layout,
-                  // A strip that goes sideways is rarely what somebody wants.
-                  direction:
-                      layout == ReaderLayout.strip && layout != look.layout
-                      ? ReaderDirection.down
-                      : null,
-                ),
-              ),
-            ),
-          ]),
-          SettingsSection('Direction', [
-            PictureChoice(
-              options: ReaderDirection.values,
-              value: look.direction,
-              label: (direction) => direction.label,
-              description: (direction) => direction.description,
-              picture: (direction, color) => Icon(
-                switch (direction) {
-                  ReaderDirection.rightToLeft => Icons.arrow_back_rounded,
-                  ReaderDirection.leftToRight => Icons.arrow_forward_rounded,
-                  ReaderDirection.down => Icons.arrow_downward_rounded,
-                  ReaderDirection.up => Icons.arrow_upward_rounded,
-                },
-                size: 30,
-                color: color,
-              ),
-              onChanged: (direction) =>
-                  change(look.having(direction: direction)),
-            ),
-          ]),
-          SettingsSection(null, [
-            if (title != null)
-              SwitchListTile(
-                title: const Text('Only for this title'),
-                subtitle: Text(
-                  own != null
-                      ? 'The others open as they did'
-                      : webtoon
-                      ? 'It is a webtoon, so it opens as a long strip'
-                      : 'Keeps this layout and direction for it',
-                ),
-                value: own != null,
-                onChanged: (on) =>
-                    ref.change(settingOfLook(title), on ? look.encode() : ''),
-              ),
-            const ToggleRow(
-              Settings.detectWebtoons,
-              'Recognise webtoons',
-              subtitle: 'What is not from Japan opens as a long strip',
-            ),
-          ]),
+          LookSettings(title: title, webtoon: webtoon),
           if (paged) ...[
             SettingsSection('Two pages', [
               PictureChoice(
@@ -296,6 +324,14 @@ class ReaderSettings extends ConsumerWidget {
               'Read on without a break',
               subtitle: 'The chapters before and after follow by themselves',
             ),
+            if (ref.setting(Settings.continuous))
+              const ToggleRow(
+                Settings.chapterCards,
+                'Card between chapters',
+                subtitle:
+                    'Without it one begins right after the other, unless a '
+                    'chapter is missing',
+              ),
             if (!ref.setting(Settings.continuous))
               const ToggleRow(
                 Settings.pullForNext,
@@ -393,6 +429,12 @@ class ReaderSettings extends ConsumerWidget {
                 Settings.fullScreen,
                 'Full screen',
                 subtitle: 'Hides the clock together with the controls',
+              ),
+            if (phone)
+              const ToggleRow(
+                Settings.aroundCamera,
+                'Pages around the camera',
+                subtitle: 'Otherwise that edge of the screen stays empty',
               ),
             const ToggleRow(Settings.keepAwake, 'Keep the screen on'),
           ]),

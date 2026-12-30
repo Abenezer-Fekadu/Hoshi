@@ -76,6 +76,8 @@ interface Unit {
   image?: string | RemoteFile;
   description?: string;
   minutes?: number;
+  /** Its page in a browser. Without it, the one of the title is opened. */
+  webUrl?: string;
 }
 
 interface Details extends Entry {

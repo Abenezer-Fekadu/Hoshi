@@ -1055,6 +1055,10 @@
                   "description": "When it came out. Most ways to write a date are understood.",
                   "$ref": "#/$defs/field"
                 },
+                "webUrl": {
+                  "description": "Its page in a browser. Default: the id, when that is an address.",
+                  "$ref": "#/$defs/field"
+                },
                 "dateFormat": {
                   "type": "string",
                   "description": "For the others, such as \"dd/MM/yyyy\" or \"d MMMM yyyy\"."
@@ -1267,6 +1271,10 @@
                 },
                 "date": {
                   "description": "When it came out. Most ways to write a date are understood.",
+                  "$ref": "#/$defs/field"
+                },
+                "webUrl": {
+                  "description": "Its page in a browser. Default: the id, when that is an address.",
                   "$ref": "#/$defs/field"
                 },
                 "dateFormat": {

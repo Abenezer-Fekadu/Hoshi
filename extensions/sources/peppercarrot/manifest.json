@@ -1,8 +1,9 @@
 {
   "id": "peppercarrot",
   "name": "Pepper&Carrot",
-  "version": 4,
+  "version": 5,
   "changes": {
+    "5": "Each episode knows its own page, to open or share.",
     "4": "Says who its titles are for.",
     "3": "Has a picture of its own.",
     "2": "The language is now chosen with the new language button."

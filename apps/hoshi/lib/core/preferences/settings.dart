@@ -361,6 +361,12 @@ abstract final class Settings {
   static const doubleTapZoom = Toggle('reader.doubleTapZoom', true);
   static const tapHint = Toggle('reader.tapHint', false);
   static const fullScreen = Toggle('reader.fullScreen', true);
+
+  /// Whether pages also use the part of the screen that the camera is in.
+  static const aroundCamera = Toggle('reader.aroundCamera', true);
+
+  /// Whether something stands between two chapters that follow each other.
+  static const chapterCards = Toggle('reader.chapterCards', true);
   static const rotation = Choice(
     'reader.rotation',
     ScreenRotation.free,

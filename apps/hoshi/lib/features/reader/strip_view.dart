@@ -23,6 +23,7 @@ class StripView extends StatefulWidget {
     required this.chapters,
     required this.join,
     this.leading = false,
+    this.cards = true,
     this.onBeginning,
     this.maxWidth = 820,
     this.gap = 0,
@@ -78,6 +79,9 @@ class StripView extends StatefulWidget {
   final Widget Function(JoinItem join) join;
   final bool leading;
 
+  /// Whether [join] also stands between two chapters that follow each other.
+  final bool cards;
+
   /// What comes before the first page is about to be seen.
   final VoidCallback? onBeginning;
 
@@ -115,13 +119,15 @@ class _StripViewState extends State<StripView>
   }
 
   List<ReaderItem> _itemsNow() =>
-      itemsOf(widget.chapters, leading: widget.leading);
+      itemsOf(widget.chapters, leading: widget.leading, cards: widget.cards);
 
   /// Stays with what is on screen when chapters are added before it.
   @override
   void didUpdateWidget(StripView old) {
     super.didUpdateWidget(old);
-    if (old.chapters == widget.chapters && old.leading == widget.leading) {
+    if (old.chapters == widget.chapters &&
+        old.leading == widget.leading &&
+        old.cards == widget.cards) {
       return;
     }
     final chapter = widget.controller.chapter;

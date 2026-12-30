@@ -43,6 +43,7 @@ registerSource({
           id: name,
           title: `${Number(number)}. ${title.replace(/-/g, ' ')}`,
           number: Number(number),
+          webUrl: `https://www.peppercarrot.com/${settings.language || 'en'}/webcomic/${name}.html`,
         };
       }),
     };

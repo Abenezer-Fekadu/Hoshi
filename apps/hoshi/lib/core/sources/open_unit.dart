@@ -38,6 +38,10 @@ class OpenUnit {
   );
 
   MediaUnit get unit => details.units[index];
+
+  /// Where it is on the web, or else its title.
+  Uri? get webUrl => unit.webUrl ?? details.webUrl;
+
   MediaUnit? get previous => index == 0 ? null : details.units[index - 1];
   MediaUnit? get next => details.units
       .skip(index + 1)

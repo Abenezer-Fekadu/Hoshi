@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/preferences/preferences.dart';
 import '../../core/widgets/floating.dart';
 import '../../core/widgets/motion.dart';
+import 'reader_bars.dart';
 import 'reader_controller.dart';
 
 /// Goes through the pages along the edge, where a thumb is.
@@ -42,7 +43,10 @@ class SideSlider extends ConsumerWidget {
       minimum: const EdgeInsets.all(12),
       child: Padding(
         // Between the bars.
-        padding: const EdgeInsets.symmetric(vertical: 74),
+        padding: const EdgeInsets.only(
+          top: ReaderBars.upper + 12,
+          bottom: ReaderBars.lower + 12,
+        ),
         child: Align(
           alignment: Alignment(left ? -1 : 1, 0),
           child: AnimatedSlide(

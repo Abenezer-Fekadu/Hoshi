@@ -49,11 +49,22 @@ class JoinItem extends ReaderItem {
       after == null || before?.id == now.id ? before! : after!;
 }
 
+/// How many chapters a source leaves out between these two.
+int missingBetween(MediaUnit? before, MediaUnit? after) {
+  final from = before?.number, to = after?.number;
+  if (from == null || to == null) return 0;
+  final count = to.floor() - from.floor() - 1;
+  return count < 0 ? 0 : count;
+}
+
 /// Everything in [chapters] in order. [spreads] says which pages of so many
 /// are shown together. With [leading] there is something before the first one.
+/// Without [cards] one chapter begins right after the other, unless something
+/// is missing there.
 List<ReaderItem> itemsOf(
   List<ReaderChapter> chapters, {
   required bool leading,
+  bool cards = true,
   List<List<int>> Function(int count)? spreads,
 }) => [
   if (leading) JoinItem(null, chapters.first),
@@ -64,12 +75,17 @@ List<ReaderItem> itemsOf(
               for (var i = 0; i < chapter.pages.length; i++) [i],
             ])
       PagesItem(chapter, pages),
-    JoinItem(chapter, index + 1 < chapters.length ? chapters[index + 1] : null),
+    if (index + 1 == chapters.length)
+      JoinItem(chapter, null)
+    else if (chapters[index + 1] case final after
+        when cards || missingBetween(chapter.open.unit, after.open.unit) > 0)
+      JoinItem(chapter, after),
   ],
 ];
 
 extension FindItem on List<ReaderItem> {
-  /// Where [page] of [chapter] is. After the last page comes the join.
+  /// Where [page] of [chapter] is. After the last page comes the join, or
+  /// what follows without one.
   int indexOfPage(ReaderChapter chapter, int page) {
     final start = indexWhere(
       (item) => item is PagesItem && item.chapter.id == chapter.id,
@@ -77,11 +93,12 @@ extension FindItem on List<ReaderItem> {
     if (start < 0) return start;
     var index = start;
     while (index < length - 1) {
-      if (this[index] case PagesItem(:final pages)
-          when pages.last >= page || page < 0) {
-        return index;
-      } else if (this[index] is JoinItem) {
-        return index;
+      switch (this[index]) {
+        case PagesItem(chapter: final other) when other.id != chapter.id:
+        case PagesItem(:final pages) when pages.last >= page || page < 0:
+        case JoinItem():
+          return index;
+        case PagesItem():
       }
       index++;
     }

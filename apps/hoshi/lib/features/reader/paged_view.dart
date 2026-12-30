@@ -38,6 +38,7 @@ class PagedView extends StatefulWidget {
     required this.direction,
     required this.join,
     this.leading = false,
+    this.cards = true,
     this.onBeginning,
     this.book = false,
     this.two = false,
@@ -83,6 +84,9 @@ class PagedView extends StatefulWidget {
   /// there is something [leading] up to it.
   final Widget Function(JoinItem join) join;
   final bool leading;
+
+  /// Whether [join] also stands between two chapters that follow each other.
+  final bool cards;
 
   /// What comes before the first page is about to be seen.
   final VoidCallback? onBeginning;
@@ -131,6 +135,7 @@ class _PagedViewState extends State<PagedView>
   List<ReaderItem> _itemsNow() => itemsOf(
     widget.chapters,
     leading: widget.leading,
+    cards: widget.cards,
     spreads: (count) =>
         spreadsOf(count, two: widget.two, coverAlone: widget.coverAlone),
   );
@@ -139,15 +144,24 @@ class _PagedViewState extends State<PagedView>
   @override
   void didUpdateWidget(PagedView old) {
     super.didUpdateWidget(old);
-    if (old.chapters == widget.chapters && old.leading == widget.leading) {
+    if (old.chapters == widget.chapters &&
+        old.leading == widget.leading &&
+        old.cards == widget.cards) {
       return;
     }
     final chapter = widget.controller.chapter;
     final before = _items.indexOfPage(chapter, 0);
+    final seen = _items[_current].key;
     _items = _itemsNow();
     final by = _items.indexOfPage(chapter, 0) - before;
+    _current = (_current + by).clamp(0, _items.length - 1);
+    // Without a card there is a page in its place.
+    if (_items[_current].key != seen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _onTurned(_current);
+      });
+    }
     if (by == 0 || !_pages.hasClients) return;
-    _current += by;
     final position = _pages.position;
     position.correctPixels(position.pixels + by * position.viewportDimension);
   }

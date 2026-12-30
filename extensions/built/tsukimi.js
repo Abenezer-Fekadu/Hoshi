@@ -325,8 +325,12 @@ const defineSite = (() => {
         const found = items(root, section.items);
         for (const node of found) {
           const title = text(read(node, section.title ?? 'a', context));
+          const id = idFrom(read(node, section.id ?? 'a@href', context));
+          // An address is where people read it as well.
+          const web = text(read(node, section.webUrl, context)) ?? (/^(\/|https?:)/.test(id ?? '') ? id : undefined);
           units.push({
-            id: idFrom(read(node, section.id ?? 'a@href', context)),
+            id,
+            webUrl: web && resolveUrl(base || context.url, web),
             title: title ?? 'Untitled',
             number: readNumber(section.number === undefined ? title : read(node, section.number, context)),
             publishedAt: readDate(read(node, section.date, context), section.dateFormat),
