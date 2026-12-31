@@ -139,6 +139,77 @@ void main() {
     expect(container.read(updateQuestionProvider), isNull);
   });
 
+  group('what was not finished after all', () {
+    Future<void> takeBack(int number, {int seen = 0}) async {
+      await container
+          .read(progressSyncProvider)
+          .takeBack(_key, number, seen: seen);
+      await pumpEventQueue();
+    }
+
+    test('sets the list back, and off it when nothing is left', () async {
+      await finish(1);
+      await finish(2);
+      await takeBack(2, seen: 2);
+      expect(tracker.progress[7], 1);
+      await takeBack(1, seen: 1);
+      expect(tracker.removals, 1);
+      expect(tracker.progress, isEmpty);
+    });
+
+    test('undoes a slip that skipped many', () async {
+      tracker.progress[7] = 3;
+      await finish(9);
+      await takeBack(9, seen: 9);
+      expect(tracker.progress[7], 3);
+    });
+
+    test('goes back over several at once', () async {
+      tracker.progress[7] = 8;
+      await takeBack(5, seen: 8);
+      expect(tracker.progress[7], 4);
+    });
+
+    test('leaves a list alone that has moved on elsewhere', () async {
+      tracker.progress[7] = 11;
+      await takeBack(5, seen: 5);
+      expect(tracker.progress[7], 11);
+    });
+
+    test('works offline, together with what is finished after', () async {
+      tracker.progress[7] = 5;
+      tracker.failure = const TrackerException('Offline', temporary: true);
+      await takeBack(3, seen: 5);
+      await finish(3);
+      expect(await waiting(), 1);
+      tracker.failure = null;
+      await container.read(progressSyncProvider).send();
+      expect(tracker.progress[7], 3);
+      expect(await waiting(), 0);
+
+      // Finished and taken back before anybody heard of it.
+      tracker.failure = const TrackerException('Offline', temporary: true);
+      await finish(4);
+      await finish(5);
+      await takeBack(5, seen: 3);
+      tracker.failure = null;
+      await container.read(progressSyncProvider).send();
+      expect(tracker.progress[7], 4);
+    });
+
+    test('is not sent when lists are left alone', () async {
+      tracker.progress[7] = 5;
+      final preferences = container.read(preferencesProvider.notifier);
+      await preferences.set(Settings.askToUpdate, true);
+      await finish(6);
+      await takeBack(6, seen: 5);
+      expect(container.read(updateQuestionProvider), isNull);
+      await preferences.set(Settings.updateLists, false);
+      await takeBack(5, seen: 5);
+      expect(tracker.progress[7], 5);
+    });
+  });
+
   test('chapter 0 counts only if wanted', () async {
     await finish(0.5);
     expect(tracker.saves, 0);

@@ -849,11 +849,11 @@ packages:
     dependency: transitive
     description:
       path: "packages/flutter"
-      ref: "580596ef30aac3386e8a9681cb99594de5ae0a4a"
-      resolved-ref: "580596ef30aac3386e8a9681cb99594de5ae0a4a"
+      ref: c84c4c9563f5fd49b62d8c55048102bf1c23f62d
+      resolved-ref: c84c4c9563f5fd49b62d8c55048102bf1c23f62d
       url: "https://github.com/Abenezer-Fekadu/lumen-player.git"
     source: git
-    version: "0.4.0"
+    version: "0.4.1"
   markdown:
     dependency: transitive
     description:

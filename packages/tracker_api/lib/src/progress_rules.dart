@@ -45,6 +45,75 @@ ListChange? advance(
   );
 }
 
+/// What to do with a title on a list whose last episodes or chapters turned out
+/// not to be finished.
+sealed class StepBack {
+  const StepBack();
+}
+
+/// Nothing was finished, and there is nothing else to keep.
+class TakeOff extends StepBack {
+  const TakeOff();
+}
+
+class GoBack extends StepBack {
+  const GoBack(this.change);
+
+  final ListChange change;
+}
+
+/// Sets a list back to [finished] when somebody took back what comes after it,
+/// or null for nothing.
+///
+/// [seen] is how far the list was when they did. One that is further along by
+/// now has moved on somewhere else, and is left alone. [before] is what the
+/// list said until the last one was finished, if that is known.
+StepBack? stepBack(
+  ListEntry? entry, {
+  required int finished,
+  required int seen,
+  ({ListEntry? entry})? before,
+}) {
+  if (entry == null || entry.progress <= finished || entry.progress > seen) {
+    return null;
+  }
+  final own = entry.score != 0 || entry.notes.isNotEmpty;
+  if (before != null &&
+      finished == entry.progress - 1 &&
+      (before.entry?.progress ?? 0) <= finished) {
+    final then = before.entry;
+    if (then == null && !own) return const TakeOff();
+    if (then != null) {
+      final change = onlyFields(overwrite(then, entry)!, const {
+        ListField.place,
+        ListField.dates,
+        ListField.repeats,
+      });
+      return GoBack(change);
+    }
+  }
+  final again = entry.status == ListStatus.repeating || entry.repeats > 0;
+  if (finished == 0 && !again) {
+    if (!own && entry.volumes == 0) return const TakeOff();
+    return GoBack(
+      ListChange(
+        status: ListStatus.planning,
+        progress: 0,
+        startedOn: entry.startedOn == null ? null : (date: null),
+        finishedOn: entry.finishedOn == null ? null : (date: null),
+      ),
+    );
+  }
+  final wasDone = entry.status == ListStatus.completed;
+  return GoBack(
+    ListChange(
+      status: wasDone ? ListStatus.current : null,
+      progress: finished,
+      finishedOn: wasDone && entry.finishedOn != null ? (date: null) : null,
+    ),
+  );
+}
+
 /// What to change at a second service after a list was changed by hand from
 /// [before] to [after], or null for nothing. [other] is the title's place at
 /// that service.

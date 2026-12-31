@@ -16,6 +16,7 @@ import '../../core/releases/next_chapter.dart';
 import '../../core/sources/episode_facts.dart';
 import '../../core/sources/episode_notes.dart';
 import '../../core/sources/source_providers.dart';
+import '../../core/tracking/links.dart';
 import '../../core/tracking/tracked.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/motion.dart';
@@ -79,6 +80,8 @@ class UnitList extends ConsumerWidget {
     final bookmarks =
         ref.watch(bookmarksProvider(titleKey)).value ?? const <String>{};
 
+    final link = ref.watch(linkProvider(titleKey)).value;
+
     final kinds =
         ref.watch(episodeKindsProvider(titleKey)).value ?? EpisodeKinds.none;
 
@@ -117,6 +120,7 @@ class UnitList extends ConsumerWidget {
       bookmarked: bookmarks.contains(unit.id),
       download: downloads[unit.id],
       tracked: tracked,
+      link: link,
     );
 
     List<MediaUnit> wanted(_Several choice) => switch (choice) {
@@ -551,10 +555,10 @@ class _UnitCard extends StatelessWidget {
           onStart: () => actions.startDownload(context),
         ),
       IconButton(
-        tooltip: completed
-            ? 'Mark as not finished'
-            : finished
-            ? 'Finished on your list'
+        tooltip: finished
+            ? actions.canToggleFinished
+                  ? 'Mark as not finished'
+                  : 'Finished on your list'
             : 'Mark as finished',
         icon: Icon(
           finished
@@ -562,7 +566,9 @@ class _UnitCard extends StatelessWidget {
               : Icons.radio_button_unchecked_rounded,
           color: completed ? colors.primary : colors.outline,
         ),
-        onPressed: actions.canToggleFinished ? actions.toggleFinished : null,
+        onPressed: actions.canToggleFinished
+            ? () => actions.perform(context, UnitSwipe.finished)
+            : null,
       ),
     ];
     void open() => context.push(Routes.unit(key, unit.id));

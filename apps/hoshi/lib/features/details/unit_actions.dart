@@ -9,6 +9,7 @@ import '../../core/library_repository.dart';
 import '../../core/local/local_source.dart';
 import '../../core/preferences/preferences.dart';
 import '../../core/sources/source_providers.dart';
+import '../../core/tracking/progress_sync.dart';
 import '../../core/tracking/tracked.dart';
 import '../../core/widgets/floating_sheet.dart';
 import '../../core/widgets/message_view.dart';
@@ -25,6 +26,7 @@ class UnitActions {
     required this.bookmarked,
     required this.download,
     required this.tracked,
+    required this.link,
   });
 
   final WidgetRef ref;
@@ -36,30 +38,80 @@ class UnitActions {
   final Download? download;
   final Tracked tracked;
 
+  /// The catalogue title that this is, if known.
+  final TitleLink? link;
+
   bool get completed => progress?.completed ?? false;
   bool get finished => isFinished(unit, progress, tracked);
 
-  /// What the list says cannot be taken back here.
-  bool get canToggleFinished => completed || !finished;
+  /// The number that lists count by. Chapter 10.5 is not one more than 10.
+  int? get _counted => switch (unit.number) {
+    final number? when number >= 1 && number == number.floor() =>
+      number.floor(),
+    _ => null,
+  };
+
+  /// Whether the person's list says so too, and can be set back.
+  bool get _isOnList {
+    final link = this.link;
+    return link != null &&
+        _counted != null &&
+        _counted! <= tracked.units &&
+        ref.read(progressSyncProvider).mayTakeBack(link);
+  }
+
+  bool get canToggleFinished => completed || !finished || _isOnList;
   bool get canDownload => key.sourceId != localSourceId && download == null;
 
   Future<void> toggleBookmark() => ref
       .read(libraryRepositoryProvider)
       .setBookmark(key, details.entry, unit.id, !bookmarked);
 
-  Future<void> toggleFinished() {
+  Future<void> toggleFinished(BuildContext context) => finished
+      ? _takeBack(context)
+      : ref
+            .read(libraryRepositoryProvider)
+            .saveProgress(
+              key: key,
+              entry: details.entry,
+              unit: unit,
+              position: progress?.total ?? 0,
+              total: progress?.total ?? 0,
+              completed: true,
+              asked: true,
+            );
+
+  Future<void> _takeBack(BuildContext context) async {
     final library = ref.read(libraryRepositoryProvider);
-    return completed
-        ? library.clearUnitProgress(key, unit.id)
-        : library.saveProgress(
-            key: key,
-            entry: details.entry,
-            unit: unit,
-            position: progress?.total ?? 0,
-            total: progress?.total ?? 0,
-            completed: true,
-            asked: true,
-          );
+    final sync = ref.read(progressSyncProvider);
+    final number = _counted;
+    if (number == null) return library.clearUnitProgress(key, [unit.id]);
+    // A list only knows how far somebody is, not which ones they left out.
+    final several = _isOnList && number < tracked.units;
+    if (several) {
+      final manga = key.type == MediaType.manga;
+      final word = manga ? 'chapter' : 'episode';
+      final agreed = await confirm(
+        context,
+        title: number == 1 ? 'Start over?' : 'Go back to $word ${number - 1}?',
+        message:
+            'Your list only knows how far you are, which is $word '
+            '${tracked.units}. So ${manga ? 'chapters' : 'episodes'} $number '
+            'to ${tracked.units} will all be unfinished.',
+        action: 'Go back',
+        icon: Icons.remove_done_rounded,
+      );
+      if (!agreed) return;
+    }
+    await library.clearUnitProgress(key, [
+      unit.id,
+      for (final other in details.units)
+        // Other versions of the same one as well.
+        if (other.number case final at?
+            when at == number || (several && at > number))
+          other.id,
+    ]);
+    await sync.takeBack(key, number, seen: tracked.units);
   }
 
   Future<void> startDownload(BuildContext context) =>
@@ -79,7 +131,7 @@ class UnitActions {
           ? (Icons.bookmark_remove_rounded, 'Remove bookmark')
           : (Icons.bookmark_add_rounded, 'Bookmark'),
     UnitSwipe.finished =>
-      completed
+      finished
           ? (Icons.remove_done_rounded, 'Not finished')
           : (Icons.check_circle_rounded, 'Finished'),
     UnitSwipe.download => (Icons.download_rounded, 'Download'),
@@ -89,7 +141,7 @@ class UnitActions {
       switch (swipe) {
         UnitSwipe.nothing => Future.value(),
         UnitSwipe.bookmark => toggleBookmark(),
-        UnitSwipe.finished => toggleFinished(),
+        UnitSwipe.finished => toggleFinished(context),
         UnitSwipe.download => startDownload(context),
       };
 
@@ -117,7 +169,7 @@ class UnitActions {
                 leading: Icon(describe(swipe).$1),
                 title: Text(switch (swipe) {
                   UnitSwipe.finished =>
-                    completed ? 'Mark as not finished' : 'Mark as finished',
+                    finished ? 'Mark as not finished' : 'Mark as finished',
                   _ => describe(swipe).$2,
                 }),
                 onTap: () => Navigator.pop(context, () => perform(page, swipe)),

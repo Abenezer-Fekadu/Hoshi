@@ -79,6 +79,16 @@ class MyListNotifier extends AsyncNotifier<List<ListItem>?> {
       .firstOrNull
       ?.entry;
 
+  /// Shows that the tracker has taken a title off the list.
+  void hide(int id) {
+    final list = state.value;
+    if (list == null) return;
+    state = AsyncData([
+      for (final item in list)
+        if (item.media.ids.anilist != id) item,
+    ]);
+  }
+
   /// Shows a change that the tracker has accepted.
   void show(int id, ListEntry entry, {CatalogMedia? media}) {
     final list = state.value;

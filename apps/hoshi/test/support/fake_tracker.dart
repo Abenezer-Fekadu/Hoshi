@@ -21,6 +21,7 @@ class FakeTracker implements Tracker {
   List<ListItem> items = const [];
   TrackerException? failure;
   var saves = 0;
+  var removals = 0;
   var isPrivate = false;
   final tokens = <String>{};
   ListChange? lastChange;
@@ -134,6 +135,7 @@ class FakeTracker implements Tracker {
   Future<void> remove(String token, MediaType type, int entryId) async {
     _check();
     progress.clear();
+    removals++;
   }
 }
 

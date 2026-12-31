@@ -11,6 +11,7 @@ import 'package:hoshi/core/sources/episode_facts.dart';
 import 'package:hoshi/core/sources/episode_notes.dart';
 import 'package:hoshi/core/sources/source_providers.dart';
 import 'package:hoshi/core/tracking/favourites.dart';
+import 'package:hoshi/core/tracking/links.dart';
 import 'package:hoshi/features/details/unit_list.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart';
@@ -48,6 +49,10 @@ class _Library implements LibraryRepository {
   ) async => log.add('all ${units.length}');
 
   @override
+  Future<void> clearUnitProgress(TitleKey key, Iterable<String> ids) async =>
+      log.add('cleared ${ids.toSet().join(' ')}');
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -58,6 +63,7 @@ void main() {
     WidgetTester tester, {
     AppPreferences preferences = const AppPreferences(),
     NextEpisode? next,
+    int onList = 0,
   }) async {
     library = _Library();
     final database = AppDatabase(NativeDatabase.memory());
@@ -79,6 +85,19 @@ void main() {
             (_, _) async => const EpisodeKinds(filler: {2}),
           ),
           bookmarksProvider.overrideWith((_, _) => Stream.value(const {'2'})),
+          linkProvider.overrideWith(
+            (_, _) => Stream.value(
+              onList == 0
+                  ? null
+                  : TitleLink(
+                      sourceId: 's',
+                      entryId: 'a',
+                      type: MediaType.manga,
+                      anilistId: 7,
+                      chosenAt: DateTime(2026),
+                    ),
+            ),
+          ),
         ],
         child: MaterialApp(
           theme: buildTheme(Brightness.dark, Accent.vermilion),
@@ -107,6 +126,7 @@ void main() {
                     ],
                   ),
                   next: next,
+                  tracked: (units: onList, volumes: 0),
                 ),
               ],
             ),
@@ -136,6 +156,30 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(library.log.last, 'bookmark 2 false');
+  });
+
+  testWidgets('asks before a list goes back over several', (tester) async {
+    await open(tester, onList: 2);
+    Future<void> slide(String chapter) async {
+      await tester.drag(
+        find.textContaining(chapter, findRichText: true),
+        const Offset(-200, 0),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await slide('Chapter 1');
+    expect(find.text('Start over?'), findsOneWidget);
+    await tester.tap(find.text('Go back'));
+    await tester.pumpAndSettle();
+    expect(library.log, ['cleared 1 2 5']);
+
+    // The last one needs no question.
+    await slide('Chapter 2');
+    expect(find.text('Go back'), findsNothing);
+    expect(library.log.last, 'cleared 2');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
   });
 
   testWidgets('sliding does what the person chose', (tester) async {
@@ -234,6 +278,7 @@ void main() {
           databaseProvider.overrideWithValue(database),
           initialPreferencesProvider.overrideWithValue(const AppPreferences()),
           progressProvider.overrideWith((_, _) => Stream.value(const {})),
+          linkProvider.overrideWith((_, _) => Stream.value(null)),
           titleDownloadsProvider.overrideWith((_, _) => Stream.value(const {})),
           bookmarksProvider.overrideWith((_, _) => Stream.value(const {})),
           episodeKindsProvider.overrideWith((_, _) async => EpisodeKinds.none),

@@ -109,7 +109,14 @@ class PendingUpdates extends Table {
   /// Some trackers count anime and manga separately.
   TextColumn get type => textEnum<MediaType>()();
   IntColumn get mediaId => integer()();
+
+  /// How far to move the list forward. Below 0 for not at all.
   IntColumn get progress => integer()();
+
+  /// How far to set it back before that, and how far it was then. Null when
+  /// nothing was taken back.
+  IntColumn get backTo => integer().nullable()();
+  IntColumn get backFrom => integer().nullable()();
 
   @override
   Set<Column> get primaryKey => {trackerId, type, mediaId};
@@ -336,7 +343,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// When a table changes, raise this and add a step to [migration].
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -355,7 +362,11 @@ class AppDatabase extends _$AppDatabase {
         await m.alterTable(
           TableMigration(
             pendingUpdates,
-            newColumns: [pendingUpdates.type],
+            newColumns: [
+              pendingUpdates.type,
+              pendingUpdates.backTo,
+              pendingUpdates.backFrom,
+            ],
             columnTransformer: {
               pendingUpdates.type: const CustomExpression<String>(
                 'COALESCE((SELECT l.type FROM links l '
@@ -379,6 +390,11 @@ class AppDatabase extends _$AppDatabase {
       if (from < 9) await m.createTable(notes);
       if (from >= 3 && from < 10) {
         await m.addColumn(downloads, downloads.quality);
+      }
+      // Before version 4 the table was made anew above, with all its columns.
+      if (from >= 4 && from < 11) {
+        await m.addColumn(pendingUpdates, pendingUpdates.backTo);
+        await m.addColumn(pendingUpdates, pendingUpdates.backFrom);
       }
     },
     beforeOpen: (_) async {

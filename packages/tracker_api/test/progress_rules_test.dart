@@ -216,4 +216,91 @@ void main() {
       expect(onlyFields(change, {}).isEmpty, isTrue);
     });
   });
+
+  group('going back', () {
+    ListEntry entry(
+      ListStatus status,
+      int progress, {
+      int score = 0,
+      int repeats = 0,
+      DateTime? finishedOn,
+    }) => ListEntry(
+      id: 1,
+      status: status,
+      progress: progress,
+      score: score,
+      repeats: repeats,
+      finishedOn: finishedOn,
+    );
+
+    test('takes one off', () {
+      final back = stepBack(
+        entry(ListStatus.current, 5),
+        finished: 4,
+        seen: 5,
+      )!;
+      final change = (back as GoBack).change;
+      expect((change.status, change.progress), (null, 4));
+    });
+
+    test('a completed title is being watched again', () {
+      final back = stepBack(
+        entry(ListStatus.completed, 12, finishedOn: today),
+        finished: 11,
+        seen: 12,
+      )!;
+      final change = (back as GoBack).change;
+      expect((change.status, change.progress), (ListStatus.current, 11));
+      expect(change.finishedOn, (date: null));
+    });
+
+    test('nothing left takes it off, unless there is more to keep', () {
+      expect(
+        stepBack(entry(ListStatus.current, 1), finished: 0, seen: 1),
+        isA<TakeOff>(),
+      );
+      final scored = stepBack(
+        entry(ListStatus.current, 1, score: 80),
+        finished: 0,
+        seen: 1,
+      )!;
+      expect((scored as GoBack).change.status, ListStatus.planning);
+      final again = stepBack(
+        entry(ListStatus.repeating, 1),
+        finished: 0,
+        seen: 1,
+      )!;
+      expect((again as GoBack).change.status, isNull);
+    });
+
+    test('brings back what was there before', () {
+      final planned = stepBack(
+        entry(ListStatus.current, 1),
+        finished: 0,
+        seen: 1,
+        before: (entry: entry(ListStatus.planning, 0)),
+      )!;
+      expect((planned as GoBack).change.status, ListStatus.planning);
+      final repeated = stepBack(
+        entry(ListStatus.completed, 12, repeats: 1),
+        finished: 11,
+        seen: 12,
+        before: (entry: entry(ListStatus.repeating, 11)),
+      )!;
+      final change = (repeated as GoBack).change;
+      expect((change.status, change.repeats), (ListStatus.repeating, 0));
+    });
+
+    test('never touches one that is elsewhere', () {
+      expect(stepBack(null, finished: 4, seen: 5), isNull);
+      expect(
+        stepBack(entry(ListStatus.current, 3), finished: 4, seen: 5),
+        isNull,
+      );
+      expect(
+        stepBack(entry(ListStatus.current, 9), finished: 4, seen: 5),
+        isNull,
+      );
+    });
+  });
 }

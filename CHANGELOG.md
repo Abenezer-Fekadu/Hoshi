@@ -3,6 +3,18 @@
 Each version's part of this file becomes its release notes, in the app and on
 GitHub. Write for the people who use the app.
 
+## 0.18.1
+
+- **"Not finished" reaches your list.** Taking back a chapter or an episode now sets AniList and
+  MyAnimeList back too, or takes the title off when nothing is left. It also works for what is
+  only finished on your list. For one in the middle, Hoshi asks first, because a list only knows
+  how far you are. Scores and notes are never lost.
+- **The web page of a chapter** opens for many more extensions. Hoshi finds the address by itself
+  where the extension does not say it, and opens the page of the title only when there is none.
+- **Audio and subtitles say their language.** Some files give every track the same title, so the
+  menu listed one name five times. It now says "Japanese", "English" and so on, with the title of
+  the file below when that tells more.
+
 ## 0.18.0
 
 - **Zoom in and out while you scroll.** Two fingers make the pages larger, up to four times, or

@@ -159,17 +159,6 @@ class _PlayerState extends ConsumerState<_Player> {
     }, fireImmediately: true);
   }
 
-  /// Lumen has their own names, which not everybody can read.
-  static const _spoken = {
-    'ar': 'Arabic',
-    'hi': 'Hindi',
-    'ja': 'Japanese',
-    'ko': 'Korean',
-    'ru': 'Russian',
-    'th': 'Thai',
-    'zh': 'Chinese',
-  };
-
   var _notes = EpisodeNotes.none;
 
   Future<void> _describe() async {
@@ -243,7 +232,8 @@ class _PlayerState extends ConsumerState<_Player> {
         },
       ),
       labels: {
-        for (final MapEntry(:key, :value) in _spoken.entries)
+        // Lumen has their own names, which not everybody can read.
+        for (final MapEntry(:key, :value) in englishLanguages.entries)
           'language.$key': value,
         if (_playlist.servers.length > 1) 'quality': 'Server and quality',
         // An extension explains what went wrong better than a general message.

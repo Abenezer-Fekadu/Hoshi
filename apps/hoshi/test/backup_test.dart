@@ -77,6 +77,11 @@ void main() {
     for (final column in const ['folder', 'quality']) {
       await old.customStatement('ALTER TABLE downloads DROP COLUMN $column');
     }
+    for (final column in const ['back_to', 'back_from']) {
+      await old.customStatement(
+        'ALTER TABLE pending_updates DROP COLUMN $column',
+      );
+    }
     await old.customStatement('PRAGMA user_version = 4');
     await old.close();
 

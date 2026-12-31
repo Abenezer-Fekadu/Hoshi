@@ -40,13 +40,35 @@ class OpenUnit {
   MediaUnit get unit => details.units[index];
 
   /// Where it is on the web, or else its title.
-  Uri? get webUrl => unit.webUrl ?? details.webUrl;
+  Uri? get webUrl => unit.webUrl ?? addressOf(unit, details) ?? details.webUrl;
 
   MediaUnit? get previous => index == 0 ? null : details.units[index - 1];
   MediaUnit? get next => details.units
       .skip(index + 1)
       .where((unit) => !skipped.contains(unit.id))
       .firstOrNull;
+}
+
+/// Where [unit] is on the web, when its extension does not say but calls things
+/// by their address, as most do. The title shows whether it does.
+Uri? addressOf(MediaUnit unit, MediaDetails details) {
+  final id = unit.id;
+  if (id.startsWith('https://') || id.startsWith('http://')) {
+    return Uri.tryParse(id);
+  }
+  final title = details.webUrl;
+  if (title == null) return null;
+  String plain(String text) =>
+      text.endsWith('/') ? text.substring(0, text.length - 1) : text;
+  final entry = plain(details.entry.id);
+  final page = plain('${title.replace(query: '', fragment: '')}'.split('?')[0]);
+  final below = id.startsWith('$entry/') && id.length > entry.length + 1;
+  if (entry.isEmpty ||
+      !page.endsWith(entry) ||
+      !(below || (entry.startsWith('/') && id.startsWith('/')))) {
+    return null;
+  }
+  return Uri.tryParse(page.substring(0, page.length - entry.length) + id);
 }
 
 /// What the person does not want to come across after [index].

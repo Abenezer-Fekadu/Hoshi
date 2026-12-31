@@ -14,6 +14,7 @@ import '../sources/source_providers.dart';
 import 'accounts.dart';
 import 'links.dart';
 import 'my_list.dart';
+import 'other_lists.dart';
 
 final progressSyncProvider = Provider<ProgressSync>(ProgressSync.new);
 
@@ -37,6 +38,13 @@ class UpdateQuestionNotifier extends Notifier<UpdateQuestion?> {
           state!.progress > question.progress
       ? state
       : question;
+
+  /// Nobody has to be asked about something that was taken back.
+  void withdraw(int anilistId, int number) {
+    if (state?.link.anilistId == anilistId && state!.progress >= number) {
+      state = null;
+    }
+  }
 
   UpdateQuestion? take() {
     final question = state;
@@ -93,6 +101,33 @@ class ProgressSync {
     await _noteEverywhere(link, progress);
   }
 
+  /// Whether the person's lists hear what is taken back of [link].
+  bool mayTakeBack(TitleLink link) {
+    final preferences = _ref.read(preferencesProvider);
+    return preferences.get(Settings.updateLists) &&
+        !(preferences.get(Settings.askToUpdate) &&
+            preferences.get(Settings.updatesOf(link.anilistId)) == 'no');
+  }
+
+  /// Sets the lists back to before [number], which was not finished after all.
+  /// [seen] is how far the person's list was.
+  Future<void> takeBack(TitleKey key, int number, {required int seen}) async {
+    final link = await _ref.read(linkRepositoryProvider).watchLink(key).first;
+    if (link == null || number < 1) return;
+    _ref.read(updateQuestionProvider.notifier).withdraw(link.anilistId, number);
+    if (!mayTakeBack(link)) return;
+    for (final (tracker, id) in await _signedIn(link)) {
+      await _noteBack(
+        tracker,
+        link.type,
+        id,
+        to: number - 1,
+        from: math.max(seen, number),
+      );
+    }
+    await send();
+  }
+
   /// What the person said about [question]. It holds for the title from now
   /// on.
   Future<void> answer(UpdateQuestion question, {required bool update}) async {
@@ -106,15 +141,19 @@ class ProgressSync {
   }
 
   Future<void> _noteEverywhere(TitleLink link, int progress) async {
-    for (final tracker in _ref.read(trackersProvider)) {
-      final signIn = await _ref.read(signInProvider(tracker.id).future);
-      final id = tracker.idOf(link.ids);
-      if (signIn != null && id != null) {
-        await note(tracker, link.type, id, progress);
-      }
+    for (final (tracker, id) in await _signedIn(link)) {
+      await note(tracker, link.type, id, progress);
     }
     await send();
   }
+
+  /// The trackers in use that have the title, with its number there.
+  Future<List<(Tracker, int)>> _signedIn(TitleLink link) async => [
+    for (final tracker in _ref.read(trackersProvider))
+      if (tracker.idOf(link.ids) case final id?)
+        if (await _ref.read(signInProvider(tracker.id).future) != null)
+          (tracker, id),
+  ];
 
   /// Writes down that somebody got to [progress], to be sent by [send].
   Future<void> note(
@@ -123,9 +162,7 @@ class ProgressSync {
     int mediaId,
     int progress,
   ) => _db.transaction(() async {
-    final waiting = await (_db.select(
-      _db.pendingUpdates,
-    )..where((t) => _is(t, tracker.id, type, mediaId))).getSingleOrNull();
+    final waiting = await _waiting(tracker, type, mediaId);
     await _db
         .into(_db.pendingUpdates)
         .insertOnConflictUpdate(
@@ -134,9 +171,42 @@ class ProgressSync {
             type: type,
             mediaId: mediaId,
             progress: math.max(progress, waiting?.progress ?? 0),
+            backTo: Value(waiting?.backTo),
+            backFrom: Value(waiting?.backFrom),
           ),
         );
   });
+
+  Future<void> _noteBack(
+    Tracker tracker,
+    MediaType type,
+    int mediaId, {
+    required int to,
+    required int from,
+  }) => _db.transaction(() async {
+    final waiting = await _waiting(tracker, type, mediaId);
+    await _db
+        .into(_db.pendingUpdates)
+        .insertOnConflictUpdate(
+          PendingUpdatesCompanion.insert(
+            trackerId: tracker.id,
+            type: type,
+            mediaId: mediaId,
+            // What was not sent yet and still counts.
+            progress: to == 0 ? -1 : math.min(to, waiting?.progress ?? -1),
+            backTo: Value(math.min(to, waiting?.backTo ?? to)),
+            backFrom: Value(math.max(from, waiting?.backFrom ?? from)),
+          ),
+        );
+  });
+
+  Future<PendingUpdate?> _waiting(
+    Tracker tracker,
+    MediaType type,
+    int mediaId,
+  ) => (_db.select(
+    _db.pendingUpdates,
+  )..where((t) => _is(t, tracker.id, type, mediaId))).getSingleOrNull();
 
   Expression<bool> _is(
     $PendingUpdatesTable t,
@@ -178,7 +248,9 @@ class ProgressSync {
           await (_db.delete(_db.pendingUpdates)..where(
                 (t) =>
                     _is(t, update.trackerId, update.type, update.mediaId) &
-                    t.progress.equals(update.progress),
+                    t.progress.equals(update.progress) &
+                    t.backTo.equalsNullable(update.backTo) &
+                    t.backFrom.equalsNullable(update.backFrom),
               ))
               .go();
         }
@@ -190,24 +262,82 @@ class ProgressSync {
     final link = await _linkOf(tracker, update);
     if (await _isPrivate(tracker, link)) return;
     final accounts = _ref.read(signInProvider(tracker.id).notifier);
+    final place = (tracker.id, update.type, update.mediaId);
+    var changed = false, wentBack = false;
     final entry = await accounts.withToken((signIn) async {
+      final token = signIn.token;
       // Ask first: the list may have moved on from another device.
-      final state = await tracker.state(
-        signIn.token,
+      var (:entry, :unitCount) = await tracker.state(
+        token,
         update.type,
         update.mediaId,
       );
-      final change = advance(state, update.progress, today: DateTime.now());
-      return change == null
-          ? null
-          : tracker.save(signIn.token, update.type, update.mediaId, change);
+      if (update.backTo case final finished?) {
+        final last = _lastStep[place];
+        final back = stepBack(
+          entry,
+          finished: finished,
+          seen: update.backFrom ?? finished + 1,
+          before: last != null && last.to == entry?.progress
+              ? (entry: last.before)
+              : null,
+        );
+        switch (back) {
+          case TakeOff():
+            await tracker.remove(token, update.type, entry!.id);
+            entry = null;
+          case GoBack(:final change):
+            entry = await tracker.save(
+              token,
+              update.type,
+              update.mediaId,
+              change,
+            );
+          case null:
+        }
+        if (back != null) {
+          _lastStep.remove(place);
+          changed = wentBack = true;
+        }
+      }
+      final change = advance(
+        (entry: entry, unitCount: unitCount),
+        update.progress,
+        today: DateTime.now(),
+      );
+      if (change != null) {
+        final before = entry;
+        entry = await tracker.save(token, update.type, update.mediaId, change);
+        _lastStep[place] = (before: before, to: entry.progress);
+        changed = true;
+      }
+      return entry;
     });
-    if (entry == null || tracker.id != _ref.read(mainTrackerProvider).id) {
+    if (!changed ||
+        link == null ||
+        tracker.id != _ref.read(mainTrackerProvider).id) {
       return;
     }
-    if (link == null) return;
-    _ref.read(myListProvider(update.type).notifier).show(link.anilistId, entry);
+    final list = _ref.read(myListProvider(update.type).notifier);
+    entry == null
+        ? list.hide(link.anilistId)
+        : list.show(link.anilistId, entry);
+    if (!wentBack) return;
+    final word = update.type == MediaType.manga ? 'chapter' : 'episode';
+    _ref
+        .read(trackingNoticeProvider.notifier)
+        .say(
+          entry == null
+              ? 'Taken off your ${tracker.name} list'
+              : entry.progress == 0
+              ? 'Nothing finished on your ${tracker.name} list'
+              : 'Your ${tracker.name} list is at $word ${entry.progress}',
+        );
   }
+
+  /// What lists said before they were last moved forward and where that took
+  /// them, so that a slip can be undone. Only until the app closes.
+  final _lastStep = <(String, MediaType, int), ({ListEntry? before, int to})>{};
 
   Future<TitleLink?> _linkOf(Tracker tracker, PendingUpdate update) async {
     final links = await (_db.select(

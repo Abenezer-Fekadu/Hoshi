@@ -2085,8 +2085,35 @@ class $PendingUpdatesTable extends PendingUpdates
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _backToMeta = const VerificationMeta('backTo');
   @override
-  List<GeneratedColumn> get $columns => [trackerId, type, mediaId, progress];
+  late final GeneratedColumn<int> backTo = GeneratedColumn<int>(
+    'back_to',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _backFromMeta = const VerificationMeta(
+    'backFrom',
+  );
+  @override
+  late final GeneratedColumn<int> backFrom = GeneratedColumn<int>(
+    'back_from',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    trackerId,
+    type,
+    mediaId,
+    progress,
+    backTo,
+    backFrom,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -2123,6 +2150,18 @@ class $PendingUpdatesTable extends PendingUpdates
     } else if (isInserting) {
       context.missing(_progressMeta);
     }
+    if (data.containsKey('back_to')) {
+      context.handle(
+        _backToMeta,
+        backTo.isAcceptableOrUnknown(data['back_to']!, _backToMeta),
+      );
+    }
+    if (data.containsKey('back_from')) {
+      context.handle(
+        _backFromMeta,
+        backFrom.isAcceptableOrUnknown(data['back_from']!, _backFromMeta),
+      );
+    }
     return context;
   }
 
@@ -2150,6 +2189,14 @@ class $PendingUpdatesTable extends PendingUpdates
         DriftSqlType.int,
         data['${effectivePrefix}progress'],
       )!,
+      backTo: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}back_to'],
+      ),
+      backFrom: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}back_from'],
+      ),
     );
   }
 
@@ -2168,12 +2215,21 @@ class PendingUpdate extends DataClass implements Insertable<PendingUpdate> {
   /// Some trackers count anime and manga separately.
   final MediaType type;
   final int mediaId;
+
+  /// How far to move the list forward. Below 0 for not at all.
   final int progress;
+
+  /// How far to set it back before that, and how far it was then. Null when
+  /// nothing was taken back.
+  final int? backTo;
+  final int? backFrom;
   const PendingUpdate({
     required this.trackerId,
     required this.type,
     required this.mediaId,
     required this.progress,
+    this.backTo,
+    this.backFrom,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2186,6 +2242,12 @@ class PendingUpdate extends DataClass implements Insertable<PendingUpdate> {
     }
     map['media_id'] = Variable<int>(mediaId);
     map['progress'] = Variable<int>(progress);
+    if (!nullToAbsent || backTo != null) {
+      map['back_to'] = Variable<int>(backTo);
+    }
+    if (!nullToAbsent || backFrom != null) {
+      map['back_from'] = Variable<int>(backFrom);
+    }
     return map;
   }
 
@@ -2195,6 +2257,12 @@ class PendingUpdate extends DataClass implements Insertable<PendingUpdate> {
       type: Value(type),
       mediaId: Value(mediaId),
       progress: Value(progress),
+      backTo: backTo == null && nullToAbsent
+          ? const Value.absent()
+          : Value(backTo),
+      backFrom: backFrom == null && nullToAbsent
+          ? const Value.absent()
+          : Value(backFrom),
     );
   }
 
@@ -2210,6 +2278,8 @@ class PendingUpdate extends DataClass implements Insertable<PendingUpdate> {
       ),
       mediaId: serializer.fromJson<int>(json['mediaId']),
       progress: serializer.fromJson<int>(json['progress']),
+      backTo: serializer.fromJson<int?>(json['backTo']),
+      backFrom: serializer.fromJson<int?>(json['backFrom']),
     );
   }
   @override
@@ -2222,6 +2292,8 @@ class PendingUpdate extends DataClass implements Insertable<PendingUpdate> {
       ),
       'mediaId': serializer.toJson<int>(mediaId),
       'progress': serializer.toJson<int>(progress),
+      'backTo': serializer.toJson<int?>(backTo),
+      'backFrom': serializer.toJson<int?>(backFrom),
     };
   }
 
@@ -2230,11 +2302,15 @@ class PendingUpdate extends DataClass implements Insertable<PendingUpdate> {
     MediaType? type,
     int? mediaId,
     int? progress,
+    Value<int?> backTo = const Value.absent(),
+    Value<int?> backFrom = const Value.absent(),
   }) => PendingUpdate(
     trackerId: trackerId ?? this.trackerId,
     type: type ?? this.type,
     mediaId: mediaId ?? this.mediaId,
     progress: progress ?? this.progress,
+    backTo: backTo.present ? backTo.value : this.backTo,
+    backFrom: backFrom.present ? backFrom.value : this.backFrom,
   );
   PendingUpdate copyWithCompanion(PendingUpdatesCompanion data) {
     return PendingUpdate(
@@ -2242,6 +2318,8 @@ class PendingUpdate extends DataClass implements Insertable<PendingUpdate> {
       type: data.type.present ? data.type.value : this.type,
       mediaId: data.mediaId.present ? data.mediaId.value : this.mediaId,
       progress: data.progress.present ? data.progress.value : this.progress,
+      backTo: data.backTo.present ? data.backTo.value : this.backTo,
+      backFrom: data.backFrom.present ? data.backFrom.value : this.backFrom,
     );
   }
 
@@ -2251,13 +2329,16 @@ class PendingUpdate extends DataClass implements Insertable<PendingUpdate> {
           ..write('trackerId: $trackerId, ')
           ..write('type: $type, ')
           ..write('mediaId: $mediaId, ')
-          ..write('progress: $progress')
+          ..write('progress: $progress, ')
+          ..write('backTo: $backTo, ')
+          ..write('backFrom: $backFrom')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(trackerId, type, mediaId, progress);
+  int get hashCode =>
+      Object.hash(trackerId, type, mediaId, progress, backTo, backFrom);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -2265,7 +2346,9 @@ class PendingUpdate extends DataClass implements Insertable<PendingUpdate> {
           other.trackerId == this.trackerId &&
           other.type == this.type &&
           other.mediaId == this.mediaId &&
-          other.progress == this.progress);
+          other.progress == this.progress &&
+          other.backTo == this.backTo &&
+          other.backFrom == this.backFrom);
 }
 
 class PendingUpdatesCompanion extends UpdateCompanion<PendingUpdate> {
@@ -2273,12 +2356,16 @@ class PendingUpdatesCompanion extends UpdateCompanion<PendingUpdate> {
   final Value<MediaType> type;
   final Value<int> mediaId;
   final Value<int> progress;
+  final Value<int?> backTo;
+  final Value<int?> backFrom;
   final Value<int> rowid;
   const PendingUpdatesCompanion({
     this.trackerId = const Value.absent(),
     this.type = const Value.absent(),
     this.mediaId = const Value.absent(),
     this.progress = const Value.absent(),
+    this.backTo = const Value.absent(),
+    this.backFrom = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   PendingUpdatesCompanion.insert({
@@ -2286,6 +2373,8 @@ class PendingUpdatesCompanion extends UpdateCompanion<PendingUpdate> {
     required MediaType type,
     required int mediaId,
     required int progress,
+    this.backTo = const Value.absent(),
+    this.backFrom = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : trackerId = Value(trackerId),
        type = Value(type),
@@ -2296,6 +2385,8 @@ class PendingUpdatesCompanion extends UpdateCompanion<PendingUpdate> {
     Expression<String>? type,
     Expression<int>? mediaId,
     Expression<int>? progress,
+    Expression<int>? backTo,
+    Expression<int>? backFrom,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2303,6 +2394,8 @@ class PendingUpdatesCompanion extends UpdateCompanion<PendingUpdate> {
       if (type != null) 'type': type,
       if (mediaId != null) 'media_id': mediaId,
       if (progress != null) 'progress': progress,
+      if (backTo != null) 'back_to': backTo,
+      if (backFrom != null) 'back_from': backFrom,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2312,6 +2405,8 @@ class PendingUpdatesCompanion extends UpdateCompanion<PendingUpdate> {
     Value<MediaType>? type,
     Value<int>? mediaId,
     Value<int>? progress,
+    Value<int?>? backTo,
+    Value<int?>? backFrom,
     Value<int>? rowid,
   }) {
     return PendingUpdatesCompanion(
@@ -2319,6 +2414,8 @@ class PendingUpdatesCompanion extends UpdateCompanion<PendingUpdate> {
       type: type ?? this.type,
       mediaId: mediaId ?? this.mediaId,
       progress: progress ?? this.progress,
+      backTo: backTo ?? this.backTo,
+      backFrom: backFrom ?? this.backFrom,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2340,6 +2437,12 @@ class PendingUpdatesCompanion extends UpdateCompanion<PendingUpdate> {
     if (progress.present) {
       map['progress'] = Variable<int>(progress.value);
     }
+    if (backTo.present) {
+      map['back_to'] = Variable<int>(backTo.value);
+    }
+    if (backFrom.present) {
+      map['back_from'] = Variable<int>(backFrom.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2353,6 +2456,8 @@ class PendingUpdatesCompanion extends UpdateCompanion<PendingUpdate> {
           ..write('type: $type, ')
           ..write('mediaId: $mediaId, ')
           ..write('progress: $progress, ')
+          ..write('backTo: $backTo, ')
+          ..write('backFrom: $backFrom, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -8046,6 +8151,8 @@ typedef $$PendingUpdatesTableCreateCompanionBuilder =
       required MediaType type,
       required int mediaId,
       required int progress,
+      Value<int?> backTo,
+      Value<int?> backFrom,
       Value<int> rowid,
     });
 typedef $$PendingUpdatesTableUpdateCompanionBuilder =
@@ -8054,6 +8161,8 @@ typedef $$PendingUpdatesTableUpdateCompanionBuilder =
       Value<MediaType> type,
       Value<int> mediaId,
       Value<int> progress,
+      Value<int?> backTo,
+      Value<int?> backFrom,
       Value<int> rowid,
     });
 
@@ -8086,6 +8195,16 @@ class $$PendingUpdatesTableFilterComposer
     column: $table.progress,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnFilters<int> get backTo => $composableBuilder(
+    column: $table.backTo,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get backFrom => $composableBuilder(
+    column: $table.backFrom,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$PendingUpdatesTableOrderingComposer
@@ -8116,6 +8235,16 @@ class $$PendingUpdatesTableOrderingComposer
     column: $table.progress,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get backTo => $composableBuilder(
+    column: $table.backTo,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get backFrom => $composableBuilder(
+    column: $table.backFrom,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$PendingUpdatesTableAnnotationComposer
@@ -8138,6 +8267,12 @@ class $$PendingUpdatesTableAnnotationComposer
 
   GeneratedColumn<int> get progress =>
       $composableBuilder(column: $table.progress, builder: (column) => column);
+
+  GeneratedColumn<int> get backTo =>
+      $composableBuilder(column: $table.backTo, builder: (column) => column);
+
+  GeneratedColumn<int> get backFrom =>
+      $composableBuilder(column: $table.backFrom, builder: (column) => column);
 }
 
 class $$PendingUpdatesTableTableManager
@@ -8177,12 +8312,16 @@ class $$PendingUpdatesTableTableManager
                 Value<MediaType> type = const Value.absent(),
                 Value<int> mediaId = const Value.absent(),
                 Value<int> progress = const Value.absent(),
+                Value<int?> backTo = const Value.absent(),
+                Value<int?> backFrom = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PendingUpdatesCompanion(
                 trackerId: trackerId,
                 type: type,
                 mediaId: mediaId,
                 progress: progress,
+                backTo: backTo,
+                backFrom: backFrom,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -8191,12 +8330,16 @@ class $$PendingUpdatesTableTableManager
                 required MediaType type,
                 required int mediaId,
                 required int progress,
+                Value<int?> backTo = const Value.absent(),
+                Value<int?> backFrom = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PendingUpdatesCompanion.insert(
                 trackerId: trackerId,
                 type: type,
                 mediaId: mediaId,
                 progress: progress,
+                backTo: backTo,
+                backFrom: backFrom,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

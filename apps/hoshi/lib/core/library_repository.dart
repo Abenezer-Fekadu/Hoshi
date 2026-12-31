@@ -261,9 +261,10 @@ class LibraryRepository {
     });
   }
 
-  Future<void> clearUnitProgress(TitleKey key, String unitId) => (_db.delete(
-    _db.progress,
-  )..where((t) => _isProgressOf(t, key) & t.unitId.equals(unitId))).go();
+  Future<void> clearUnitProgress(TitleKey key, Iterable<String> unitIds) =>
+      (_db.delete(
+        _db.progress,
+      )..where((t) => _isProgressOf(t, key) & t.unitId.isIn(unitIds))).go();
 
   /// When something was finished that is not in the history any more.
   static final _longAgo = DateTime.fromMillisecondsSinceEpoch(0);
