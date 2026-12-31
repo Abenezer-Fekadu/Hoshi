@@ -128,11 +128,19 @@ class UpdateButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final package = release.package;
     if (package == null || !ref.watch(canInstallProvider)) {
+      final file = release.download;
       return FilledButton.icon(
-        onPressed: () =>
-            launchUrl(release.page, mode: LaunchMode.externalApplication),
-        icon: const Icon(Icons.open_in_new_rounded, size: 20),
-        label: const Text('Open the download page'),
+        onPressed: () => launchUrl(
+          file ?? release.page,
+          mode: LaunchMode.externalApplication,
+        ),
+        icon: Icon(
+          file == null ? Icons.open_in_new_rounded : Icons.download_rounded,
+          size: 20,
+        ),
+        label: Text(
+          file == null ? 'Open the download page' : 'Download the new version',
+        ),
       );
     }
     final colors = Theme.of(context).colorScheme;

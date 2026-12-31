@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,6 +10,7 @@ import 'core/net/names.dart';
 import 'core/net/offline.dart';
 import 'core/preferences/preferences.dart';
 import 'core/providers.dart';
+import 'core/self_check.dart';
 import 'features/player/desktop_engine.dart';
 
 Future<void> main() async {
@@ -32,4 +35,5 @@ Future<void> main() async {
       child: const HoshiApp(),
     ),
   );
+  unawaited(checkIfAsked(database));
 }

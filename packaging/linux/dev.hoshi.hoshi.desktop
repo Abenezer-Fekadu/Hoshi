@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Hoshi
+GenericName=Anime and manga
+Comment=Watch anime, read manga, and keep your list up to date
+Exec=hoshi
+Icon=dev.hoshi.hoshi
+Terminal=false
+Categories=AudioVideo;Video;Player;
+Keywords=anime;manga;anilist;myanimelist;comic;
+StartupWMClass=dev.hoshi.hoshi

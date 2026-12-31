@@ -1,0 +1,137 @@
+# Builds Hoshi for computers and tries every file on the system it is for: that
+# it starts, runs an extension, keeps a sign-in and plays a video. The release
+# uses this, and it can be run by itself from the Actions page.
+name: Desktop
+on:
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+env:
+  # Not secrets, but they work if they were saved as some.
+  ANILIST_CLIENT_ID: ${{ vars.ANILIST_CLIENT_ID || secrets.ANILIST_CLIENT_ID }}
+  MAL_CLIENT_ID: ${{ vars.MAL_CLIENT_ID || secrets.MAL_CLIENT_ID }}
+jobs:
+  video:
+    # Something to play, made on the spot.
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          sudo apt-get update -q && sudo apt-get install -yq ffmpeg
+          ffmpeg -loglevel error -f lavfi -i testsrc2=size=640x360:rate=24:duration=12 -f lavfi -i sine=duration=12 \
+            -c:v libx264 -pix_fmt yuv420p -c:a aac -movflags +faststart check.mp4
+      - uses: actions/upload-artifact@v4
+        with: { name: check-video, path: check.mp4, retention-days: 1 }
+
+  linux:
+    runs-on: ubuntu-latest
+    # What is built on Debian 12 also runs on everything newer.
+    container: debian:12
+    steps:
+      - name: Get what building needs
+        run: |
+          apt-get update -q
+          DEBIAN_FRONTEND=noninteractive apt-get install -yq --no-install-recommends \
+            binutils ca-certificates clang cmake curl git imagemagick jq libgtk-3-dev libmpv-dev libsecret-1-dev \
+            ninja-build patchelf pkg-config squashfs-tools unzip xz-utils zip
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - uses: actions/setup-go@v5
+        with: { go-version: stable, cache: false }
+      - run: go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2
+      - run: git config --global --add safe.directory '*'
+      - run: flutter pub get --enforce-lockfile
+      - run: PATH="$(go env GOPATH)/bin:$PATH" tools/build_linux.sh
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        with: { name: hoshi-linux, path: dist/hoshi-*, if-no-files-found: error }
+
+  try-linux:
+    needs: [linux, video]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: arch, image: 'archlinux:latest', kind: pkg.tar.zst }
+          - { name: manjaro, image: 'manjarolinux/base:latest', kind: pkg.tar.zst }
+          - { name: debian, image: 'debian:12', kind: deb }
+          - { name: ubuntu, image: 'ubuntu:24.04', kind: deb }
+          - { name: fedora, image: 'fedora:latest', kind: rpm }
+    container: ${{ matrix.image }}
+    steps:
+      - name: Get a screen to draw on
+        run: |
+          case ${{ matrix.kind }} in
+            pkg.tar.zst) pacman -Syu --noconfirm --needed gtk3 xorg-server-xvfb imagemagick mesa ttf-dejavu tar ;;
+            deb) apt-get update -q; DEBIAN_FRONTEND=noninteractive apt-get install -yq xvfb imagemagick libgl1-mesa-dri libegl1 'libgtk-3-0*' fonts-dejavu-core ;;
+            rpm) dnf install -yq xorg-x11-server-Xvfb ImageMagick mesa-dri-drivers mesa-libEGL gtk3 dejavu-sans-fonts tar procps-ng ;;
+          esac
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: hoshi-linux, path: dist }
+      - uses: actions/download-artifact@v4
+        with: { name: check-video }
+      # First the AppImage, while the mpv of the system is not there.
+      - name: Try the AppImage
+        run: |
+          chmod +x dist/*.AppImage
+          HOSHI_CHECK_VIDEO=$PWD/check.mp4 bash packaging/linux/try.sh appimage.png dist/*.AppImage --appimage-extract-and-run
+      - name: Install and try the package
+        run: |
+          case ${{ matrix.kind }} in
+            pkg.tar.zst) pacman -U --noconfirm dist/*.pkg.tar.zst ;;
+            deb) apt-get install -yq ./dist/*.deb ;;
+            rpm) dnf install -yq ./dist/*.rpm ;;
+          esac
+          HOSHI_CHECK_VIDEO=$PWD/check.mp4 bash packaging/linux/try.sh package.png hoshi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'picture-${{ matrix.name }}', path: '*.png' }
+
+  windows:
+    needs: video
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: flutter pub get --enforce-lockfile
+      - name: Get Inno Setup, if it is not there
+        run: if (-not (Test-Path "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe")) { choco install innosetup --no-progress -y }
+      - run: tools/build_windows.ps1
+      - uses: actions/upload-artifact@v4
+        with: { name: hoshi-windows, path: dist/hoshi-*, if-no-files-found: error }
+      - uses: actions/download-artifact@v4
+        with: { name: check-video }
+      - name: Install and try it
+        run: |
+          $env:HOSHI_CHECK_VIDEO = "$PWD\check.mp4"
+          $setup = (Get-ChildItem dist/*-setup.exe).FullName
+          Start-Process -Wait $setup '/VERYSILENT', '/SUPPRESSMSGBOXES'
+          Expand-Archive (Get-ChildItem dist/*-portable.zip).FullName portable
+          packaging/windows/try.ps1 "$env:LOCALAPPDATA\Programs\Hoshi\hoshi.exe" installed.png
+          packaging/windows/try.ps1 "$PWD\portable\Hoshi\hoshi.exe" portable.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: picture-windows, path: '*.png' }
+
+  macos:
+    needs: video
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: flutter pub get --enforce-lockfile
+      - run: tools/build_macos.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: hoshi-macos, path: dist/hoshi-*, if-no-files-found: error }
+      - uses: actions/download-artifact@v4
+        with: { name: check-video }
+      - name: Open and try it
+        run: packaging/macos/try.sh dist/*.dmg check.mp4 mac.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: picture-macos, path: '*.png' }

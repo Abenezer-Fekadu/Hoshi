@@ -19,6 +19,13 @@ apply_standard_settings(${BINARY_NAME})
 # Add preprocessor definitions for the application ID.
 add_definitions(-DAPPLICATION_ID="${APPLICATION_ID}")
 
+# Flutter's library offers the functions that carry C++ errors to whoever
+# handles them, but not all of them. Mixed with the system's, no error is ever
+# handled and the app ends instead, for example without a keyring. The first
+# library that has them wins, so this comes before Flutter's.
+target_link_options(${BINARY_NAME} PRIVATE
+  "-Wl,--push-state,--no-as-needed" "-l:libgcc_s.so.1" "-Wl,--pop-state")
+
 # Add dependency libraries. Add any application-specific dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter)
 target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::GTK)

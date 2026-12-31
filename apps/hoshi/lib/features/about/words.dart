@@ -132,8 +132,10 @@ const privacyPolicy = <Part>[
         'Your history, saved titles, categories, notes, settings, downloads, '
         'backups and the log. Sign-ins and the PIN are in the keychain or '
         'keystore of the device; of the PIN only something that it cannot be '
-        'read back from. Removing Hoshi deletes this, except for downloads '
-        'and files you put in a shared folder.',
+        'read back from. On a Linux without a keyring, they are in a file that '
+        'only you can open. On a phone, removing Hoshi deletes all this, '
+        'except for downloads and files you put in a shared folder. On a '
+        'computer it stays, in case you come back.',
   ),
   (
     title: 'AniList and MyAnimeList',

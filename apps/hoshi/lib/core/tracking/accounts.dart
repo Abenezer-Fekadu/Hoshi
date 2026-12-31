@@ -1,15 +1,18 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:source_api/source_api.dart' show RemoteFile;
 import 'package:tracker_api/tracker_api.dart';
 
 import '../preferences/preferences.dart';
 import '../providers.dart';
 import 'favourites.dart';
+import 'linux_secrets.dart';
 import 'progress_sync.dart';
 
 /// Given when building the app: `--dart-define=ANILIST_CLIENT_ID=1234`. It
@@ -132,9 +135,14 @@ class DeviceSecretStore implements SecretStore {
       : _storage.write(key: key, value: value);
 }
 
-final secretStoreProvider = Provider<SecretStore>(
-  (ref) => const DeviceSecretStore(),
-);
+SecretStore newSecretStore() => Platform.isLinux
+    ? LinuxSecretStore(
+        keyring: const DeviceSecretStore(),
+        folder: getApplicationSupportDirectory,
+      )
+    : const DeviceSecretStore();
+
+final secretStoreProvider = Provider<SecretStore>((ref) => newSecretStore());
 
 class SignIn {
   const SignIn(this.credentials, this.account);

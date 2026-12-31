@@ -3,8 +3,14 @@
 Each version's part of this file becomes its release notes, in the app and on
 GitHub. Write for the people who use the app.
 
-## 0.21.1
+## 0.22.0
 
+- **Hoshi for computers.** There are files for Windows, for Macs and for Linux now, beside the ones for
+  Android. The same app, with your lists, extensions, downloads and backups.
+- **Windows:** an installer, or a folder to unpack that needs no installing.
+- **Linux:** an AppImage that runs on most distributions, and packages for Arch and Manjaro, Debian
+  and Ubuntu, and Fedora and openSUSE.
+- **Mac:** one file for Apple and Intel processors.
 - **Smooth colours on large cards and in the player.** On some devices, the shade over a picture ended
   in a hard edge, such as on the cards of Discover on a tablet, or across the whole video while the
   buttons were there.

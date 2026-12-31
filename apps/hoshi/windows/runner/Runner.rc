@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "dev.hoshi" "\0"
-            VALUE "FileDescription", "hoshi" "\0"
+            VALUE "FileDescription", "Hoshi" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "hoshi" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 dev.hoshi. All rights reserved." "\0"
             VALUE "OriginalFilename", "hoshi.exe" "\0"
-            VALUE "ProductName", "hoshi" "\0"
+            VALUE "ProductName", "Hoshi" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

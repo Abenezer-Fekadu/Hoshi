@@ -106,6 +106,64 @@ void main() {
     expect(sizeFor('arm64-v8a', [all[1]]), 9);
   });
 
+  test('finds the file for this kind of computer', () {
+    String? nameFor(String system, {String? about, String? image}) {
+      final ending = fileForComputer(
+        system,
+        environment: {'APPIMAGE': ?image},
+        linux: () => about ?? (throw const FileSystemException()),
+      );
+      if (ending == null) return null;
+      final download = Release.parse({
+        ..._json('v1.2.0'),
+        'assets': [
+          for (final end in [
+            '.apk',
+            '-linux-x86_64.AppImage',
+            '-linux-x86_64.deb',
+            '-linux-x86_64.pkg.tar.zst',
+            '-linux-x86_64.rpm',
+            '-macos.dmg',
+            '-windows-portable.zip',
+            '-windows-setup.exe',
+          ])
+            {
+              'name': 'hoshi-1.2.0$end',
+              'browser_download_url': 'https://example.org/hoshi-1.2.0$end',
+            },
+        ],
+      }, computer: ending)!.download!;
+      return download.pathSegments.last.replaceFirst('hoshi-1.2.0', '');
+    }
+
+    expect(nameFor('android'), isNull);
+    expect(nameFor('ios'), isNull);
+    expect(nameFor('windows'), '-windows-setup.exe');
+    expect(nameFor('macos'), '-macos.dmg');
+    const linux = '-linux-x86_64';
+    expect(nameFor('linux'), '$linux.AppImage');
+    for (final (about, end) in [
+      ('NAME="Arch Linux"\nID=arch\n', 'pkg.tar.zst'),
+      ('ID=manjaro\nID_LIKE=arch\n', 'pkg.tar.zst'),
+      ('ID=ubuntu\nID_LIKE=debian\n', 'deb'),
+      ('ID=linuxmint\nID_LIKE="ubuntu debian"\n', 'deb'),
+      ('ID=fedora\n', 'rpm'),
+      ('ID="opensuse-tumbleweed"\nID_LIKE="opensuse suse"\n', 'rpm'),
+      ('ID=void\nPRETTY_NAME="not arch"\n', 'AppImage'),
+    ]) {
+      expect(nameFor('linux', about: about), '$linux.$end', reason: about);
+      expect(
+        nameFor('linux', about: about, image: '/home/me/Hoshi.AppImage'),
+        '$linux.AppImage',
+      );
+    }
+    expect(
+      Release.parse(_json('v1.2.0'), computer: '.deb')!.download,
+      isNull,
+      reason: 'Earlier versions have none.',
+    );
+  });
+
   test('a package that cannot be checked is not offered', () {
     final json = _json('v1.0.0');
     ((json['assets']! as List).last as Map).remove('digest');

@@ -1,4 +1,5 @@
 import 'dart:ffi' show Abi;
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:pub_semver/pub_semver.dart';
@@ -12,11 +13,13 @@ class Release {
     required this.page,
     this.publishedAt,
     this.package,
+    this.download,
   });
 
   /// Null for anything that is not a finished version of the app.
-  /// [processor] is the kind of processor to find a package for.
-  static Release? parse(Object? json, {String? processor}) {
+  /// [processor] is the kind of processor to find a package for, and
+  /// [computer] the ending of the file for this computer.
+  static Release? parse(Object? json, {String? processor, String? computer}) {
     if (json is! Map || json['draft'] == true || json['prerelease'] == true) {
       return null;
     }
@@ -33,7 +36,26 @@ class Release {
       package: assets is List
           ? _packageFor(assets, processor ?? thisProcessor)
           : null,
+      download: assets is List
+          ? _fileEndingWith(computer ?? _thisComputer, assets)
+          : null,
     );
+  }
+
+  static final _thisComputer = fileForComputer(
+    Platform.operatingSystem,
+    environment: Platform.environment,
+    linux: () => File('/etc/os-release').readAsStringSync(),
+  );
+
+  static Uri? _fileEndingWith(String? ending, List<Object?> assets) {
+    if (ending == null) return null;
+    for (final json in assets) {
+      if (json is Map && '${json['name']}'.endsWith(ending)) {
+        return _httpsUrl(json['browser_download_url']);
+      }
+    }
+    return null;
   }
 
   /// How Android calls the processors that a version has a package of its own
@@ -74,6 +96,46 @@ class Release {
 
   /// The Android package, when this version has one.
   final AppPackage? package;
+
+  /// The file for this computer, when this version has one.
+  final Uri? download;
+}
+
+/// How the name of the file for a computer ends, or null for phones. [linux]
+/// is what the system says about itself in `/etc/os-release`.
+String? fileForComputer(
+  String system, {
+  Map<String, String> environment = const {},
+  String Function()? linux,
+}) {
+  switch (system) {
+    case 'windows':
+      return '-windows-setup.exe';
+    case 'macos':
+      return '-macos.dmg';
+    case 'linux':
+      const everywhere = '.AppImage';
+      // Set by an AppImage: whoever uses one wants the next one.
+      if (environment['APPIMAGE'] != null) return everywhere;
+      final String about;
+      try {
+        about = linux!();
+      } on Object {
+        return everywhere;
+      }
+      final names = RegExp(
+        r'^ID(?:_LIKE)?="?([^"\n]*)',
+        multiLine: true,
+      ).allMatches(about).expand((match) => match[1]!.split(' ')).toSet();
+      if (names.contains('arch')) return '.pkg.tar.zst';
+      if (names.contains('debian') || names.contains('ubuntu')) return '.deb';
+      if (names.any((name) => name == 'fedora' || name.contains('suse'))) {
+        return '.rpm';
+      }
+      return everywhere;
+    default:
+      return null;
+  }
 }
 
 /// An APK to download.

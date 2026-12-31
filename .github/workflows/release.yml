@@ -18,8 +18,13 @@ jobs:
   test:
     if: github.ref_type == 'tag' || github.ref_name == github.event.repository.default_branch
     uses: ./.github/workflows/ci.yml
-  release:
+  desktop:
+    # Windows, Mac and Linux, each tried on the system it is for.
     needs: test
+    uses: ./.github/workflows/desktop.yml
+    secrets: inherit
+  release:
+    needs: [test, desktop]
     runs-on: ubuntu-latest
     env:
       PUBLISH: ${{ github.event_name == 'push' || inputs.publish }}
@@ -86,6 +91,17 @@ jobs:
           name: hoshi-${{ env.VERSION }}
           path: dist/*.apk
           if-no-files-found: error
+      - name: Get the files for computers
+        uses: actions/download-artifact@v4
+        with:
+          pattern: hoshi-{linux,windows,macos}
+          merge-multiple: true
+          path: desktop
+      - name: Check that none is missing
+        run: |
+          for end in linux-x86_64.AppImage linux-x86_64.deb linux-x86_64.pkg.tar.zst linux-x86_64.rpm windows-setup.exe windows-portable.zip macos.dmg; do
+            ls -l "desktop/hoshi-$VERSION-$end"
+          done
       - name: Publish
         if: env.PUBLISH == 'true'
         env:
@@ -99,4 +115,12 @@ jobs:
           gh release upload "v$VERSION" "dist/hoshi-arm64-v8a-$VERSION.apk#Hoshi $VERSION for current phones (64-bit ARM, small)"
           gh release upload "v$VERSION" "dist/hoshi-armeabi-v7a-$VERSION.apk#Hoshi $VERSION for old phones (32-bit ARM, small)"
           gh release upload "v$VERSION" "dist/hoshi-x86_64-$VERSION.apk#Hoshi $VERSION for emulators and Chromebooks (x86_64, small)"
+          add() { gh release upload "v$VERSION" "desktop/hoshi-$VERSION-$1#Hoshi $VERSION for $2"; }
+          add windows-setup.exe "Windows (installer)"
+          add windows-portable.zip "Windows (no installing)"
+          add macos.dmg "Mac"
+          add linux-x86_64.AppImage "Linux, any distribution"
+          add linux-x86_64.pkg.tar.zst "Arch and Manjaro"
+          add linux-x86_64.deb "Debian and Ubuntu"
+          add linux-x86_64.rpm "Fedora and openSUSE"
           gh release edit "v$VERSION" --draft=false --latest
