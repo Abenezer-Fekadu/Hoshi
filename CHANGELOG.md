@@ -3,6 +3,27 @@
 Each version's part of this file becomes its release notes, in the app and on
 GitHub. Write for the people who use the app.
 
+## 0.20.0
+
+- **Back with the gesture of the phone** goes one step. From a title that you opened through *Find
+  manga here*, it went all the way to the list of extensions.
+- **Your Home:** the button beside *Anime* and *Manga* now has three tabs. Sort your lists and leave
+  out what has nothing new or has ended, and choose how many posters are in a row and what is on them.
+- **Search in all extensions, narrowed down:** only the pinned ones, only those with results, or only
+  close matches.
+- **Look before you install:** the globe beside an extension opens its site.
+- **Keep an extension out of title pages** and still look in it directly. Hold it in the list, and
+  switch off *Use on title pages*.
+- **Mixed content** has a label of its own. If an extension does not say who its titles are for, you
+  can set it on its page.
+- **Tap the page you are on again** in the bar at the bottom: go on with the last title in History,
+  search in Discover and Extensions, switch between anime and manga on Home, and incognito mode in
+  Settings.
+- **Incognito mode is hard to miss:** a coloured bar at the top of every page, which ends it with a
+  tap. The player and the reader say it when they open.
+- **A guide** behind the ⓘ button on Extensions, Local sources and several pages of the settings.
+- **Support us:** a page in Settings with what helps Hoshi.
+
 ## 0.19.2
 
 - **Back goes one step.** After a search, a filter or *Show all* among the titles of an extension,

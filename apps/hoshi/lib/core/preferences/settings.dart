@@ -20,6 +20,12 @@ abstract final class Settings {
     PosterSize.medium,
     PosterSize.values,
   );
+
+  /// How many posters are next to each other in a grid. 0 is for as many as
+  /// fit at that size.
+  static const posterColumns = NumberSetting('poster.columns', 0, [
+    ...[0, 2, 3, 4, 5, 6],
+  ]);
   static const reduceMotion = Toggle('reduceMotion', false);
 
   /// The effects that ask most of a device, each on its own.
@@ -47,6 +53,9 @@ abstract final class Settings {
   // Navigation
   static const dockLabel = Toggle('dock.label', true);
   static const dockHides = Toggle('dock.hides', true);
+
+  /// Whether the button of the page that is open does something more.
+  static const dockAgain = Toggle('dock.again', true);
 
   // Haptics
   static const haptics = Choice(
@@ -87,6 +96,11 @@ abstract final class Settings {
     ListOrder.values,
   );
   static const showCountUp = Toggle('showCountUp', true);
+  static const homeCounts = Toggle('home.counts', true);
+
+  /// What the lists of the tracker leave out; see `list_order.dart`.
+  static const homeOnlyNew = Toggle('home.onlyNew', false);
+  static const homeOnlyOngoing = Toggle('home.onlyOngoing', false);
 
   /// What sliding an episode or chapter to either side does.
   static const swipeRight = Choice(
@@ -119,6 +133,11 @@ abstract final class Settings {
     SearchLook.values,
   );
   static const searchHidesMine = Toggle('search.hideMine', false);
+
+  /// For searching in all extensions: only the pinned ones, and only those
+  /// that found something.
+  static const searchPinned = Toggle('search.pinned', false);
+  static const searchFound = Toggle('search.found', true);
 
   /// See `search_memory.dart`.
   /// The parts of a title's page that are not as they begin, opened or closed.
@@ -179,6 +198,15 @@ abstract final class Settings {
 
   /// Ids of those that leave no trace. See `AppPreferences.isPrivate`.
   static const privateExtensions = TextSetting('extensions.private');
+
+  /// Ids of those that the pages of titles leave out. They are only for
+  /// looking in directly.
+  static const directExtensions = TextSetting('extensions.direct');
+
+  /// Who the titles of an extension are for, as the person says: the name of a
+  /// `ContentRating`. Counts when the extension does not say.
+  static TextSetting contentOf(String extension) =>
+      TextSetting('extensions.content.$extension');
 
   /// Ids of those that come before the others.
   static const pinnedExtensions = TextSetting('extensions.pinned');

@@ -9,6 +9,7 @@ import '../../../core/tracking/progress_sync.dart';
 import '../../../core/widgets/floating.dart';
 import '../../../core/widgets/floating_sheet.dart';
 import '../../../core/widgets/message_view.dart';
+import '../../about/help.dart';
 import '../../accounts/account_avatar.dart';
 import '../../accounts/sign_in_sheet.dart';
 import '../../home/arrange_sheet.dart';
@@ -25,6 +26,7 @@ class TrackingPage extends ConsumerWidget {
     final incognito = ref.setting(Settings.incognito);
     return SettingsScaffold(
       title: 'Tracking',
+      help: HelpTopic.tracking,
       children: [
         SettingsSection(
           'Accounts',

@@ -6,6 +6,7 @@ import '../../../core/privacy/pin.dart';
 import '../../../core/privacy/privacy.dart';
 import '../../../core/widgets/floating.dart';
 import '../../../core/widgets/message_view.dart';
+import '../../about/help.dart';
 import '../../privacy/pin_pad.dart';
 import '../settings_widgets.dart';
 
@@ -23,6 +24,7 @@ class PrivacyPage extends ConsumerWidget {
     final lockWith = ref.setting(Settings.lockWith);
     return SettingsScaffold(
       title: 'Privacy',
+      help: HelpTopic.incognito,
       children: [
         const SettingsSection(
           'Incognito',

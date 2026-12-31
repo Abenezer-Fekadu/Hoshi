@@ -108,13 +108,14 @@ class SourceSetting {
 
 /// Who the titles of an extension are for.
 enum ContentRating {
-  everyone('For everyone'),
-  mixed('Some 18+'),
-  adult('18+');
+  everyone('For everyone', 'For everyone'),
+  mixed('Mixed', 'Mixed: most for everyone, some 18+'),
+  adult('18+', 'Only for adults');
 
-  const ContentRating(this.label);
+  const ContentRating(this.label, this.description);
 
   final String label;
+  final String description;
 }
 
 /// How well an extension works, as the people who make it say themselves.
@@ -145,6 +146,7 @@ class SourceManifest {
     required this.hosts,
     this.description,
     this.author,
+    this.website,
     this.icon,
     this.image,
     this.imageUrl,
@@ -204,6 +206,10 @@ class SourceManifest {
       hosts: json.strings('hosts').map((h) => h.toLowerCase()).toList(),
       description: json.stringOrNull('description'),
       author: json.stringOrNull('author'),
+      website: switch (Uri.tryParse(json.stringOrNull('website') ?? '')) {
+        final url? when url.isScheme('https') && url.host.isNotEmpty => url,
+        _ => null,
+      },
       icon: json.stringOrNull('icon'),
       image: image,
       imageUrl: image == null
@@ -248,6 +254,9 @@ class SourceManifest {
   final String? description;
   final String? author;
 
+  /// The site for people, when that is not the first of [hosts].
+  final Uri? website;
+
   /// A single character shown on the extension's badge if it has no [image].
   final String? icon;
 
@@ -261,6 +270,23 @@ class SourceManifest {
 
   /// Who the titles are for. Null when the extension does not say.
   final ContentRating? rating;
+
+  /// The page to look at before installing it: what it names itself, or the
+  /// first site that it contacts. Null for those without one of their own.
+  Uri? get site {
+    if (website != null) return website;
+    final sites = [
+      for (final host in hosts)
+        if (host.replaceFirst('*.', '') case final site
+            when site.contains('.') && !RegExp(r'^[\d.]+$').hasMatch(site))
+          site,
+    ];
+    final helper = RegExp(r'^(api|cdn|img|images?|static|media)\d*\.');
+    final site =
+        sites.where((site) => !helper.hasMatch(site)).firstOrNull ??
+        sites.firstOrNull;
+    return site == null ? null : Uri.https(site);
+  }
 
   /// The app shows those only to people who want them.
   bool get isAdult => rating == ContentRating.adult;

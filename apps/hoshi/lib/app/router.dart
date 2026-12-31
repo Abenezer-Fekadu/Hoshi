@@ -242,8 +242,11 @@ final routerProvider = Provider<GoRouter>((ref) {
           _branch(Routes.extensions, const ExtensionsPage(), [
             GoRoute(
               path: ':id',
-              builder: (context, state) =>
-                  ExtensionPage(id: state.pathParameters['id']!),
+              // With Android's own transition, its back gesture would close
+              // this page even from under the pages on top of it, and those
+              // with it.
+              pageBuilder: (context, state) =>
+                  _page(state, ExtensionPage(id: state.pathParameters['id']!)),
             ),
           ]),
           _branch(Routes.settings, const SettingsPage(), [

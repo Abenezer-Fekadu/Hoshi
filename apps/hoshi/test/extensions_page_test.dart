@@ -120,7 +120,7 @@ void main() {
     expect(find.text('Installed 2'), findsOneWidget);
     expect(find.text('Needs update 1'), findsOneWidget);
     expect(find.text('Not installed 2'), findsOneWidget);
-    expect(find.text('Some 18+'), findsOneWidget);
+    expect(find.text('Mixed'), findsOneWidget);
     expect(find.text('GROWN'), findsNothing);
 
     await tester.tap(find.text('Needs update 1'));

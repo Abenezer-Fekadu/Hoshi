@@ -7,6 +7,7 @@ import '../../../core/sources/extension_service.dart';
 import '../../../core/sources/source_providers.dart';
 import '../../../core/sources/video_choice.dart';
 import '../../../core/widgets/floating_sheet.dart';
+import '../../about/help.dart';
 import '../server_order.dart';
 import '../settings_widgets.dart';
 
@@ -25,6 +26,7 @@ class ServersPage extends ConsumerWidget {
     final lookup = ref.setting(Settings.nameLookup);
     return SettingsScaffold(
       title: 'Servers',
+      help: HelpTopic.servers,
       children: [
         SettingsSection(
           'Servers',

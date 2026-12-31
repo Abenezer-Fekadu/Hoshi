@@ -45,7 +45,7 @@ class SourceBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final sources = ref.watch(sourcesForProvider(media.type));
+    final sources = ref.watch(titleSourcesProvider(media.type));
     final installed = sources.value;
     if (installed == null) return const SizedBox();
     final source = installed.where((s) => s.id == sourceId).firstOrNull;
@@ -54,8 +54,12 @@ class SourceBar extends ConsumerWidget {
         icon: Icons.extension_rounded,
         title: 'No ${media.type.name} extension yet',
         message:
-            'AniList knows about titles. An extension brings the '
-            '${media.type == MediaType.anime ? 'episodes' : 'chapters'}.',
+            (ref.watch(sourcesForProvider(media.type)).value ?? const [])
+                .isNotEmpty
+            ? 'The ones you have are left out of title pages. You can change '
+                  'that on the page of each.'
+            : 'AniList knows about titles. An extension brings the '
+                  '${media.type == MediaType.anime ? 'episodes' : 'chapters'}.',
         action: FilledButton(
           onPressed: () => context.go(Routes.extensions),
           child: const Text('Get extensions'),

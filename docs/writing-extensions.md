@@ -256,6 +256,8 @@ read it. There is no `fetch`, `document` or `window`.
   the repository, so they need no new `version`. Remove them when it works again. The app
   itself adds "Needs update", "Needs newer Hoshi" and, for one that its repository dropped,
   "Obsolete".
+- `website` is the page that people can look at before they install it. Without one, the app opens
+  the first of `hosts`. It has to begin with `https://`.
 - `content` says who the titles are for: `"everyone"`, `"mixed"` when some are 18+, or
   `"adult"`. Only people who ask for the last kind see it. Add `"adult": true` to it for
   versions of Hoshi before 0.14.

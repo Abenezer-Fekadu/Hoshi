@@ -102,14 +102,7 @@ class ExtensionSwitches extends ConsumerWidget {
         title: Text(title),
         subtitle: Text(note),
         value: ids.contains(id),
-        onChanged: (on) => ref.change(
-          setting,
-          [
-            for (final other in ids)
-              if (other != id) other,
-            if (on) id,
-          ].join(','),
-        ),
+        onChanged: (on) => _put(ref, setting, id, on),
       );
     }
 
@@ -132,6 +125,16 @@ class ExtensionSwitches extends ConsumerWidget {
           'Pin to the top',
           'Listed and asked before the others',
         ),
+        SwitchListTile(
+          secondary: const Icon(Icons.playlist_add_check_rounded),
+          title: const Text('Use on title pages'),
+          subtitle: const Text(
+            'Offered and asked for episodes and chapters. Off, you can still '
+            'look in it directly',
+          ),
+          value: !idsIn(ref.setting(Settings.directExtensions)).contains(id),
+          onChanged: (on) => _put(ref, Settings.directExtensions, id, !on),
+        ),
         member(
           Settings.privateExtensions,
           Icons.visibility_off_rounded,
@@ -145,6 +148,17 @@ class ExtensionSwitches extends ConsumerWidget {
     );
   }
 }
+
+/// Puts [id] into the list that [setting] keeps, or takes it out.
+void _put(WidgetRef ref, TextSetting setting, String id, bool inside) =>
+    ref.change(
+      setting,
+      [
+        for (final other in idsIn(ref.read(preferencesProvider).get(setting)))
+          if (other != id) other,
+        if (inside) id,
+      ].join(','),
+    );
 
 class _ClearCache extends ConsumerStatefulWidget {
   const _ClearCache(this.extension);

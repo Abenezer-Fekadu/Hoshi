@@ -12,9 +12,12 @@ import 'package:hoshi/core/providers.dart';
 import 'package:hoshi/core/sources/source_providers.dart';
 import 'package:hoshi/core/tracking/accounts.dart';
 import 'package:hoshi/core/tracking/sign_in_return.dart';
+import 'package:hoshi/features/browse/browse_page.dart';
+import 'package:hoshi/features/extensions/extension_page.dart';
 import 'package:hoshi/features/history/history_page.dart';
 import 'package:hoshi/features/home/home_page.dart';
 import 'package:hoshi/features/lists/list_picker.dart';
+import 'package:hoshi/features/statistics/statistics_page.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart';
 
@@ -100,6 +103,94 @@ void main() {
     expect(left, 0);
     await back();
     expect(left, 1);
+  });
+
+  testWidgets('the back gesture closes only the page on top', (tester) async {
+    final container = await open(tester);
+    final router = container.read(routerProvider)..go(Routes.extension('moon'));
+    await tester.pumpAndSettle();
+    router.push(Routes.findIn('moon')).ignore();
+    await tester.pumpAndSettle();
+    router.push(Routes.statistics).ignore();
+    await tester.pumpAndSettle();
+
+    // As Android 14 and later tell it.
+    Future<void> send(String method, [Object? arguments]) async {
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        'flutter/backgesture',
+        const StandardMethodCodec().encodeMethodCall(
+          MethodCall(method, arguments),
+        ),
+        (_) {},
+      );
+      await tester.pump();
+    }
+
+    Future<void> back() async {
+      final at = {
+        'touchOffset': [5.0, 300.0],
+        'progress': 0.0,
+        'swipeEdge': 0,
+      };
+      await send('startBackGesture', at);
+      await send('updateBackGestureProgress', {...at, 'progress': .5});
+      await send('commitBackGesture');
+      await tester.pumpAndSettle();
+    }
+
+    await back();
+    expect(find.byType(StatisticsPage), findsNothing);
+    expect(find.byType(BrowsePage), findsOneWidget);
+    await back();
+    expect(find.byType(BrowsePage), findsNothing);
+    expect(find.byType(ExtensionPage).hitTestable(), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('the button of the open page does something more', (
+    tester,
+  ) async {
+    final container = await open(tester);
+    MediaType type() =>
+        container.read(preferencesProvider).get(Settings.mediaType);
+    Future<void> tap(String page) async {
+      await tester.tap(find.bySemanticsLabel(RegExp('^$page')).last);
+      await tester.pumpAndSettle();
+    }
+
+    final before = type();
+    await tap('Home');
+    expect(type(), isNot(before));
+
+    // Straight after coming here it does nothing.
+    await tap('Settings');
+    await tap('Settings');
+    expect(container.read(preferencesProvider).get(Settings.incognito), false);
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 750)),
+    );
+    await tap('Settings');
+    expect(container.read(preferencesProvider).get(Settings.incognito), true);
+    expect(find.text('Incognito mode'), findsOneWidget);
+    await tester.tap(find.text('Turn off'));
+    await tester.pumpAndSettle();
+    expect(container.read(preferencesProvider).get(Settings.incognito), false);
+    expect(find.text('Incognito mode'), findsNothing);
+
+    // From further down it leads to the top first.
+    await tester.drag(
+      find.byType(SingleChildScrollView).hitTestable().first,
+      const Offset(0, -400),
+    );
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find.byType(SingleChildScrollView).hitTestable().first,
+      const Offset(0, 60),
+    );
+    await tester.pumpAndSettle();
+    await tap('Settings');
+    expect(container.read(preferencesProvider).get(Settings.incognito), false);
+    await tap('Settings');
+    expect(container.read(preferencesProvider).get(Settings.incognito), true);
   });
 
   testWidgets('a title of an extension can be put in a list of its own', (

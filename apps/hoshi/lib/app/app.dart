@@ -8,6 +8,7 @@ import '../core/net/names.dart';
 import '../core/preferences/preferences.dart';
 import '../features/privacy/lock_gate.dart';
 import 'card_style.dart';
+import 'incognito_bar.dart';
 import 'router.dart';
 import 'theme.dart';
 
@@ -89,7 +90,7 @@ class HoshiApp extends ConsumerWidget {
               ? null
               : _LargerText(MediaQuery.textScalerOf(context), textSize),
         ),
-        child: LockGate(child: child!),
+        child: LockGate(child: IncognitoBar(child: child!)),
       ),
       scrollBehavior: const _ScrollBehavior(),
     );

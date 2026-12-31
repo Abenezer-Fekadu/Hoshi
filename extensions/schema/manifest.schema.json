@@ -159,6 +159,11 @@
       "type": "boolean",
       "description": "The same as \"content\": \"adult\", for versions of Hoshi before 0.14."
     },
+    "website": {
+      "type": "string",
+      "pattern": "^https://",
+      "description": "The page people can look at before they install it. Without one, the app opens the first of \"hosts\"."
+    },
     "status": {
       "enum": ["working", "outdated", "broken", "obsolete"],
       "description": "How well it works. People see it as a label. \"outdated\": the site changed, and something does not work until the next version. \"broken\": it does not work. \"obsolete\": nobody works on it any more."

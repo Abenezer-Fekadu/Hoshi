@@ -7,6 +7,7 @@ import '../settings/settings_widgets.dart';
 import 'words.dart';
 
 enum AboutTopic {
+  support('Support us', Icons.favorite_rounded),
   developer('Developer', Icons.code_rounded),
   questions('Questions and answers', Icons.help_rounded),
   privacy('Privacy policy', Icons.shield_rounded),
@@ -27,6 +28,7 @@ class WordsPage extends StatelessWidget {
   Widget build(BuildContext context) => SettingsScaffold(
     title: topic.title,
     children: switch (topic) {
+      AboutTopic.support => _support(context),
       AboutTopic.developer => _developer(context),
       AboutTopic.questions => [const _Questions()],
       AboutTopic.privacy => _parts(context, privacyPolicy),
@@ -69,10 +71,88 @@ class WordsPage extends StatelessWidget {
     ];
   }
 
+  static void _open(String address) => launchUrl(
+    Uri.parse(address),
+    mode: LaunchMode.externalApplication,
+  ).ignore();
+
+  List<Widget> _support(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return [
+      const SizedBox(height: 8),
+      Entrance(
+        child: Container(
+          width: 92,
+          height: 92,
+          decoration: BoxDecoration(
+            color: colors.primaryContainer,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            Icons.favorite_rounded,
+            size: 44,
+            color: colors.onPrimaryContainer,
+          ),
+        ),
+      ),
+      const SizedBox(height: 16),
+      Text('Thank you for being here', style: theme.textTheme.headlineSmall),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(32, 6, 32, 0),
+        child: Text(
+          'Hoshi is free, has no ads and learns nothing about you. It is made '
+          'in spare time, and grows with the people who use it.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: colors.onSurfaceVariant),
+        ),
+      ),
+      SettingsSection('Help without money', [
+        for (final (title, note, address) in const [
+          (
+            'Give it a star',
+            'Helps others to find Hoshi at GitHub',
+            sourceCode,
+          ),
+          (
+            'Tell us what is wrong',
+            'A good report is worth a lot',
+            '$sourceCode/issues',
+          ),
+          (
+            'Write an extension',
+            'For a site that lets apps use what it has',
+            '$sourceCode/blob/main/docs/writing-extensions.md',
+          ),
+        ])
+          LinkRow(
+            title,
+            subtitle: note,
+            icon: Icons.open_in_new_rounded,
+            onTap: () => _open(address),
+          ),
+      ]),
+      SettingsSection('Support us with money', [
+        if (supportLinks.isEmpty)
+          const ListTile(
+            leading: Icon(Icons.hourglass_empty_rounded),
+            title: Text('Nothing here yet'),
+            subtitle: Text('Ways to do that may come later'),
+          )
+        else
+          for (final (:title, :address) in supportLinks)
+            LinkRow(
+              title,
+              icon: Icons.open_in_new_rounded,
+              onTap: () => _open(address),
+            ),
+      ]),
+    ];
+  }
+
   List<Widget> _developer(BuildContext context) {
     final theme = Theme.of(context);
-    void open(String address) =>
-        launchUrl(Uri.parse(address), mode: LaunchMode.externalApplication);
+    const open = _open;
     return [
       const SizedBox(height: 8),
       CircleAvatar(

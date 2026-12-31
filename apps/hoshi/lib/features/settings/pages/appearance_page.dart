@@ -52,14 +52,7 @@ class AppearancePage extends ConsumerWidget {
         const SectionTitle('Cards'),
         const CardPreview(),
         SettingsSection(null, [
-          PictureChoice(
-            options: PosterStyle.values,
-            value: ref.setting(Settings.posterStyle),
-            label: (style) => style.label,
-            description: (style) => style.description,
-            picture: _posterPicture,
-            onChanged: (style) => ref.change(Settings.posterStyle, style),
-          ),
+          const PosterStyleChoice(),
           PillRow(Settings.posterSize, 'Size', {
             for (final size in PosterSize.values) size: size.label,
           }),
@@ -99,6 +92,14 @@ class AppearancePage extends ConsumerWidget {
             Settings.dockHides,
             'Hide the bar while scrolling down',
           ),
+          const ToggleRow(
+            Settings.dockAgain,
+            'Shortcuts in the bar',
+            subtitle:
+                'Tap the page you are on again: the last title in History, the '
+                'search in Discover and Extensions, anime or manga on Home, '
+                'incognito mode in Settings',
+          ),
         ]),
         SettingsSection(
           'Movement',
@@ -127,6 +128,21 @@ class AppearancePage extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// Where the name of a title is on its poster.
+class PosterStyleChoice extends ConsumerWidget {
+  const PosterStyleChoice({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => PictureChoice(
+    options: PosterStyle.values,
+    value: ref.setting(Settings.posterStyle),
+    label: (style) => style.label,
+    description: (style) => style.description,
+    picture: _posterPicture,
+    onChanged: (style) => ref.change(Settings.posterStyle, style),
+  );
 }
 
 /// A poster in outline: where its title is.

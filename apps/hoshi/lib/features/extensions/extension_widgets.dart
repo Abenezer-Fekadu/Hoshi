@@ -7,10 +7,12 @@ import 'package:source_api/source_api.dart';
 import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../core/local/local_source.dart';
+import '../../core/preferences/preferences.dart';
 import '../../core/sources/extension_service.dart';
 import '../../core/widgets/floating_sheet.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/remote_image.dart';
+import '../web/web_page.dart' show openWebPage;
 import 'extension_providers.dart';
 import 'extension_standing.dart';
 import 'language_sheet.dart';
@@ -162,6 +164,8 @@ class ExtensionTile extends StatelessWidget {
     this.onTap,
     this.dimmed = false,
     this.isPrivate = false,
+    this.isDirect = false,
+    this.rating,
     this.isPinned = false,
     this.newVersion,
     this.standing,
@@ -179,6 +183,12 @@ class ExtensionTile extends StatelessWidget {
 
   /// Whether it leaves no trace.
   final bool isPrivate;
+
+  /// Whether the pages of titles leave it out.
+  final bool isDirect;
+
+  /// What the person said about its titles. The extension comes first.
+  final ContentRating? rating;
   final bool isPinned;
 
   /// The version of an update that waits.
@@ -206,7 +216,7 @@ class ExtensionTile extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            if (manifest.rating case final rating?
+            if (manifest.rating ?? rating case final rating?
                 when rating != ContentRating.everyone)
               RatingMark(rating),
             if (isPinned)
@@ -237,7 +247,10 @@ class ExtensionTile extends StatelessWidget {
               if (standing case final standing?) StandingMark(standing),
               Text(
                 [
-                  if (dimmed) 'Switched off',
+                  if (dimmed)
+                    'Switched off'
+                  else if (isDirect)
+                    'Not on title pages',
                   language == null
                       ? languagesLabel(manifest)
                       : languageName(language!),
@@ -287,6 +300,10 @@ class VersionMark extends StatelessWidget {
   }
 }
 
+/// Who the titles of an extension are for, as the person said.
+ContentRating? ratingSaid(WidgetRef ref, String id) =>
+    ContentRating.values.asNameMap()[ref.setting(Settings.contentOf(id))];
+
 /// Says that an extension has titles for adults.
 class RatingMark extends StatelessWidget {
   const RatingMark(this.rating, {super.key});
@@ -316,9 +333,20 @@ class RatingMark extends StatelessWidget {
 
 /// What is worth knowing about an extension, a line each.
 class ExtensionFacts extends StatelessWidget {
-  const ExtensionFacts(this.manifest, {super.key, this.repository});
+  const ExtensionFacts(
+    this.manifest, {
+    super.key,
+    this.repository,
+    this.rating,
+    this.onRate,
+  });
 
   final SourceManifest manifest;
+
+  /// What the person said about its titles, and how they can say it. Only for
+  /// an extension that says nothing itself.
+  final ContentRating? rating;
+  final VoidCallback? onRate;
 
   /// Where it came from.
   final String? repository;
@@ -328,7 +356,10 @@ class ExtensionFacts extends StatelessWidget {
     final theme = Theme.of(context);
     final facts = [
       ('Has', typesLabel(manifest)),
-      ('Content', manifest.rating?.label ?? 'It does not say'),
+      (
+        'Content',
+        (manifest.rating ?? rating)?.description ?? 'It does not say',
+      ),
       (
         manifest.languages.length > 1 ? 'Languages' : 'Language',
         switch (manifest.languages) {
@@ -360,11 +391,44 @@ class ExtensionFacts extends StatelessWidget {
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
+              if (name == 'Content' && manifest.rating == null)
+                if (onRate case final onRate?)
+                  InkWell(
+                    onTap: onRate,
+                    borderRadius: BorderRadius.circular(8),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Text(
+                        rating == null ? 'Set it' : 'Change',
+                        style: TextStyle(
+                          color: theme.colorScheme.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
             ],
           ),
       ],
     );
   }
+}
+
+/// Shows the site of an extension, to see what it has before installing it.
+class SiteButton extends StatelessWidget {
+  const SiteButton(this.manifest, {super.key});
+
+  final SourceManifest manifest;
+
+  @override
+  Widget build(BuildContext context) => switch (manifest.site) {
+    final site? => IconButton(
+      tooltip: 'Look at the site of ${manifest.name}',
+      icon: const Icon(Icons.public_rounded),
+      onPressed: () => openWebPage(context, site),
+    ),
+    null => const SizedBox.shrink(),
+  };
 }
 
 /// Asks before installing an extension, and shows progress in place.

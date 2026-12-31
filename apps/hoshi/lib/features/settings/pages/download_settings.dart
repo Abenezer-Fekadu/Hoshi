@@ -7,6 +7,7 @@ import '../../../core/downloads/download_notifier.dart';
 import '../../../core/downloads/downloads.dart';
 import '../../../core/format.dart';
 import '../../../core/preferences/preferences.dart';
+import '../../about/help.dart';
 import '../../downloads/download_place.dart';
 import '../settings_widgets.dart';
 
@@ -19,6 +20,7 @@ class DownloadSettingsPage extends ConsumerWidget {
     final bytes = items.fold(0, (sum, item) => sum + item.row.bytes);
     return SettingsScaffold(
       title: 'Downloads',
+      help: HelpTopic.downloads,
       children: [
         SettingsSection(null, [
           LinkRow(

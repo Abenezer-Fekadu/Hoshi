@@ -54,6 +54,10 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
   /// there. Null when it was chosen another way.
   String? _fromAll;
 
+  /// Shows only titles that have all of the words. Not kept, as what is
+  /// missing would be a riddle the next time.
+  var _onlyClose = false;
+
   /// What was chosen for each source, whose filters are its own.
   final _filters = <(String?, MediaType), FilterChoices>{};
 
@@ -210,6 +214,14 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
     final searching = _query.isNotEmpty || !choices.isEmpty;
     final one = sources.where((s) => s.id == selected).firstOrNull;
     final isSettable = one != null && hasSettings(one.manifest);
+    final pins = idsIn(ref.setting(Settings.pinnedExtensions));
+    final pinned = [
+      for (final source in sources)
+        if (pins.contains(source.id)) source,
+    ];
+    final onlyPinned = pinned.isNotEmpty && ref.setting(Settings.searchPinned);
+    final onlyFound = ref.setting(Settings.searchFound);
+    final asked = onlyPinned ? pinned : sources;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -225,7 +237,8 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
                 hintText: selected == null
-                    ? 'Find ${type.name} in ${sources.length} extensions'
+                    ? 'Find ${type.name} in ${asked.length} '
+                          '${asked.length == 1 ? 'extension' : 'extensions'}'
                     : 'Find ${type.name} in '
                           '${sources.firstWhere((s) => s.id == selected).manifest.name}',
                 prefixIcon: const Icon(Icons.travel_explore_rounded),
@@ -250,13 +263,52 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
             onSelected: _choose,
             onMore: () => _chooseSource(sources, selected),
           ),
-        if (!searching || filters.isNotEmpty || isSettable)
+        if (!searching || selected == null || filters.isNotEmpty || isSettable)
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.fromLTRB(gutter, 10, gutter, 10),
             child: Row(
               spacing: 8,
               children: [
+                if (selected == null) ...[
+                  _FilterChip(
+                    icon: Icons.push_pin_rounded,
+                    label: pinned.isEmpty
+                        ? 'Pinned'
+                        : 'Pinned ${pinned.length}',
+                    selected: onlyPinned,
+                    onTap: () => pinned.isEmpty
+                        ? showMessage(
+                            context,
+                            'Hold an extension in the list of Extensions to '
+                            'pin it',
+                          )
+                        : ref.change(Settings.searchPinned, true).ignore(),
+                  ),
+                  _FilterChip(
+                    icon: Icons.done_all_rounded,
+                    label: 'All ${sources.length}',
+                    selected: !onlyPinned,
+                    onTap: () =>
+                        ref.change(Settings.searchPinned, false).ignore(),
+                  ),
+                  const SizedBox(height: 24, child: VerticalDivider(width: 8)),
+                  if (searching) ...[
+                    _FilterChip(
+                      icon: Icons.filter_list_rounded,
+                      label: 'Has results',
+                      selected: onlyFound,
+                      onTap: () =>
+                          ref.change(Settings.searchFound, !onlyFound).ignore(),
+                    ),
+                    _FilterChip(
+                      icon: Icons.spellcheck_rounded,
+                      label: 'Close matches',
+                      selected: _onlyClose,
+                      onTap: () => setState(() => _onlyClose = !_onlyClose),
+                    ),
+                  ],
+                ],
                 if (!searching)
                   for (final (listing, label) in [
                     (SourceListing.popular, 'Popular'),
@@ -311,7 +363,7 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
               ],
             ),
           ),
-        if (searching && filters.isEmpty && !isSettable)
+        if (searching && selected != null && filters.isEmpty && !isSettable)
           const SizedBox(height: 10),
         Expanded(
           child: FadeSwitcher(
@@ -319,18 +371,20 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
                 ? _FeedGrid(keyFor(selected), key: ValueKey(keyFor(selected)))
                 : _query.isNotEmpty
                 ? EverywhereView(
-                    (query: _query, type: type),
-                    key: ValueKey((type, _query)),
+                    (query: _query, type: type, pinned: onlyPinned),
+                    key: ValueKey((type, _query, onlyPinned)),
                     onShowAll: _open,
+                    onlyFound: onlyFound,
+                    onlyClose: _onlyClose,
                   )
                 : ListView.builder(
                     key: ValueKey((type, _listing)),
                     padding: EdgeInsets.only(
                       bottom: BottomClearance.of(context),
                     ),
-                    itemCount: sources.length,
+                    itemCount: asked.length,
                     itemBuilder: (_, index) {
-                      final source = sources[index];
+                      final source = asked[index];
                       return _FeedShelf(
                         keyFor(source.id),
                         key: ValueKey(source.id),
@@ -344,6 +398,36 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
       ],
     );
   }
+}
+
+/// Narrows down a search in all extensions.
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => ChoiceChip(
+    avatar: Icon(
+      icon,
+      size: 18,
+      color: selected
+          ? Theme.of(context).chipTheme.checkmarkColor
+          : Theme.of(context).colorScheme.primary,
+    ),
+    label: Text(label),
+    showCheckmark: false,
+    selected: selected,
+    onSelected: (_) => onTap(),
+  );
 }
 
 TitleTile sourceTile(BuildContext context, String sourceId, MediaEntry entry) {

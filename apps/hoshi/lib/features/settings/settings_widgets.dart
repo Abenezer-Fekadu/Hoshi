@@ -8,6 +8,7 @@ import '../../core/preferences/preferences.dart';
 import '../../core/widgets/floating.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/page_header.dart';
+import '../about/help.dart';
 
 /// A page of settings with a way back.
 class SettingsScaffold extends StatelessWidget {
@@ -15,10 +16,14 @@ class SettingsScaffold extends StatelessWidget {
     super.key,
     required this.title,
     required this.children,
+    this.help,
   });
 
   final String title;
   final List<Widget> children;
+
+  /// The part of the guide that says more.
+  final HelpTopic? help;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -26,7 +31,11 @@ class SettingsScaffold extends StatelessWidget {
       child: SingleChildScrollView(
         child: Column(
           children: [
-            PageHeader(title: title, back: true),
+            PageHeader(
+              title: title,
+              back: true,
+              trailing: help == null ? null : HelpButton(help!),
+            ),
             ...children,
             const BottomClearance(),
           ],

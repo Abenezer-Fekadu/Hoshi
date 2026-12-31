@@ -28,6 +28,7 @@ import '../core/tracking/other_lists.dart';
 import '../core/tracking/progress_sync.dart';
 import '../core/tracking/sign_in_return.dart';
 import '../core/updates/updates.dart';
+import '../core/widgets/back_to_top.dart';
 import '../core/widgets/floating_sheet.dart';
 import '../core/widgets/message_view.dart';
 import '../core/widgets/motion.dart';
@@ -198,6 +199,11 @@ class _AppShellState extends ConsumerState<AppShell> {
   /// On phones the dock makes room while the person scrolls down a page.
   bool _onScroll(UserScrollNotification scroll) {
     if (scroll.metrics.axis != Axis.vertical) return false;
+    if (scroll.context case final list?) {
+      if (Scrollable.maybeOf(list) case final list?) {
+        _lists[widget.shell.currentIndex] = list;
+      }
+    }
     final tucked = switch (scroll.direction) {
       ScrollDirection.reverse =>
         !isWide(context) &&
@@ -223,11 +229,99 @@ class _AppShellState extends ConsumerState<AppShell> {
   void _select(int index) {
     Haptics.choose();
     setState(() => _tucked = false);
-    // Choosing the current tab again returns to its first screen.
-    widget.shell.goBranch(
-      index,
-      initialLocation: index == widget.shell.currentIndex,
-    );
+    if (index != widget.shell.currentIndex) {
+      _arrivedAt = DateTime.now();
+      widget.shell.goBranch(index);
+      return;
+    }
+    // Choosing the current one again goes back step by step: to its first
+    // screen, to the top of that, and then it does something of its own.
+    final at = _router.routerDelegate.currentConfiguration.uri.path;
+    if (at != _pages[index].location) {
+      widget.shell.goBranch(index, initialLocation: true);
+      return;
+    }
+    if (_lists[index] case final list?
+        when list.mounted && list.position.pixels > 8) {
+      goToTop(context, list.position);
+      return;
+    }
+    final arrived = _arrivedAt;
+    // Two quick taps are only somebody in a hurry to get here.
+    final hurried =
+        arrived != null &&
+        DateTime.now().difference(arrived) < const Duration(milliseconds: 700);
+    if (hurried || !ref.read(preferencesProvider).get(Settings.dockAgain)) {
+      return;
+    }
+    _pages[index].again();
+  }
+
+  DateTime? _arrivedAt;
+
+  /// What was scrolled last on each of the main screens.
+  final _lists = <int, ScrollableState>{};
+
+  /// The main screens, in the same order as the branches in `router.dart`, and
+  /// what their button does when there is nowhere left to go back to.
+  late final _pages = <({String location, String words, VoidCallback again})>[
+    (
+      location: Routes.home,
+      words: 'switch between anime and manga',
+      again: () {
+        final type = ref.read(preferencesProvider).get(Settings.mediaType);
+        ref
+            .change(
+              Settings.mediaType,
+              MediaType.values.firstWhere((other) => other != type),
+            )
+            .ignore();
+      },
+    ),
+    (
+      location: Routes.discover,
+      words: 'search',
+      again: () => context.push(Routes.search()).ignore(),
+    ),
+    (
+      location: Routes.history,
+      words: 'go on with the last title',
+      again: _resumeLast,
+    ),
+    (
+      location: Routes.extensions,
+      words: 'look in all extensions',
+      again: () => context.push(Routes.findInside()).ignore(),
+    ),
+    (
+      location: Routes.settings,
+      words: 'switch incognito mode',
+      again: () {
+        final on = !ref.read(preferencesProvider).get(Settings.incognito);
+        ref.change(Settings.incognito, on).ignore();
+        showMessage(context, 'Incognito mode is ${on ? 'on' : 'off'}');
+      },
+    ),
+  ];
+
+  /// Opens what is at the top of the history where it was left.
+  void _resumeLast() {
+    final last = ref.read(historyProvider).value?.firstOrNull;
+    if (last == null) {
+      showMessage(context, 'Nothing opened yet');
+      return;
+    }
+    final HistoryItem(:title, :progress, :catalogId) = last;
+    context
+        .push(
+          !progress.completed
+              ? Routes.unit(title.key, progress.unitId)
+              // What comes next is on its page.
+              : catalogId == null
+              ? Routes.title(title.key)
+              : Routes.media(title.type, catalogId),
+        )
+        .ignore();
   }
 
   /// The back button goes home first, and closes the app only when it is
@@ -301,6 +395,8 @@ class _AppShellState extends ConsumerState<AppShell> {
     final news = ref.watch(settingsNewsProvider);
     final media = MediaQuery.of(context);
     final typing = media.viewInsets.bottom > 0;
+    String? again(int page) =>
+        ref.setting(Settings.dockAgain) ? _pages[page].words : null;
     final hidden = typing || (_tucked && !media.accessibleNavigation);
 
     return PopScope(
@@ -367,16 +463,6 @@ class _AppShellState extends ConsumerState<AppShell> {
                                     }
                                   : null,
                             ),
-                          if (ref.setting(Settings.incognito))
-                            _Pill(
-                              icon: Icons.visibility_off_rounded,
-                              text: 'Incognito',
-                              label: 'Incognito mode is on. Turn it off',
-                              onTap: () {
-                                ref.change(Settings.incognito, false).ignore();
-                                showMessage(context, 'Incognito mode is off');
-                              },
-                            ),
                         ],
                       ),
                       const TvBar(),
@@ -384,28 +470,32 @@ class _AppShellState extends ConsumerState<AppShell> {
                         index: widget.shell.currentIndex,
                         onSelected: _select,
                         showsLabel: ref.setting(Settings.dockLabel),
-                        // In the same order as the branches in `router.dart`.
+                        // In the same order as [_pages].
                         items: [
-                          const DockItem(
+                          DockItem(
                             'Home',
                             Icons.home_outlined,
                             Icons.home_rounded,
+                            again: again(0),
                           ),
-                          const DockItem(
+                          DockItem(
                             'Discover',
                             Icons.explore_outlined,
                             Icons.explore_rounded,
+                            again: again(1),
                           ),
-                          const DockItem(
+                          DockItem(
                             'History',
                             Icons.history_rounded,
                             Icons.history_rounded,
+                            again: again(2),
                           ),
                           DockItem(
                             'Extensions',
                             Icons.extension_outlined,
                             Icons.extension_rounded,
                             badge: updates,
+                            again: again(3),
                           ),
                           DockItem(
                             'Settings',
@@ -415,6 +505,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                             busy: news.busy,
                             progress: news.progress,
                             note: news.words,
+                            again: again(4),
                           ),
                         ],
                       ),

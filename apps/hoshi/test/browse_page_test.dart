@@ -2,10 +2,12 @@ import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hoshi/core/database/database.dart';
+import 'package:hoshi/core/preferences/preferences.dart';
 import 'package:hoshi/core/providers.dart';
 import 'package:hoshi/core/sources/extension_service.dart';
 import 'package:hoshi/core/sources/source_providers.dart';
 import 'package:hoshi/features/browse/browse_page.dart';
+import 'package:hoshi/features/browse/everywhere.dart';
 import 'package:hoshi/features/browse/everywhere_view.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart';
@@ -207,6 +209,45 @@ void main() {
     expect(find.text('two title 1'), findsOneWidget);
     // Nothing is left to undo, so the page itself goes.
     expect(await back(), isFalse);
+  });
+
+  testWidgets('a search in all of them can be narrowed down', (tester) async {
+    tester.view
+      ..physicalSize = const Size(900, 900)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final sources = {
+      for (final id in ['s1', 's7', 's17']) id: FakeSource(id),
+    };
+    await open(tester, sources);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(BrowsePage)),
+    );
+    await container
+        .read(preferencesProvider.notifier)
+        .set(Settings.pinnedExtensions, 's17,s1');
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'owl');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(find.text('Found in 2 of 3 extensions'), findsOneWidget);
+
+    await tester.tap(find.text('Pinned 2'));
+    await tester.pumpAndSettle();
+    expect(find.text('Found in 1 of 2 extensions'), findsOneWidget);
+    expect(sources['s7']!.searches, 1);
+    expect(find.text('Nothing found'), findsNothing);
+
+    await tester.tap(find.text('Has results'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing found'), findsOneWidget);
+  });
+
+  test('a close match has all of the words', () {
+    expect(isClose('night OWL', 'The Owl of the Night!'), isTrue);
+    expect(isClose('one-punch', 'One Punch Man'), isTrue);
+    expect(isClose('night owl', 'Night Train'), isFalse);
+    expect(isClose('ナイト', 'ナイト・トレイン'), isTrue);
   });
 
   testWidgets('without filters there is no button for them', (tester) async {

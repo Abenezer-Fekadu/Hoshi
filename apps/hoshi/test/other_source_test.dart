@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hoshi/core/preferences/preferences.dart';
 import 'package:hoshi/core/sources/extension_service.dart';
 import 'package:hoshi/core/sources/source_providers.dart';
 import 'package:hoshi/core/tracking/source_match.dart';
@@ -19,6 +20,29 @@ InstalledExtension _extension(String id) => InstalledExtension.builtIn(
 );
 
 void main() {
+  test('leaves out those that are only for looking in directly', () async {
+    final container = ProviderContainer(
+      retry: (_, _) => null,
+      overrides: [
+        initialPreferencesProvider.overrideWithValue(
+          const AppPreferences().having(Settings.directExtensions, 'b'),
+        ),
+        sourcesForProvider.overrideWith(
+          (_, _) async => [
+            for (final id in ['a', 'b', 'c']) _extension(id),
+          ],
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final provider = titleSourcesProvider(MediaType.anime);
+    container.listen(provider, (_, _) {});
+    expect(
+      [for (final one in await container.read(provider.future)) one.id],
+      ['a', 'c'],
+    );
+  });
+
   test('asks the others in turn until one has something to open', () async {
     final asked = <String>[];
     final container = ProviderContainer(

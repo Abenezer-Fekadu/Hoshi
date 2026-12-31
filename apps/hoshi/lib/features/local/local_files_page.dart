@@ -17,6 +17,7 @@ import '../../core/widgets/floating_sheet.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/page_header.dart';
 import '../../core/widgets/title_tile.dart';
+import '../about/help.dart';
 import '../lists/list_picker.dart';
 
 /// The anime and manga in the person's own folders.
@@ -53,20 +54,27 @@ class _LocalFilesPageState extends ConsumerState<LocalFilesPage> {
             PageHeader(
               title: 'Local sources',
               back: true,
-              trailing: switch (library.value) {
-                LocalLibrary(folders: [_, ...], :final scanning) =>
-                  TextButton.icon(
-                    onPressed: scanning
-                        ? null
-                        : () => ref
-                              .read(localLibraryProvider.notifier)
-                              .scan()
-                              .ignore(),
-                    icon: const Icon(Icons.refresh_rounded, size: 20),
-                    label: Text(scanning ? 'Scanning…' : 'Scan again'),
-                  ),
-                _ => null,
-              },
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 8,
+                children: [
+                  ?switch (library.value) {
+                    LocalLibrary(folders: [_, ...], :final scanning) =>
+                      TextButton.icon(
+                        onPressed: scanning
+                            ? null
+                            : () => ref
+                                  .read(localLibraryProvider.notifier)
+                                  .scan()
+                                  .ignore(),
+                        icon: const Icon(Icons.refresh_rounded, size: 20),
+                        label: Text(scanning ? 'Scanning…' : 'Scan again'),
+                      ),
+                    _ => null,
+                  },
+                  const HelpButton(HelpTopic.localSources),
+                ],
+              ),
             ),
             Expanded(
               child: AsyncView(

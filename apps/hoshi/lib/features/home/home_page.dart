@@ -132,7 +132,7 @@ class _HomeState extends ConsumerState<_Home> {
 
     final arrange = FloatingIconButton(
       icon: Icons.dashboard_customize_rounded,
-      label: 'Arrange Home',
+      label: 'Change Home',
       onTap: () => showArrangeHome(context),
     );
 
@@ -239,6 +239,7 @@ class _HomeState extends ConsumerState<_Home> {
                   const SliverToBoxAdapter(child: _ListSkeleton())
                 else if (all.isEmpty)
                   SliverToBoxAdapter(child: _emptyList(context, type)),
+                const SliverToBoxAdapter(child: _Filters()),
                 if (ref.setting(Settings.homeLayout) == HomeLayout.tabs)
                   ..._tabs(sections)
                 else
@@ -262,7 +263,11 @@ class _HomeState extends ConsumerState<_Home> {
         section.label(widget.type),
         trailing: TextButton(
           onPressed: () => context.push(Routes.list(widget.type, section)),
-          child: Text('Show all ${titles.count}'),
+          child: Text(
+            ref.setting(Settings.homeCounts)
+                ? 'Show all ${titles.count}'
+                : 'Show all',
+          ),
         ),
       ),
     ),
@@ -289,6 +294,7 @@ class _HomeState extends ConsumerState<_Home> {
           ],
           type: widget.type,
           open: open,
+          counts: ref.setting(Settings.homeCounts),
           onChanged: (section) => setState(() => _tab = section),
         ),
       ),
@@ -310,6 +316,38 @@ class _HomeState extends ConsumerState<_Home> {
       child: Text('Discover ${type.name}'),
     ),
   );
+}
+
+/// Says that the lists leave something out, or one would look for it in vain.
+class _Filters extends ConsumerWidget {
+  const _Filters();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final on = [
+      for (final (toggle, label) in homeFilters)
+        if (ref.setting(toggle)) (toggle, label),
+    ];
+    if (on.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(gutter, 14, gutter, 0),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final (toggle, label) in on)
+            InputChip(
+              avatar: const Icon(Icons.filter_list_rounded, size: 18),
+              label: Text(label),
+              onPressed: () => showArrangeHome(context, tab: HomeTab.titles),
+              deleteIcon: const Icon(Icons.close_rounded, size: 18),
+              deleteButtonTooltipMessage: 'Show everything',
+              onDeleted: () => ref.change(toggle, false).ignore(),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Invites somebody without an account, who can also carry on without.

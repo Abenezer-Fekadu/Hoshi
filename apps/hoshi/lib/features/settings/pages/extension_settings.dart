@@ -8,6 +8,7 @@ import '../../../app/router.dart';
 import '../../../core/preferences/preferences.dart';
 import '../../../core/sources/source_providers.dart';
 import '../../../core/tracking/source_match.dart';
+import '../../about/help.dart';
 import '../../extensions/arrange_extensions.dart';
 import '../../extensions/extension_providers.dart';
 import '../../extensions/language_sheet.dart';
@@ -25,6 +26,7 @@ class ExtensionSettingsPage extends ConsumerWidget {
     final language = ref.setting(Settings.contentLanguage);
     return SettingsScaffold(
       title: 'Extensions',
+      help: HelpTopic.extensions,
       children: [
         const SettingsSection(
           'Look here first',
@@ -117,7 +119,7 @@ class _SourceChoice extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final sources = ref.watch(sourcesForProvider(type)).value ?? const [];
+    final sources = ref.watch(titleSourcesProvider(type)).value ?? const [];
     final preferred = ref.setting(Settings.source(type));
     final chosen =
         sources.where((s) => s.id == preferred).firstOrNull ??

@@ -7,15 +7,14 @@ import 'motion.dart';
 /// Leads back to the beginning of a page, or to [offset] in it.
 void goToTop(
   BuildContext context,
-  ScrollController controller, {
+  ScrollPosition position, {
   double offset = 0,
 }) {
-  final position = controller.position;
   final target = offset.clamp(0.0, position.maxScrollExtent);
   // From far down, most of the way would only be a blur.
   final near = target + position.viewportDimension * 3;
-  if (controller.offset > near) controller.jumpTo(near);
-  controller.animateTo(
+  if (position.pixels > near) position.jumpTo(near);
+  position.animateTo(
     target,
     duration: Motion.of(context, Motion.glide),
     curve: Motion.settle,
@@ -69,7 +68,7 @@ class _BackToTopState extends State<BackToTop> {
                 ? FloatingIconButton(
                     icon: Icons.arrow_upward_rounded,
                     label: 'Back to top',
-                    onTap: () => goToTop(context, _controller),
+                    onTap: () => goToTop(context, _controller.position),
                   )
                 : const SizedBox.shrink(),
           ),

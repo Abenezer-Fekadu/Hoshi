@@ -89,7 +89,7 @@ class _TitleScaffoldState extends ConsumerState<TitleScaffold> {
       final box = place?.currentContext?.findRenderObject();
       goToTop(
         context,
-        _scroll,
+        _scroll.position,
         offset: box == null
             ? 0
             : RenderAbstractViewport.of(box).getOffsetToReveal(box, 0).offset -

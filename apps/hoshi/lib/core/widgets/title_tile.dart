@@ -246,9 +246,11 @@ class _TitleGridState extends ConsumerState<TitleGrid> {
             ? (width < 600 ? 8.0 : 14.0)
             : (width < 600 ? 14.0 : 22.0);
         // Three across on a phone, then as many as fit comfortably.
-        final columns = ((width + gap) / ((width < 600 ? 122 : 190) * scale))
+        final fitting = ((width + gap) / ((width < 600 ? 122 : 190) * scale))
             .floor()
             .clamp(2, 12);
+        final chosen = ref.setting(Settings.posterColumns).round();
+        final columns = chosen == 0 ? fitting : chosen;
         final tileWidth = (width - gap * (columns - 1)) / columns;
         return SliverGrid.builder(
           itemCount: widget.count,

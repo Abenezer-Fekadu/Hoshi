@@ -12,12 +12,14 @@ import '../../core/sources/source_providers.dart';
 import '../../core/widgets/floating.dart';
 import '../../core/widgets/floating_sheet.dart';
 import '../../core/widgets/message_view.dart';
+import '../web/web_page.dart' show openWebPage;
 import 'extension_actions.dart';
 import 'extension_providers.dart';
 import 'extension_settings_list.dart';
 import 'extension_standing.dart';
 import 'extension_updates.dart';
 import 'extension_widgets.dart';
+import 'language_sheet.dart';
 
 /// One installed extension: what it is, its settings, and how to remove it.
 class ExtensionPage extends ConsumerWidget {
@@ -137,6 +139,12 @@ class ExtensionPage extends ConsumerWidget {
                     'Find ${manifest.types.map((t) => t.name).join(' or ')} here',
                   ),
                 ),
+              if (manifest.site case final site?)
+                OutlinedButton.icon(
+                  onPressed: () => openWebPage(context, site),
+                  icon: const Icon(Icons.public_rounded, size: 20),
+                  label: Text('Open ${site.host}'),
+                ),
               if (hasSettings(manifest))
                 Card(
                   clipBehavior: Clip.antiAlias,
@@ -160,6 +168,8 @@ class ExtensionPage extends ConsumerWidget {
                   padding: const EdgeInsets.all(18),
                   child: ExtensionFacts(
                     manifest,
+                    rating: ratingSaid(ref, id),
+                    onRate: () => _rate(context, ref),
                     repository:
                         (ref.watch(repositoriesProvider).value ?? const [])
                             .where((r) => r.url == extension.row.repositoryUrl)
@@ -185,6 +195,23 @@ class ExtensionPage extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  /// For an extension that does not say who its titles are for.
+  Future<void> _rate(BuildContext context, WidgetRef ref) async {
+    final chosen = await pickFromList(
+      context,
+      title: 'Who are its titles for?',
+      icon: Icons.family_restroom_rounded,
+      hint: '',
+      names: {
+        '': 'I do not know',
+        for (final rating in ContentRating.values)
+          rating.name: rating.description,
+      },
+      current: ref.read(preferencesProvider).get(Settings.contentOf(id)),
+    );
+    if (chosen != null) await ref.change(Settings.contentOf(id), chosen);
   }
 
   Future<void> _uninstall(

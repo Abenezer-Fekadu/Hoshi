@@ -2,6 +2,25 @@ import 'package:tracker_api/tracker_api.dart';
 
 import '../preferences/preferences.dart';
 
+/// Whether a list shows [item]. With [onlyNew], not what the person is up to
+/// date with, and with [onlyOngoing], not what has ended. Titles that are
+/// finished or given up have nothing new, so they stay as they are.
+bool isShown(
+  ListItem item, {
+  required bool onlyNew,
+  required bool onlyOngoing,
+  DateTime? now,
+}) {
+  final ListItem(:media, :entry) = item;
+  if (entry.status == ListStatus.completed ||
+      entry.status == ListStatus.dropped) {
+    return true;
+  }
+  if (onlyOngoing && media.status == AiringStatus.finished) return false;
+  final out = media.releasedAt(now ?? DateTime.now());
+  return !onlyNew || out == null || out > entry.progress;
+}
+
 /// Sorts [items], which come with the last changed one first.
 List<ListItem> inOrder(
   ListOrder order,

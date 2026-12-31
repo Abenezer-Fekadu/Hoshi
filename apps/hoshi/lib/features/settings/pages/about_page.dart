@@ -64,6 +64,7 @@ class AboutPage extends ConsumerWidget {
           'Behind the app',
           [
             for (final topic in const [
+              AboutTopic.support,
               AboutTopic.developer,
               AboutTopic.privacy,
               AboutTopic.disclaimer,

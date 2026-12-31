@@ -14,6 +14,7 @@ import '../../core/widgets/floating.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/page_header.dart';
+import '../about/words_page.dart';
 import '../accounts/account_avatar.dart';
 import '../accounts/sign_in_sheet.dart';
 import 'settings_news.dart';
@@ -69,8 +70,35 @@ class SettingsPage extends ConsumerWidget {
                 ),
               ),
             ],
+            const _SupportDoor(),
             const BottomClearance(),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The way to the page “Support us”, after everything that is of use.
+class _SupportDoor extends StatelessWidget {
+  const _SupportDoor();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(gutter, 20, gutter, 0),
+      child: Card(
+        color: colors.primaryContainer,
+        child: ListTile(
+          contentPadding: const EdgeInsets.fromLTRB(20, 6, 14, 6),
+          textColor: colors.onPrimaryContainer,
+          iconColor: colors.onPrimaryContainer,
+          leading: const Icon(Icons.favorite_rounded),
+          title: Text(AboutTopic.support.title),
+          subtitle: const Text('Do you like Hoshi? Help it grow'),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () => context.push(Routes.about(AboutTopic.support)),
         ),
       ),
     );

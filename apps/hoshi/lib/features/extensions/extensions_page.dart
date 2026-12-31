@@ -15,6 +15,7 @@ import '../../core/widgets/back_to_top.dart';
 import '../../core/widgets/floating.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/page_header.dart';
+import '../about/help.dart';
 import 'arrange_extensions.dart';
 import 'extension_actions.dart';
 import 'extension_providers.dart';
@@ -57,10 +58,17 @@ class _ExtensionsPageState extends ConsumerState<ExtensionsPage> {
         children: [
           PageHeader(
             title: 'Extensions',
-            trailing: TextButton.icon(
-              onPressed: manage,
-              icon: const Icon(Icons.dns_outlined, size: 20),
-              label: const Text('Repositories'),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 4,
+              children: [
+                TextButton.icon(
+                  onPressed: manage,
+                  icon: const Icon(Icons.dns_outlined, size: 20),
+                  label: const Text('Repositories'),
+                ),
+                const HelpButton(HelpTopic.extensions),
+              ],
             ),
           ),
           Expanded(
@@ -468,6 +476,9 @@ class _InstalledRow extends ConsumerWidget {
       dimmed: !extension.enabled,
       isPrivate: idsIn(ref.setting(Settings.privateExtensions))
           .contains(extension.id),
+      isDirect: idsIn(ref.setting(Settings.directExtensions))
+          .contains(extension.id),
+      rating: ratingSaid(ref, extension.id),
       onTap: () => context.go(Routes.extension(extension.id)),
       isPinned: idsIn(ref.setting(Settings.pinnedExtensions))
           .contains(extension.id),
@@ -584,12 +595,17 @@ class _RepositorySection extends ConsumerWidget {
                 key: ValueKey(listing.manifest.id),
                 manifest: listing.manifest,
                 standing: standingOf(listing.manifest),
-                trailing: listing.manifest.isSupported
-                    ? InstallButton(
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SiteButton(listing.manifest),
+                    if (listing.manifest.isSupported)
+                      InstallButton(
                         listing: listing,
                         repositoryUrl: repository.url,
-                      )
-                    : null,
+                      ),
+                  ],
+                ),
               );
             },
           ),

@@ -14,6 +14,7 @@ import '../../../core/format.dart';
 import '../../../core/preferences/preferences.dart';
 import '../../../core/widgets/floating_sheet.dart';
 import '../../../core/widgets/message_view.dart';
+import '../../about/help.dart';
 import '../../history/clear_history.dart';
 import '../settings_topic.dart';
 import '../settings_widgets.dart';
@@ -150,6 +151,7 @@ class _DataPageState extends ConsumerState<DataPage> {
     final bytes = downloads.fold(0, (sum, item) => sum + item.row.bytes);
     return SettingsScaffold(
       title: 'Data and storage',
+      help: HelpTopic.backups,
       children: [
         SettingsSection(
           'Backup',

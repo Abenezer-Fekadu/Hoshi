@@ -29,6 +29,22 @@ final sourcesForProvider = FutureProvider.autoDispose
       ];
     });
 
+/// Those of them that the page of a title may use. The others are only for
+/// looking in directly.
+final titleSourcesProvider = FutureProvider.autoDispose
+    .family<List<InstalledExtension>, MediaType>((ref, type) async {
+      final direct = idsIn(
+        ref.watch(
+          preferencesProvider.select((p) => p.get(Settings.directExtensions)),
+        ),
+      );
+      final sources = await ref.watch(sourcesForProvider(type).future);
+      return [
+        for (final source in sources)
+          if (!direct.contains(source.id)) source,
+      ];
+    });
+
 typedef CatalogKey = ({MediaType type, int id});
 
 /// The extension to use for a title: the one chosen for it before, else the
@@ -39,7 +55,7 @@ final chosenSourceProvider = FutureProvider.autoDispose
       final preferred = ref.watch(
         preferencesProvider.select((p) => p.get(Settings.source(key.type))),
       );
-      final sources = await ref.watch(sourcesForProvider(key.type).future);
+      final sources = await ref.watch(titleSourcesProvider(key.type).future);
       final links = await ref.watch(linksOfProvider(key).future);
       InstalledExtension? find(String id) =>
           sources.where((source) => source.id == id).firstOrNull;
@@ -96,7 +112,7 @@ final sourceTitleProvider = FutureProvider.autoDispose
 final otherSourceProvider = FutureProvider.autoDispose
     .family<InstalledExtension?, MatchKey>((ref, key) async {
       final sources = await ref.watch(
-        sourcesForProvider(key.media.type).future,
+        titleSourcesProvider(key.media.type).future,
       );
       for (final source in sources) {
         if (source.id == key.sourceId || source.id == localSourceId) continue;

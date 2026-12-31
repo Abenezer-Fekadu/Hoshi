@@ -3,12 +3,14 @@ import 'dart:collection';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:source_api/source_api.dart';
 
+import '../../core/preferences/preferences.dart';
 import '../../core/sources/extension_service.dart';
 import '../../core/sources/source_providers.dart';
 import '../../core/tracking/source_match.dart';
 
-/// Some words, looked for in all extensions that have [type].
-typedef EverywhereKey = ({String query, MediaType type});
+/// Some words, looked for in all extensions that have [type], or only in the
+/// [pinned] ones.
+typedef EverywhereKey = ({String query, MediaType type, bool pinned});
 
 /// How far a search in all extensions is.
 class Everywhere {
@@ -32,6 +34,18 @@ class Everywhere {
   bool get isDone => answered == total;
 }
 
+/// Whether [title] has every one of the words in [query]. Many sites answer
+/// with whatever is a little like it.
+bool isClose(String query, String title) {
+  List<String> wordsOf(String text) => text
+      .toLowerCase()
+      .split(RegExp(r'[^\p{L}\p{N}]+', unicode: true))
+      .where((word) => word.isNotEmpty)
+      .toList();
+  final words = wordsOf(title).join(' ');
+  return wordsOf(query).every(words.contains);
+}
+
 final everywhereProvider = NotifierProvider.autoDispose
     .family<EverywhereSearch, Everywhere, EverywhereKey>(EverywhereSearch.new);
 
@@ -49,9 +63,18 @@ class EverywhereSearch extends Notifier<Everywhere> {
 
   @override
   Everywhere build() {
-    final sources =
+    final all =
         ref.watch(sourcesForProvider(key.type)).value ??
         const <InstalledExtension>[];
+    final pins = idsIn(
+      ref.watch(
+        preferencesProvider.select((p) => p.get(Settings.pinnedExtensions)),
+      ),
+    );
+    final sources = [
+      for (final source in all)
+        if (!key.pinned || pins.contains(source.id)) source,
+    ];
     var gone = false;
     ref.onDispose(() => gone = true);
     final waiting = Queue.of(sources);

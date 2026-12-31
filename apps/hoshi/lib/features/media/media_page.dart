@@ -312,35 +312,36 @@ class _SourceUnits extends ConsumerWidget {
   final VoidCallback? onLookFurther;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) =>
-      switch (ref.watch(detailsProvider(titleKey))) {
-        AsyncValue(:final value?) => UnitList(
-          titleKey,
-          value,
-          tracked: tracked,
-          next: next,
-        ),
-        AsyncValue(:final error?, isLoading: false) => SliverToBoxAdapter(
-          child: Column(
-            children: [
-              MessageView.error(
-                error,
-                onRetry: () => ref
-                  ..invalidate(sourceProvider(titleKey.sourceId))
-                  ..invalidate(detailsProvider(titleKey)),
-              ),
-              if (onLookFurther != null &&
-                  !ref.watch(offlineProvider).isOn &&
-                  (ref.watch(sourcesForProvider(titleKey.type)).value?.length ??
-                          0) >
-                      1)
-                TextButton(
-                  onPressed: onLookFurther,
-                  child: const Text('Look at other extensions'),
-                ),
-            ],
+  Widget build(BuildContext context, WidgetRef ref) => switch (ref.watch(
+    detailsProvider(titleKey),
+  )) {
+    AsyncValue(:final value?) => UnitList(
+      titleKey,
+      value,
+      tracked: tracked,
+      next: next,
+    ),
+    AsyncValue(:final error?, isLoading: false) => SliverToBoxAdapter(
+      child: Column(
+        children: [
+          MessageView.error(
+            error,
+            onRetry: () => ref
+              ..invalidate(sourceProvider(titleKey.sourceId))
+              ..invalidate(detailsProvider(titleKey)),
           ),
-        ),
-        _ => const UnitListSkeleton(),
-      };
+          if (onLookFurther != null &&
+              !ref.watch(offlineProvider).isOn &&
+              (ref.watch(titleSourcesProvider(titleKey.type)).value?.length ??
+                      0) >
+                  1)
+            TextButton(
+              onPressed: onLookFurther,
+              child: const Text('Look at other extensions'),
+            ),
+        ],
+      ),
+    ),
+    _ => const UnitListSkeleton(),
+  };
 }

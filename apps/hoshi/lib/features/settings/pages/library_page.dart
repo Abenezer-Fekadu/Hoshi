@@ -7,6 +7,7 @@ import '../../../app/router.dart';
 import '../../../core/category_repository.dart';
 import '../../../core/preferences/preferences.dart';
 import '../../../core/tracking/favourites.dart';
+import '../../about/help.dart';
 import '../../home/arrange_sheet.dart';
 import '../../lists/list_picker.dart';
 import '../settings_widgets.dart';
@@ -19,13 +20,14 @@ class LibraryPage extends ConsumerWidget {
     final lists = ref.watch(categoriesProvider).value ?? const [];
     return SettingsScaffold(
       title: 'Library',
+      help: HelpTopic.home,
       children: [
         SettingsSection(
           'Home and lists',
           [
             LinkRow(
-              'Arrange Home',
-              subtitle: 'Which lists you see, and in which order',
+              'Your Home',
+              subtitle: 'What is on it, and how it looks',
               onTap: () => showArrangeHome(context),
             ),
             PillRow(Settings.homeLayout, 'Show lists as', {

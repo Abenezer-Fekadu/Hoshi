@@ -7,8 +7,12 @@ typedef Part = ({String title, String text});
 const developer = 'Abenezer-Fekadu';
 const sourceCode = 'https://github.com/Abenezer-Fekadu/Hoshi';
 
+/// Where people can give something, on the page “Support us”. To add a way,
+/// add a line, such as `(title: 'Ko-fi', address: 'https://…')`.
+const supportLinks = <({String title, String address})>[];
+
 /// The day the texts below were last changed.
-const wordsFrom = '30 December 2026';
+const wordsFrom = '31 December 2026';
 
 const questions = <Part>[
   (
@@ -162,7 +166,8 @@ const privacyPolicy = <Part>[
   (
     title: 'Web pages',
     text:
-        'When you open the page of a title inside Hoshi, that site sees you as '
+        'When you open the page of a title, the site of an extension or the '
+        'guide, which is at GitHub, inside Hoshi, that site sees you as '
         'it would in a browser, and can keep cookies here. “Sign out of all '
         'sites” in the menu of such a page deletes them.',
   ),

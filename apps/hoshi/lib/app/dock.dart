@@ -15,6 +15,7 @@ class DockItem {
     this.busy = false,
     this.progress,
     this.note,
+    this.again,
   });
 
   final String label;
@@ -31,6 +32,9 @@ class DockItem {
 
   /// What the [badge] or ring stands for, read aloud.
   final String? note;
+
+  /// What another tap does while its page is open, in a few words.
+  final String? again;
 }
 
 /// The floating navigation. The highlight glides to the chosen item while that
@@ -208,11 +212,16 @@ class _DockState extends State<Dock> with SingleTickerProviderStateMixin {
         ? ', ${item.badge} new'
         : '';
     return Tooltip(
-      message: selected && widget.showsLabel ? '' : item.label,
+      message: switch (item.again) {
+        final again? when selected => 'Tap again to $again',
+        _ => selected && widget.showsLabel ? '' : item.label,
+      },
       excludeFromSemantics: true,
       child: Pressable(
         onTap: () => widget.onSelected(index),
-        label: '${item.label}$updates',
+        label:
+            '${item.label}$updates'
+            '${selected && item.again != null ? '. Tap again to ${item.again}' : ''}',
         selected: selected,
         radius: 26,
         // The name is laid out in full and uncovered as the item opens.

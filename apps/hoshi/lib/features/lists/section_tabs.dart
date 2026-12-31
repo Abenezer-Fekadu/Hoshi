@@ -12,12 +12,16 @@ class SectionTabs extends StatelessWidget {
     required this.type,
     required this.open,
     required this.onChanged,
+    this.counts = true,
   });
 
   final List<({HomeSection section, int count})> tabs;
   final MediaType type;
   final HomeSection open;
   final ValueChanged<HomeSection> onChanged;
+
+  /// Whether to say how many titles each has.
+  final bool counts;
 
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
@@ -28,7 +32,9 @@ class SectionTabs extends StatelessWidget {
       children: [
         for (final (:section, :count) in tabs)
           ChoiceChip(
-            label: Text('${section.label(type)} $count'),
+            label: Text(
+              counts ? '${section.label(type)} $count' : section.label(type),
+            ),
             showCheckmark: false,
             selected: section == open,
             onSelected: (_) => onChanged(section),

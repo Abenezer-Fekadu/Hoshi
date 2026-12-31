@@ -35,12 +35,16 @@ SectionTitles titlesOf(
   final tracked = ref.watch(myListProvider(type)).value ?? const <ListItem>[];
 
   if (section.status != null || section.custom != null) {
+    final onlyNew = ref.setting(Settings.homeOnlyNew);
+    final onlyOngoing = ref.setting(Settings.homeOnlyOngoing);
     final items = inOrder(
       ref.setting(Settings.listOrder),
       tracked.where(
-        (item) => section.custom == null
-            ? item.entry.status == section.status
-            : item.customLists.contains(section.custom),
+        (item) =>
+            (section.custom == null
+                ? item.entry.status == section.status
+                : item.customLists.contains(section.custom)) &&
+            isShown(item, onlyNew: onlyNew, onlyOngoing: onlyOngoing),
       ),
       ref.watch(titleOfProvider),
     );
