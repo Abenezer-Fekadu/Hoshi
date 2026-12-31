@@ -6,6 +6,7 @@ import 'package:hoshi/core/library_repository.dart';
 import 'package:hoshi/core/preferences/preferences.dart';
 import 'package:hoshi/core/providers.dart';
 import 'package:hoshi/core/tracking/accounts.dart';
+import 'package:hoshi/core/tracking/finished_titles.dart';
 import 'package:hoshi/core/tracking/links.dart';
 import 'package:hoshi/core/tracking/progress_sync.dart';
 import 'package:source_api/source_api.dart';
@@ -77,6 +78,34 @@ void main() {
     expect(tracker.progress[7], 2);
     expect(tracker.saves, 1);
     expect(await waiting(), 0);
+  });
+
+  test('the end of a title asks for a score', () async {
+    FinishedTitle? asked() =>
+        container.read(finishedTitleProvider.notifier).take();
+    await finish(11);
+    expect(asked(), isNull);
+    await finish(12);
+    expect(tracker.lastChange?.status, ListStatus.completed);
+    expect(asked(), (type: MediaType.anime, id: 7));
+  });
+
+  test('a title stays where it is when the person wants that', () async {
+    final preferences = container.read(preferencesProvider.notifier);
+    await preferences.set(Settings.completeAlone, false);
+    await finish(11);
+    await finish(12);
+    expect(tracker.progress[7], 12);
+    expect(tracker.lastChange?.status, isNot(ListStatus.completed));
+    expect(container.read(finishedTitleProvider)?.id, 7);
+
+    // Nothing was finished when it is taken back.
+    await container.read(progressSyncProvider).takeBack(_key, 12, seen: 12);
+    expect(container.read(finishedTitleProvider), isNull);
+
+    await preferences.set(Settings.rateFinished, false);
+    await finish(12);
+    expect(container.read(finishedTitleProvider), isNull);
   });
 
   test('a list that is further along is left alone', () async {

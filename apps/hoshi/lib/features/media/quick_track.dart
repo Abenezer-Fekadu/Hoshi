@@ -4,6 +4,8 @@ import 'package:source_api/source_api.dart' show MediaType;
 import 'package:tracker_api/tracker_api.dart';
 
 import '../../core/haptics.dart';
+import '../../core/preferences/preferences.dart';
+import '../../core/tracking/finished_titles.dart';
 import '../../core/tracking/my_list.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/motion.dart';
@@ -12,9 +14,9 @@ import 'release_progress.dart';
 
 /// Whether one more episode or chapter can be counted on [item].
 bool canCountUp(ListItem item) =>
-    item.entry.status != ListStatus.completed && _next(item) != null;
+    item.entry.status != ListStatus.completed && _next(item, true) != null;
 
-ListChange? _next(ListItem item) {
+ListChange? _next(ListItem item, bool completes) {
   final now = DateTime.now();
   final number = item.entry.progress + 1;
   final last = item.media.lastAt(now);
@@ -24,6 +26,7 @@ ListChange? _next(ListItem item) {
     (entry: item.entry, unitCount: item.media.unitCount),
     number,
     today: now,
+    completes: completes,
   );
 }
 
@@ -36,16 +39,31 @@ Future<void> countUp(
   ListItem item, {
   Future<void>? first,
 }) async {
-  final change = _next(item);
+  final change = _next(
+    item,
+    ref.read(preferencesProvider).get(Settings.completeAlone),
+  );
   if (change == null) return;
   Haptics.done();
   final before = item.entry;
   // The tile may be gone by the time "Undo" is pressed, so keep the list.
   final list = ref.read(myListProvider(item.media.type).notifier);
+  final finished = ref.read(finishedTitleProvider.notifier);
   final messenger = ScaffoldMessenger.of(context);
   await first;
   try {
+    final id = item.media.ids.anilist;
     await list.save(item.media, change);
+    finished.reached(
+      (type: item.media.type, id: id),
+      ListEntry(
+        id: before.id,
+        status: change.status ?? before.status,
+        progress: change.progress ?? before.progress,
+        score: before.score,
+      ),
+      item.media.unitCount,
+    );
     if (!messenger.mounted) return;
     showMessageOn(
       messenger,
@@ -55,22 +73,25 @@ Future<void> countUp(
                 '${_doneWord(item.media.type)}',
       action: SnackBarAction(
         label: 'Undo',
-        onPressed: () => list
-            .save(
-              item.media,
-              ListChange(
-                status: before.status,
-                progress: before.progress,
-                repeats: before.repeats,
-                startedOn: change.startedOn == null ? null : (date: null),
-                finishedOn: change.finishedOn == null ? null : (date: null),
-              ),
-            )
-            .catchError((Object error) {
-              if (messenger.mounted) {
-                showMessageOn(messenger, errorMessage(error));
-              }
-            }),
+        onPressed: () {
+          finished.withdraw(id);
+          list
+              .save(
+                item.media,
+                ListChange(
+                  status: before.status,
+                  progress: before.progress,
+                  repeats: before.repeats,
+                  startedOn: change.startedOn == null ? null : (date: null),
+                  finishedOn: change.finishedOn == null ? null : (date: null),
+                ),
+              )
+              .catchError((Object error) {
+                if (messenger.mounted) {
+                  showMessageOn(messenger, errorMessage(error));
+                }
+              });
+        },
       ),
     );
   } on TrackerException catch (error) {
@@ -195,7 +216,7 @@ class _TrackCardState extends ConsumerState<TrackCard> {
     final ListItem(:media, :entry) = widget.item;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final next = _next(widget.item);
+    final next = _next(widget.item, ref.setting(Settings.completeAlone));
     final progress = ReleaseProgress(media, entry.progress);
     final coming = progress.nextLine(context);
     final facts = [

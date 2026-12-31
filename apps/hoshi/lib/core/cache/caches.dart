@@ -7,6 +7,7 @@ import 'package:flutter/painting.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
 import '../database/database.dart';
 import '../local/local_library.dart';
@@ -22,7 +23,8 @@ enum CacheKind {
   pages('Pages', 'Of chapters you read without downloading them'),
   unpacked('Unpacked chapters', 'From your own CBZ, ZIP and other files'),
   facts('Facts about episodes', 'Which ones are filler or a recap'),
-  updates('Updates of Hoshi', 'Installers that were downloaded');
+  updates('Updates of Hoshi', 'Installers that were downloaded'),
+  web('Web pages', 'What pages you opened inside Hoshi left here');
 
   const CacheKind(this.label, this.note);
 
@@ -72,6 +74,8 @@ class Caches {
     final root = (await _ref.read(temporaryFolderProvider)()).path;
     return switch (kind) {
       CacheKind.unpacked => await _ref.read(localFoldersProvider).passing(),
+      // Where Android puts it.
+      CacheKind.web => Directory('$root/WebView'),
       CacheKind.updates => await _ref.read(updatesFolderProvider)(),
       _ => Directory('$root/${kind.name}'),
     };
@@ -138,6 +142,11 @@ class Caches {
         await (_db.delete(_db.preferences)..where(_facts)).go();
       case CacheKind.updates:
         await _ref.read(installProvider.notifier).remove();
+      case CacheKind.web:
+        // Cookies stay, or people would be signed out everywhere.
+        if (WebViewPlatform.instance != null) {
+          await WebViewController().clearCache();
+        }
     }
   }
 

@@ -34,10 +34,14 @@ SectionTitles titlesOf(
   final place = '$from-${section.id}';
   final tracked = ref.watch(myListProvider(type)).value ?? const <ListItem>[];
 
-  if (section.status case final status?) {
+  if (section.status != null || section.custom != null) {
     final items = inOrder(
       ref.setting(Settings.listOrder),
-      tracked.where((item) => item.entry.status == status),
+      tracked.where(
+        (item) => section.custom == null
+            ? item.entry.status == section.status
+            : item.customLists.contains(section.custom),
+      ),
       ref.watch(titleOfProvider),
     );
     return (

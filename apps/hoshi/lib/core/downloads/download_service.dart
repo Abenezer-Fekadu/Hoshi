@@ -756,7 +756,8 @@ class DownloadService {
     ];
     final names = [for (final _ in lists) <HlsPart, String>{}];
     var bytes = 0, done = 0;
-    await _together(parts.length, _piecesAtOnce, job, (index) async {
+    final most = _preferences().get(Settings.piecesAtOnce).round();
+    await _together(parts.length, most, job, (index) async {
       final (:list, :part, :name, :locked) = parts[index];
       if (saved[name] case final file?) {
         names[list][part] = p.basename(file.path);
@@ -801,8 +802,6 @@ class DownloadService {
     );
     return '$name.m3u8';
   }
-
-  static const _piecesAtOnce = 4;
 
   Future<DownloadedFiles> _saveVideo(
     Download row,

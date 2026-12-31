@@ -12,6 +12,7 @@ import '../preferences/preferences.dart';
 import '../providers.dart';
 import '../sources/source_providers.dart';
 import 'accounts.dart';
+import 'finished_titles.dart';
 import 'links.dart';
 import 'my_list.dart';
 import 'other_lists.dart';
@@ -264,6 +265,7 @@ class ProgressSync {
     final accounts = _ref.read(signInProvider(tracker.id).notifier);
     final place = (tracker.id, update.type, update.mediaId);
     var changed = false, wentBack = false;
+    int? last;
     final entry = await accounts.withToken((signIn) async {
       final token = signIn.token;
       // Ask first: the list may have moved on from another device.
@@ -273,13 +275,13 @@ class ProgressSync {
         update.mediaId,
       );
       if (update.backTo case final finished?) {
-        final last = _lastStep[place];
+        final step = _lastStep[place];
         final back = stepBack(
           entry,
           finished: finished,
           seen: update.backFrom ?? finished + 1,
-          before: last != null && last.to == entry?.progress
-              ? (entry: last.before)
+          before: step != null && step.to == entry?.progress
+              ? (entry: step.before)
               : null,
         );
         switch (back) {
@@ -304,12 +306,14 @@ class ProgressSync {
         (entry: entry, unitCount: unitCount),
         update.progress,
         today: DateTime.now(),
+        completes: _ref.read(preferencesProvider).get(Settings.completeAlone),
       );
       if (change != null) {
         final before = entry;
         entry = await tracker.save(token, update.type, update.mediaId, change);
         _lastStep[place] = (before: before, to: entry.progress);
         changed = true;
+        last = unitCount;
       }
       return entry;
     });
@@ -322,6 +326,12 @@ class ProgressSync {
     entry == null
         ? list.hide(link.anilistId)
         : list.show(link.anilistId, entry);
+    final finished = _ref.read(finishedTitleProvider.notifier);
+    if (entry != null && last != null) {
+      finished.reached((type: link.type, id: link.anilistId), entry, last);
+    } else if (wentBack) {
+      finished.withdraw(link.anilistId);
+    }
     if (!wentBack) return;
     final word = update.type == MediaType.manga ? 'chapter' : 'episode';
     _ref

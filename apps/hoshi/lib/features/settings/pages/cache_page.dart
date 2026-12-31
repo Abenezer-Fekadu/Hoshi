@@ -188,6 +188,7 @@ Color _colorOf(BuildContext context, CacheKind kind) {
     CacheKind.unpacked => dark ? 0xFF00A888 : 0xFF00B894,
     CacheKind.facts => dark ? 0xFFD28E05 : 0xFFF2A600,
     CacheKind.updates => dark ? 0xFFE24D8B : 0xFFEE7FAC,
+    CacheKind.web => dark ? 0xFF8B6BE8 : 0xFF7350D8,
   });
 }
 

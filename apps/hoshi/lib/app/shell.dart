@@ -21,6 +21,7 @@ import '../core/releases/releases.dart';
 import '../core/tracking/accounts.dart';
 import '../core/tracking/catalogue_providers.dart';
 import '../core/tracking/favourites.dart';
+import '../core/tracking/finished_titles.dart';
 import '../core/tracking/links.dart';
 import '../core/tracking/my_list.dart';
 import '../core/tracking/other_lists.dart';
@@ -33,6 +34,7 @@ import '../core/widgets/motion.dart';
 import '../features/cast/tv_bar.dart';
 import '../features/extensions/extension_providers.dart';
 import '../features/extensions/extension_updates.dart';
+import '../features/media/rate_finished.dart';
 import '../features/news/new_units_page.dart';
 import '../features/settings/settings_news.dart';
 import '../features/updates/update_sheet.dart';
@@ -144,16 +146,24 @@ class _AppShellState extends ConsumerState<AppShell> {
   /// Asks whether to keep the lists up to date with a title, but not on top of
   /// what somebody is reading or watching.
   void _question() {
-    if (_asking || ref.read(updateQuestionProvider) == null) return;
+    if (_asking ||
+        ref.read(updateQuestionProvider) == null &&
+            ref.read(finishedTitleProvider) == null) {
+      return;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted || _asking) return;
       final matches = _router.routerDelegate.currentConfiguration.matches;
       final at = matches.lastOrNull?.matchedLocation ?? '';
       if (at.startsWith('/read') || at.startsWith('/watch')) return;
       final question = ref.read(updateQuestionProvider.notifier).take();
-      if (question == null) return;
       _asking = true;
       try {
+        if (question == null) {
+          final title = ref.read(finishedTitleProvider.notifier).take();
+          if (title != null) await showRateFinished(context, ref, title);
+          return;
+        }
         final update = await askAboutUpdates(context, ref, question);
         if (update == null || !mounted) return;
         final sync = ref.read(progressSyncProvider);
@@ -268,6 +278,7 @@ class _AppShellState extends ConsumerState<AppShell> {
         if (before == null && now != null) _syncFavourites();
       })
       ..listen(updateQuestionProvider, (_, _) => _question())
+      ..listen(finishedTitleProvider, (_, _) => _question())
       ..listen(offlineProvider, (before, now) {
         if ((before?.isOn ?? false) && !now.isOn) _online();
       })

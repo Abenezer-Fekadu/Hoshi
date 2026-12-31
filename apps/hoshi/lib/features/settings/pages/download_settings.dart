@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
+import '../../../core/downloads/download_notifier.dart';
 import '../../../core/downloads/downloads.dart';
 import '../../../core/format.dart';
 import '../../../core/preferences/preferences.dart';
@@ -55,6 +56,10 @@ class DownloadSettingsPage extends ConsumerWidget {
               for (final count in Settings.pagesAtOnce.options)
                 count: plainNumber(count),
             }, width: 48),
+            PillRow(Settings.piecesAtOnce, 'Pieces of an episode', {
+              for (final count in Settings.piecesAtOnce.options)
+                count: plainNumber(count),
+            }, width: 48),
             const ToggleRow(
               Settings.askQuality,
               'Ask for the quality of episodes',
@@ -66,7 +71,8 @@ class DownloadSettingsPage extends ConsumerWidget {
           ],
           note:
               'Hoshi downloads while it is open. It goes on where it '
-              'stopped the next time you open it.',
+              'stopped the next time you open it. Many sites send an episode '
+              'in pieces; when one refuses, take fewer at once.',
         ),
         SettingsSection(
           'Without asking',
@@ -83,6 +89,15 @@ class DownloadSettingsPage extends ConsumerWidget {
               'Download ahead keeps the next ones ready when you open an '
               'episode or chapter.',
         ),
+        SettingsSection('Notifications', [
+          if (DownloadNotifier.showsProgress)
+            const ToggleRow(Settings.notifyDownloads, 'Show progress'),
+          const ToggleRow(
+            Settings.notifyDownloadsEnd,
+            'When they are finished',
+            subtitle: 'Or did not work. Once for all of them',
+          ),
+        ]),
         SettingsSection(
           'Without a connection',
           [

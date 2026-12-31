@@ -99,6 +99,15 @@ void main() {
       'saved:true current:false list-3:true continue:true',
     );
     expect(Settings.homeParts.encode(saved), 'saved,list-9,-current,continue');
+    // One made at the service begins hidden, whatever its name has in it.
+    final custom = HomeSection.custom('-Rainy, days/日');
+    final parts = arrange(const [], [HomeSection.saved, custom]);
+    expect([for (final part in parts) part.shown], [true, false]);
+    final kept = Settings.homeParts.decode(
+      Settings.homeParts.encode([(id: custom.id, shown: true)]),
+    );
+    expect(kept, [(id: custom.id, shown: true)]);
+    expect(Uri.encodeComponent(custom.id).replaceAll('%3D', '='), custom.id);
   });
 
   test('lists can be put in another order', () {

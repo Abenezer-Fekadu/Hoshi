@@ -240,6 +240,12 @@ abstract final class Settings {
   /// The answer for one title, by its number at AniList: "yes" or "no".
   static TextSetting updatesOf(int id) => TextSetting('tracking.updates.$id');
 
+  /// Whether the last episode or chapter moves a title to what is completed.
+  static const completeAlone = Toggle('tracking.complete', true);
+
+  /// Whether to ask for a score after the last one.
+  static const rateFinished = Toggle('tracking.rate', true);
+
   /// Puts a title on the list after a chapter 0, which counts as none.
   static const trackZero = Toggle('tracking.zero', false);
 
@@ -446,6 +452,14 @@ abstract final class Settings {
     3,
     5,
     10,
+  ]);
+
+  /// Pieces of one episode, where a site sends it in pieces.
+  static const piecesAtOnce = NumberSetting('downloads.piecesAtOnce', 4, [
+    1,
+    2,
+    4,
+    8,
   ]);
 
   /// How many more to download when an episode or chapter is opened.

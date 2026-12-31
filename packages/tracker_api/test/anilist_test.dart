@@ -361,6 +361,11 @@ void main() {
                   {
                     'entries': [entry(1), if (chunk == 2) entry(2)],
                   },
+                  {
+                    'name': 'Rainy, days',
+                    'isCustomList': true,
+                    'entries': [entry(1)],
+                  },
                 ],
               },
             },
@@ -375,5 +380,9 @@ void main() {
       MediaType.anime,
     );
     expect(list.map((item) => item.entry.id), [2, 1]);
+    expect(list.map((item) => item.customLists), [
+      isEmpty,
+      {'Rainy, days'},
+    ]);
   });
 }

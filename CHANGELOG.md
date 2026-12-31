@@ -25,6 +25,12 @@ GitHub. Write for the people who use the app.
   together with the dock.
 - **Change the extension of a title in one tap.** Its card has a button for that and one for the
   settings of the extension, and its language is a tap away too.
+- **The end of a title.** After the last episode or chapter, Hoshi asks how it was, so that the
+  score is a slide away. Whether it moves to completed by itself is up to you: *Settings, Tracking*.
+- **Your own lists at AniList** can stand on Home, each switched on and ordered under *Arrange
+  Home*.
+- **Storage** counts what web pages left behind, and clears it. **Downloads** have their
+  notifications on the same page, and you choose how many pieces of an episode come at once.
 - **EPUB** files made of pictures open in the reader, in the order of the book.
 - **Find a chapter while reading.** The list of chapters has a search by number or name, goes from
   the first to the last or the other way, and shows long titles in groups such as 1–25, which

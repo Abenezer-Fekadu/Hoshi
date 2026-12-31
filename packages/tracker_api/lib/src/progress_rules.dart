@@ -5,11 +5,13 @@ import 'tracker.dart';
 /// on [today], or null for nothing.
 ///
 /// This runs without anybody watching, so it only ever moves a list forward,
-/// and it leaves dates alone that are already there.
+/// and it leaves dates alone that are already there. Without [completes], the
+/// last one does not move the title to what is completed.
 ListChange? advance(
   TrackedState state,
   int finished, {
   required DateTime today,
+  bool completes = true,
 }) {
   final (:entry, :unitCount) = state;
   if (finished == 0 && (entry == null || entry.status == ListStatus.planning)) {
@@ -28,7 +30,7 @@ ListChange? advance(
     if (entry.status == ListStatus.completed) return null;
     if (finished <= entry.progress) return null;
   }
-  final done = finished == unitCount;
+  final done = completes && finished == unitCount;
   final again = entry?.status == ListStatus.repeating;
   return ListChange(
     status: done

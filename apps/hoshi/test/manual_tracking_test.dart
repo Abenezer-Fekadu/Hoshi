@@ -6,6 +6,7 @@ import 'package:hoshi/core/tracking/favourites.dart';
 import 'package:hoshi/core/tracking/my_list.dart';
 import 'package:hoshi/features/media/list_editor.dart';
 import 'package:hoshi/features/media/quick_track.dart';
+import 'package:hoshi/features/media/rate_finished.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart' show MediaType;
 import 'package:tracker_api/tracker_api.dart';
@@ -95,6 +96,33 @@ void main() {
     await tester.pumpAndSettle(const Duration(seconds: 1));
     expect(find.text('Ch. 6'), findsOneWidget);
     expect(tracker.progress[7], 5);
+  });
+
+  testWidgets('the end of a title takes a score and completes it', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      const ListEntry(id: 1, status: ListStatus.current, progress: 12),
+      (_) => Consumer(
+        builder: (context, ref, _) => TextButton(
+          onPressed: () =>
+              showRateFinished(context, ref, (type: media.type, id: 7)),
+          child: const Text('End'),
+        ),
+      ),
+    );
+    await tester.tap(find.text('End'));
+    await tester.pumpAndSettle();
+    expect(find.text('No score'), findsOneWidget);
+    await tester.tap(find.byType(Slider));
+    await tester.pumpAndSettle();
+    expect(find.text('5.0'), findsWidgets);
+    await tester.tap(find.text('Completed'));
+    await tester.pumpAndSettle();
+    expect(tracker.lastChange?.score, 50);
+    expect(tracker.lastChange?.status, ListStatus.completed);
+    expect(find.text('Moved to completed'), findsOneWidget);
   });
 
   testWidgets('every field can be changed by hand', (tester) async {

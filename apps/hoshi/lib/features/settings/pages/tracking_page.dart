@@ -11,6 +11,7 @@ import '../../../core/widgets/floating_sheet.dart';
 import '../../../core/widgets/message_view.dart';
 import '../../accounts/account_avatar.dart';
 import '../../accounts/sign_in_sheet.dart';
+import '../../home/arrange_sheet.dart';
 import '../list_transfer_section.dart';
 import '../settings_widgets.dart';
 
@@ -70,6 +71,16 @@ class TrackingPage extends ConsumerWidget {
                   },
                 ),
               const ToggleRow(
+                Settings.completeAlone,
+                'Move finished titles to completed',
+                subtitle: 'After the last episode or chapter',
+              ),
+              const ToggleRow(
+                Settings.rateFinished,
+                'Ask for a score at the end',
+                subtitle: 'Once you leave the player or the reader',
+              ),
+              const ToggleRow(
                 Settings.trackZero,
                 'Chapter 0 counts as a start',
                 subtitle: 'Puts the title on your list with nothing read yet',
@@ -116,6 +127,14 @@ class TrackingPage extends ConsumerWidget {
               'on a poster that names the next episode, by holding a poster, or on the page of a title. '
               'That needs no extension.',
         ),
+        if (connected.isNotEmpty)
+          SettingsSection('Your lists in Hoshi', [
+            LinkRow(
+              'Lists on Home',
+              subtitle: 'Which ones, in which order, also your own at AniList',
+              onTap: () => showArrangeHome(context),
+            ),
+          ]),
         const ListTransferSection(),
         if (canOpenLinks)
           SettingsSection(

@@ -470,12 +470,18 @@ Account parseAccount(Object? value) {
 /// Adds what is new to [items]. Says whether there is another chunk.
 bool parseListChunk(Object? value, Map<int, ListItem> items) {
   final json = asJson(value, 'list');
-  for (final list in json.list('lists')) {
-    for (final row in asJson(list, 'list').list('entries')) {
+  for (final value in json.list('lists')) {
+    final list = asJson(value, 'list');
+    final custom = list['isCustomList'] == true
+        ? list.stringOrNull('name')
+        : null;
+    for (final row in list.list('entries')) {
       final entry = parseEntry(row);
-      items[entry.id] ??= ListItem(
-        parseMedia(asJson(row, 'entry')['media']),
-        entry,
+      final known = items[entry.id];
+      items[entry.id] = ListItem(
+        known?.media ?? parseMedia(asJson(row, 'entry')['media']),
+        known?.entry ?? entry,
+        customLists: {...?known?.customLists, ?custom},
       );
     }
   }

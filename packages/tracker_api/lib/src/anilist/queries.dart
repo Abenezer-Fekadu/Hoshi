@@ -330,7 +330,7 @@ query (\$user: Int, \$type: MediaType, \$chunk: Int) {
     userId: \$user, type: \$type, chunk: \$chunk, perChunk: 500
   ) {
     hasNextChunk
-    lists { entries { ...entry media { ...card } } }
+    lists { name isCustomList entries { ...entry media { ...card } } }
   }
 }
 $_entry

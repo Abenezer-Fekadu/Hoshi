@@ -272,6 +272,17 @@ class PracticeAniList {
                     {...entry, 'media': media.card(id)},
               ],
             },
+            // A list of one's own has titles that are on another one too.
+            {
+              'name': 'Rainy days',
+              'isCustomList': true,
+              'entries': [
+                for (final MapEntry(key: id, value: entry)
+                    in _entries.entries.take(3))
+                  if (_titles[id]!.$1 == v['type'])
+                    {...entry, 'media': media.card(id)},
+              ],
+            },
           ],
         },
       };

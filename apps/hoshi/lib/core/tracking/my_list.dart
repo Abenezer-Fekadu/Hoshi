@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:source_api/source_api.dart' show MediaType;
 import 'package:tracker_api/tracker_api.dart';
@@ -24,6 +25,36 @@ final listEntryProvider = Provider.autoDispose
         ),
       ),
     );
+
+/// The lists the person made at the service themselves, by name.
+final customListsProvider = Provider.autoDispose
+    .family<List<String>, MediaType>(
+      (ref, type) => ref
+          .watch(
+            myListProvider(type).select((list) {
+              final names = {
+                for (final item in list.value ?? const <ListItem>[])
+                  ...item.customLists,
+              };
+              return _Names(names.toList()..sort());
+            }),
+          )
+          .names,
+    );
+
+/// Compared by what is in it, so that a change of one title changes nothing.
+class _Names {
+  _Names(this.names);
+
+  final List<String> names;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _Names && listEquals(other.names, names);
+
+  @override
+  int get hashCode => Object.hashAll(names);
+}
 
 class MyListNotifier extends AsyncNotifier<List<ListItem>?> {
   MyListNotifier(this.type);
@@ -93,15 +124,16 @@ class MyListNotifier extends AsyncNotifier<List<ListItem>?> {
   void show(int id, ListEntry entry, {CatalogMedia? media}) {
     final list = state.value;
     if (list == null) return;
-    final known =
-        media ??
-        list.where((item) => item.media.ids.anilist == id).firstOrNull?.media;
+    final before = list
+        .where((item) => item.media.ids.anilist == id)
+        .firstOrNull;
+    final known = media ?? before?.media;
     if (known == null) {
       ref.invalidateSelf();
       return;
     }
     state = AsyncData([
-      ListItem(known, entry),
+      ListItem(known, entry, customLists: before?.customLists ?? const {}),
       for (final item in list)
         if (item.media.ids.anilist != id) item,
     ]);

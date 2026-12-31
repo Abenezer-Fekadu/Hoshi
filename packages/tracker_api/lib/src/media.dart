@@ -426,8 +426,11 @@ class ListChange {
 }
 
 class ListItem {
-  const ListItem(this.media, this.entry);
+  const ListItem(this.media, this.entry, {this.customLists = const {}});
 
   final CatalogMedia media;
   final ListEntry entry;
+
+  /// The names of the lists the person made at the service that it is on.
+  final Set<String> customLists;
 }

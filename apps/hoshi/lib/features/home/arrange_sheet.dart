@@ -28,6 +28,11 @@ class _Arrange extends ConsumerWidget {
     final colors = Theme.of(context).colorScheme;
     void save(List<HomePart> parts) => ref.change(Settings.homeParts, [
       for (final (:section, :shown) in parts) (id: section.id, shown: shown),
+      // Those for the other kind of title, which are not here now.
+      for (final part in ref.read(preferencesProvider).get(Settings.homeParts))
+        if (part.id.startsWith(HomeSection.customPrefix) &&
+            parts.every((other) => other.section.id != part.id))
+          part,
     ]);
 
     return ReorderableListView(
@@ -89,7 +94,9 @@ class _Arrange extends ConsumerWidget {
               section.label(type),
               style: TextStyle(color: shown ? null : colors.onSurfaceVariant),
             ),
-            subtitle: section.list == null
+            subtitle: section.custom != null
+                ? const Text('Your list at AniList')
+                : section.list == null
                 ? null
                 : const Text('On this device'),
             trailing: Row(
