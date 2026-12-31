@@ -127,8 +127,8 @@ chapter, Hoshi updates your list. Without a connection, that happens later.
 
 ## Incognito and privacy
 
-While incognito mode is on, a coloured bar is at the top of every page. Tap it to end it. The
-player and the reader say so for a moment when they open.
+While incognito mode is on, a coloured bar is at the top of every page. Tap it to end it.
+It is not in the player and the reader, so that nothing covers what you watch or read.
 
 What you watch and read is then not added to your history and not counted on your list. Changes
 you make by hand still are. **The sites you visit can see you as always.**

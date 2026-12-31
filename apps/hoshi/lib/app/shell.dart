@@ -298,8 +298,8 @@ class _AppShellState extends ConsumerState<AppShell> {
       words: 'switch incognito mode',
       again: () {
         final on = !ref.read(preferencesProvider).get(Settings.incognito);
+        // The bar at the top shows it.
         ref.change(Settings.incognito, on).ignore();
-        showMessage(context, 'Incognito mode is ${on ? 'on' : 'off'}');
       },
     ),
   ];

@@ -171,6 +171,15 @@ void main() {
     await tap('Settings');
     expect(container.read(preferencesProvider).get(Settings.incognito), true);
     expect(find.text('Incognito mode'), findsOneWidget);
+    // What is read or watched has the screen for itself.
+    const TitleKey key = (sourceId: 's', entryId: '/a', type: MediaType.manga);
+    final router = container.read(routerProvider);
+    router.push(Routes.unit(key, '1')).ignore();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Incognito'), findsNothing);
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(find.text('Incognito mode'), findsOneWidget);
     await tester.tap(find.text('Turn off'));
     await tester.pumpAndSettle();
     expect(container.read(preferencesProvider).get(Settings.incognito), false);

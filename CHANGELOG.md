@@ -20,7 +20,7 @@ GitHub. Write for the people who use the app.
   search in Discover and Extensions, switch between anime and manga on Home, and incognito mode in
   Settings.
 - **Incognito mode is hard to miss:** a coloured bar at the top of every page, which ends it with a
-  tap. The player and the reader say it when they open.
+  tap. The player and the reader stay free of it.
 - **A guide** behind the ⓘ button on Extensions, Local sources and several pages of the settings.
 - **Support us:** a page in Settings with what helps Hoshi.
 
