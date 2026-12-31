@@ -140,6 +140,7 @@ that does not open; copy its address into Hoshi.
 | Internet Archive | Early cartoons and comics |
 | Pepper&Carrot | A free comic by David Revoy (CC BY) |
 | Komga | The comics on your own [Komga](https://komga.org) server |
+| My server | Your own manga and videos, from [any place that holds files](docs/your-own-server.md) |
 | Tsukimi | The practice site, for development |
 
 Most sites need no code: an extension describes where things are in a
@@ -172,6 +173,9 @@ My files/
 Hoshi looks for changes when it opens; **Scan again** does it right away. Files
 never leave your device. Link a title to AniList from its page, or open it from
 there, and finished chapters count on your list.
+
+To reach them from every device, put them on
+[a server of your own](docs/your-own-server.md).
 
 ## Open AniList and MyAnimeList links in Hoshi
 
@@ -225,9 +229,11 @@ an update signed with the same key, so without it nobody can update.
 | `extensions` | The extensions in `sources`, what they share in `lib` and `templates`, and what the app downloads: `index.json` and `built` |
 | `tools/practice_site` | The website the Tsukimi extension scrapes, and a stand-in for AniList and MyAnimeList |
 | `tools/extension_cli` | Starts extensions, checks them and builds the index |
+| `tools/server_kit` | Makes a server of a folder with your own files |
 
 - [How it fits together](docs/architecture.md)
 - [Write an extension](docs/writing-extensions.md)
+- [Your own server](docs/your-own-server.md)
 
 ## Tests
 

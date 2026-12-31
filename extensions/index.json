@@ -98,6 +98,35 @@
     },
     {
       "manifest": {
+        "id": "myserver",
+        "name": "My server",
+        "version": 1,
+        "apiVersion": 1,
+        "language": "all",
+        "types": [
+          "anime",
+          "manga"
+        ],
+        "description": "Your own manga and videos, from any place that holds files. Hoshi's server kit makes the catalog.json it reads.",
+        "author": "Hoshi",
+        "icon": "M",
+        "hosts": [],
+        "settings": [
+          {
+            "key": "address",
+            "type": "url",
+            "title": "Address of your files",
+            "description": "The folder that catalog.json is in. From a phone, localhost does not work: use the address of the computer.",
+            "default": "http://localhost:8090"
+          }
+        ],
+        "image": "data:image/png;base64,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"
+      },
+      "script": "built/myserver.js",
+      "sha256": "4b0789edc2bcf9ed43f8af4cbcb0d9411779a0e70674c0e22ab6dc6564254344"
+    },
+    {
+      "manifest": {
         "id": "peppercarrot",
         "name": "Pepper&Carrot",
         "version": 5,

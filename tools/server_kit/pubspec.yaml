@@ -1,0 +1,7 @@
+name: server_kit
+description: Turns a folder of your own manga and videos into a server for Hoshi.
+version: 0.1.0
+publish_to: none
+resolution: workspace
+environment:
+  sdk: ^3.12.0

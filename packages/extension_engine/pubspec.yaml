@@ -19,3 +19,4 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   practice_site: any
+  server_kit: any

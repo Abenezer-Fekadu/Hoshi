@@ -1,0 +1,22 @@
+{
+  "$schema": "../../schema/manifest.schema.json",
+  "id": "myserver",
+  "name": "My server",
+  "version": 1,
+  "apiVersion": 1,
+  "language": "all",
+  "types": ["anime", "manga"],
+  "description": "Your own manga and videos, from any place that holds files. Hoshi's server kit makes the catalog.json it reads.",
+  "author": "Hoshi",
+  "icon": "M",
+  "hosts": [],
+  "settings": [
+    {
+      "key": "address",
+      "type": "url",
+      "title": "Address of your files",
+      "description": "The folder that catalog.json is in. From a phone, localhost does not work: use the address of the computer.",
+      "default": "http://localhost:8090"
+    }
+  ]
+}

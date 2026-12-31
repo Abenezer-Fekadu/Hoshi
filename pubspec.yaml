@@ -9,5 +9,6 @@ workspace:
   - packages/extension_engine
   - tools/practice_site
   - tools/extension_cli
+  - tools/server_kit
 dev_dependencies:
   lints: ^6.0.0
