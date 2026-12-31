@@ -3,6 +3,16 @@
 Each version's part of this file becomes its release notes, in the app and on
 GitHub. Write for the people who use the app.
 
+## 0.19.1
+
+- **The bar on the page of a title moves smoothly.** While you scroll, it comes apart into three
+  buttons, and goes back together when you scroll up.
+- **Left, middle, right:** what the title is about, the next episode or chapter, and your progress
+  on the list.
+- **Labels on extensions** say when one needs an update, is outdated, does not work or is obsolete,
+  and why. You see them in the list, on its page and where you choose one for a title. The makers
+  of an extension set them, and Hoshi notices by itself when a repository has dropped one.
+
 ## 0.19.0
 
 - **A new Extensions page.** Anime and manga are apart, each with an order of its own. Your own

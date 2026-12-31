@@ -15,6 +15,7 @@ import '../../core/widgets/message_view.dart';
 import 'extension_actions.dart';
 import 'extension_providers.dart';
 import 'extension_settings_list.dart';
+import 'extension_standing.dart';
 import 'extension_updates.dart';
 import 'extension_widgets.dart';
 
@@ -48,6 +49,7 @@ class ExtensionPage extends ConsumerWidget {
     final theme = Theme.of(context);
     final manifest = extension.manifest;
     final service = ref.read(extensionServiceProvider);
+    final standing = ref.watch(standingProvider(extension.id));
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         gutter,
@@ -90,6 +92,7 @@ class ExtensionPage extends ConsumerWidget {
                             if (manifest.rating case final rating?
                                 when rating != ContentRating.everyone)
                               RatingMark(rating),
+                            if (standing != null) StandingMark(standing),
                           ],
                         ),
                       ],
@@ -113,6 +116,9 @@ class ExtensionPage extends ConsumerWidget {
                     ),
                   ),
                 ),
+              // An update has a card of its own.
+              if (standing != null && standing.kind != StandingKind.needsUpdate)
+                StandingCard(standing),
               if (manifest.description != null)
                 Text(manifest.description!, style: theme.textTheme.bodyLarge),
               if (extension.enabled)

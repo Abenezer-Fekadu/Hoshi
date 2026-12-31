@@ -250,6 +250,12 @@ read it. There is no `fetch`, `document` or `window`.
   Use that for keys and passwords.
 - `"qualities": false` is for anime sites whose videos never come in several
   qualities. The app then has no setting for it.
+- `status` puts a label on the extension: `"outdated"` when the site changed and something
+  does not work until the next version, `"broken"` when it does not work, and `"obsolete"` when
+  nobody works on it any more. `statusNote` says more, in a sentence. The app reads both from
+  the repository, so they need no new `version`. Remove them when it works again. The app
+  itself adds "Needs update", "Needs newer Hoshi" and, for one that its repository dropped,
+  "Obsolete".
 - `content` says who the titles are for: `"everyone"`, `"mixed"` when some are 18+, or
   `"adult"`. Only people who ask for the last kind see it. Add `"adult": true` to it for
   versions of Hoshi before 0.14.

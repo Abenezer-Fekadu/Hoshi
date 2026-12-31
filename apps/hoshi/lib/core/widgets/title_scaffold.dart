@@ -1,4 +1,7 @@
-import 'package:flutter/rendering.dart' show ScrollDirection;
+import 'dart:ui' show lerpDouble;
+
+import 'package:flutter/rendering.dart'
+    show RenderAbstractViewport, ScrollDirection;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -76,6 +79,26 @@ class _TitleScaffoldState extends ConsumerState<TitleScaffold> {
     return false;
   }
 
+  /// Goes to where the page says what the title is about: to [place], or to
+  /// the top.
+  void _showInfo(GlobalKey? place) {
+    setState(() => _isMoving = false);
+    // What the bar asked for may only appear in the next frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      final box = place?.currentContext?.findRenderObject();
+      goToTop(
+        context,
+        _scroll,
+        offset: box == null
+            ? 0
+            : RenderAbstractViewport.of(box).getOffsetToReveal(box, 0).offset -
+                  MediaQuery.paddingOf(context).top -
+                  84,
+      );
+    });
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     body: Stack(
@@ -119,10 +142,7 @@ class _TitleScaffoldState extends ConsumerState<TitleScaffold> {
                   isMoving: _isMoving,
                   title: widget.title,
                   cover: widget.cover,
-                  onUp: () {
-                    setState(() => _isMoving = false);
-                    goToTop(context, _scroll);
-                  },
+                  onInfo: _showInfo,
                   child: widget.bar!,
                 ),
               ),
@@ -183,7 +203,7 @@ class _BarState extends InheritedWidget {
     required this.isMoving,
     required this.title,
     required this.cover,
-    required this.onUp,
+    required this.onInfo,
     required super.child,
   });
 
@@ -191,7 +211,7 @@ class _BarState extends InheritedWidget {
   final bool isMoving;
   final String title;
   final RemoteFile? cover;
-  final VoidCallback onUp;
+  final ValueChanged<GlobalKey?> onInfo;
 
   @override
   bool updateShouldNotify(_BarState old) =>
@@ -327,8 +347,8 @@ class _Tag extends StatelessWidget {
 }
 
 /// Floats below a title: one large button and a small one. While the person
-/// scrolls down, when the top of the page is out of sight, the large one says
-/// which title this is, and stands between the small one and a way back up.
+/// scrolls down it comes apart into three: what the title is about, a wide one
+/// in the middle that says which title this is, and the small one.
 class TitleBar extends StatelessWidget {
   const TitleBar({
     super.key,
@@ -336,6 +356,8 @@ class TitleBar extends StatelessWidget {
     required this.label,
     required this.onPressed,
     required this.secondary,
+    this.onInfo,
+    this.infoKey,
   });
 
   final IconData icon;
@@ -343,183 +365,30 @@ class TitleBar extends StatelessWidget {
   final VoidCallback? onPressed;
   final TitleBarButton secondary;
 
+  /// Called before the page moves to what the title is about.
+  final VoidCallback? onInfo;
+
+  /// Marks where that begins. Without it, the page goes to its top.
+  final GlobalKey? infoKey;
+
   @override
   Widget build(BuildContext context) {
     final state = context.dependOnInheritedWidgetOfExactType<_BarState>();
-    final isMoving = state?.isMoving ?? false;
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: isMoving ? 560 : 400),
-      child: AnimatedSwitcher(
-        duration: Motion.of(context, Motion.standard),
-        switchInCurve: Motion.settle,
-        switchOutCurve: Motion.settle,
-        layoutBuilder: (child, before) => Stack(
-          alignment: Alignment.bottomCenter,
-          children: [...before, ?child],
-        ),
-        transitionBuilder: (child, animation) => FadeTransition(
-          opacity: animation,
-          child: ScaleTransition(
-            scale: Tween(begin: .9, end: 1.0).animate(animation),
-            child: child,
-          ),
-        ),
-        child: isMoving
-            ? _MovingBar(this, state!, key: const ValueKey(true))
-            : _bar(),
+    return LayoutBuilder(
+      builder: (context, constraints) => TweenAnimationBuilder(
+        tween: Tween(end: (state?.isMoving ?? false) ? 1.0 : 0.0),
+        duration: Motion.of(context, Motion.glide),
+        curve: Curves.easeInOutCubic,
+        builder: (context, apart, _) =>
+            _Shape(this, state, apart, constraints.maxWidth),
       ),
     );
-  }
-
-  Widget _bar() => FloatingPanel(
-    key: const ValueKey(false),
-    child: Padding(
-      padding: const EdgeInsets.all(8),
-      child: Row(
-        spacing: 8,
-        children: [
-          Expanded(
-            child: FilledButton.icon(
-              onPressed: onPressed,
-              icon: Icon(icon, size: 24),
-              label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-            ),
-          ),
-          secondary,
-        ],
-      ),
-    ),
-  );
-}
-
-class _MovingBar extends StatelessWidget {
-  const _MovingBar(this.bar, this.state, {super.key});
-
-  static const double _height = 64;
-
-  final TitleBar bar;
-  final _BarState state;
-
-  @override
-  Widget build(BuildContext context) {
-    final TitleBarButton(:icon, :label, :selected, :onTap) = bar.secondary;
-    return Row(
-      spacing: 10,
-      children: [
-        _round(context, icon, label, onTap, selected: selected),
-        Expanded(child: _open(context)),
-        _round(context, Icons.arrow_upward_rounded, 'Back to top', state.onUp),
-      ],
-    );
-  }
-
-  Widget _round(
-    BuildContext context,
-    IconData icon,
-    String label,
-    VoidCallback onTap, {
-    bool selected = false,
-  }) => Tooltip(
-    message: label,
-    child: Pressable(
-      onTap: onTap,
-      label: label,
-      radius: _height / 2,
-      child: FloatingPanel(
-        radius: _height / 2,
-        child: SizedBox.square(
-          dimension: _height,
-          child: Icon(
-            icon,
-            color: selected ? Theme.of(context).colorScheme.primary : null,
-          ),
-        ),
-      ),
-    ),
-  );
-
-  Widget _open(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final pill = FloatingPanel(
-      radius: _height / 2,
-      child: SizedBox(
-        height: _height,
-        child: Row(
-          children: [
-            // Fills the end of the pill, which cuts it round.
-            ExcludeSemantics(
-              child: SizedBox(
-                width: 58,
-                height: _height,
-                child: CoverImage(
-                  cover: state.cover,
-                  title: state.title,
-                  radius: 0,
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    state.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall,
-                  ),
-                  Text(
-                    bar.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              width: 44,
-              height: 44,
-              margin: const EdgeInsets.only(right: 10),
-              decoration: BoxDecoration(
-                color: bar.onPressed == null
-                    ? colors.surfaceContainerHighest
-                    : colors.primary,
-                borderRadius: context.corner(22),
-              ),
-              child: Icon(
-                bar.icon,
-                size: 22,
-                color: bar.onPressed == null
-                    ? colors.onSurfaceVariant
-                    : colors.onPrimary,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-    final open = bar.onPressed;
-    return open == null
-        ? pill
-        : Pressable(
-            onTap: open,
-            label: '${bar.label}, ${state.title}',
-            radius: _height / 2,
-            child: pill,
-          );
   }
 }
 
-class TitleBarButton extends StatelessWidget {
+/// The small button of a [TitleBar].
+class TitleBarButton {
   const TitleBarButton({
-    super.key,
     required this.icon,
     required this.label,
     required this.selected,
@@ -530,39 +399,266 @@ class TitleBarButton extends StatelessWidget {
   final String label;
   final bool selected;
   final VoidCallback onTap;
+}
+
+/// The bar somewhere between whole, with [apart] at 0, and three pieces at 1.
+class _Shape extends StatelessWidget {
+  const _Shape(this.bar, this.state, this.apart, this.room);
+
+  static const double _height = 66;
+
+  final TitleBar bar;
+  final _BarState? state;
+  final double apart;
+  final double room;
+
+  double _between(double whole, double pieces) =>
+      lerpDouble(whole, pieces, apart)!;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Tooltip(
-      message: label,
-      child: Pressable(
-        label: label,
-        radius: 25,
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: Motion.of(context, Motion.standard),
-          width: 64,
-          height: 50,
-          decoration: BoxDecoration(
-            color: selected
-                ? colors.secondaryContainer
-                : colors.surfaceContainerHighest,
-            borderRadius: context.corner(25),
+    final small = bar.secondary;
+    final width = _between(room.clamp(0, 400), room.clamp(0, 560));
+    // How far the buttons are from the edges of the bar.
+    final inset = _between(8, 0);
+    final side = _between(64, _height);
+    return SizedBox(
+      width: width,
+      height: _height,
+      child: Stack(
+        children: [
+          if (apart < 1)
+            Positioned.fill(
+              child: Opacity(
+                opacity: 1 - apart,
+                child: const FloatingPanel(child: SizedBox.expand()),
+              ),
+            ),
+          if (apart > 0)
+            Positioned(
+              left: 0,
+              top: 0,
+              child: Opacity(
+                opacity: apart,
+                child: Transform.scale(
+                  scale: _between(.4, 1),
+                  child: _button(
+                    context,
+                    label: 'About this title',
+                    onTap: () {
+                      bar.onInfo?.call();
+                      state?.onInfo(bar.infoKey);
+                    },
+                    color: colors.surfaceContainerHigh,
+                    width: _height,
+                    height: _height,
+                    child: const Icon(Icons.info_outline_rounded),
+                  ),
+                ),
+              ),
+            ),
+          Positioned(
+            left: _between(8, _height + 10),
+            right: inset + side + _between(8, 10),
+            top: inset,
+            bottom: inset,
+            child: _open(context),
           ),
-          child: AnimatedSwitcher(
-            duration: Motion.of(context, Motion.glide),
-            switchInCurve: Motion.spring,
-            transitionBuilder: (child, animation) =>
-                ScaleTransition(scale: animation, child: child),
-            child: Icon(
-              icon,
-              key: ValueKey(icon),
-              color: selected ? colors.primary : colors.onSurface,
+          Positioned(
+            right: inset,
+            top: inset,
+            child: _button(
+              context,
+              label: small.label,
+              onTap: small.onTap,
+              color: Color.lerp(
+                small.selected
+                    ? colors.secondaryContainer
+                    : colors.surfaceContainerHighest,
+                colors.surfaceContainerHigh,
+                apart,
+              )!,
+              width: side,
+              height: _height - 2 * inset,
+              child: AnimatedSwitcher(
+                duration: Motion.of(context, Motion.glide),
+                switchInCurve: Motion.spring,
+                transitionBuilder: (child, animation) =>
+                    ScaleTransition(scale: animation, child: child),
+                child: Icon(
+                  small.icon,
+                  key: ValueKey(small.icon),
+                  color: small.selected ? colors.primary : colors.onSurface,
+                ),
+              ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  /// A piece has no edge or shadow while it lies on the whole bar.
+  BoxDecoration _surface(BuildContext context, Color color) {
+    final colors = Theme.of(context).colorScheme;
+    final dark = colors.brightness == Brightness.dark;
+    return BoxDecoration(
+      color: color,
+      borderRadius: context.corner(_height / 2),
+      border: Border.all(color: colors.outlineVariant.withValues(alpha: apart)),
+      boxShadow: [
+        BoxShadow(
+          color: Color.fromRGBO(8, 10, 16, (dark ? .5 : .16) * apart),
+          blurRadius: 28,
+          offset: const Offset(0, 10),
+        ),
+      ],
+    );
+  }
+
+  Widget _button(
+    BuildContext context, {
+    required String label,
+    required VoidCallback onTap,
+    required Color color,
+    required double width,
+    required double height,
+    required Widget child,
+  }) => Tooltip(
+    message: label,
+    child: Pressable(
+      onTap: onTap,
+      label: label,
+      radius: height / 2,
+      child: Container(
+        width: width,
+        height: height,
+        decoration: _surface(context, color),
+        child: child,
+      ),
+    ),
+  );
+
+  Widget _open(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final open = bar.onPressed;
+    final piece = DecoratedBox(
+      decoration: _surface(
+        context,
+        Color.lerp(
+          open == null ? colors.surfaceContainerHighest : colors.primary,
+          colors.surfaceContainerHigh,
+          apart,
+        )!,
+      ),
+      child: ClipRRect(
+        borderRadius: context.corner(_height / 2),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            // One is gone before the other comes, or they could not be read.
+            if (apart < .5)
+              Opacity(opacity: 1 - apart * 2, child: _whole(context)),
+            if (apart > .5)
+              Opacity(opacity: apart * 2 - 1, child: _named(context)),
+          ],
         ),
       ),
+    );
+    final title = state?.title ?? '';
+    return open == null
+        ? piece
+        : Pressable(
+            onTap: open,
+            label: apart < .5 ? bar.label : '${bar.label}, $title',
+            radius: _height / 2,
+            child: piece,
+          );
+  }
+
+  Widget _whole(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = bar.onPressed == null
+        ? theme.colorScheme.onSurfaceVariant
+        : theme.colorScheme.onPrimary;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        spacing: 8,
+        children: [
+          Icon(bar.icon, size: 24, color: color),
+          Flexible(
+            child: Text(
+              bar.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelLarge?.copyWith(color: color),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _named(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final title = state?.title ?? '';
+    return Row(
+      children: [
+        // Fills the end of the piece, which cuts it round.
+        ExcludeSemantics(
+          child: SizedBox(
+            width: 58,
+            height: _height,
+            child: CoverImage(cover: state?.cover, title: title, radius: 0),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleSmall,
+              ),
+              Text(
+                bar.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          width: 44,
+          height: 44,
+          margin: const EdgeInsets.only(right: 10),
+          decoration: BoxDecoration(
+            color: bar.onPressed == null
+                ? colors.surfaceContainerHighest
+                : colors.primary,
+            borderRadius: context.corner(22),
+          ),
+          child: Icon(
+            bar.icon,
+            size: 22,
+            color: bar.onPressed == null
+                ? colors.onSurfaceVariant
+                : colors.onPrimary,
+          ),
+        ),
+      ],
     );
   }
 }

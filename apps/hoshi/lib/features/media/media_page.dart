@@ -52,6 +52,7 @@ class CatalogTitlePage extends ConsumerStatefulWidget {
 class _CatalogTitlePageState extends ConsumerState<CatalogTitlePage> {
   /// Null until the person chooses.
   _Tab? _tab;
+  final _tabs = GlobalKey();
   String? _sourceId;
 
   /// The extension that failed, when the person wants to look further.
@@ -242,6 +243,7 @@ class _CatalogTitlePageState extends ConsumerState<CatalogTitlePage> {
         Align(
           alignment: wide ? Alignment.centerLeft : Alignment.center,
           child: PillSwitch(
+            key: _tabs,
             options: {
               _Tab.units: manga ? 'Chapters' : 'Episodes',
               _Tab.about: 'About',
@@ -275,6 +277,8 @@ class _CatalogTitlePageState extends ConsumerState<CatalogTitlePage> {
           );
     final manga = media.type == MediaType.manga;
     return TitleBar(
+      onInfo: () => setState(() => _tab = _Tab.about),
+      infoKey: _tabs,
       icon: unitIcon(media.type),
       label: next?.label ?? (manga ? 'See chapters' : 'See episodes'),
       onPressed: () => next == null

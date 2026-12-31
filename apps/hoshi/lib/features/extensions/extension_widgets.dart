@@ -11,6 +11,7 @@ import '../../core/sources/extension_service.dart';
 import '../../core/widgets/floating_sheet.dart';
 import '../../core/widgets/message_view.dart';
 import 'extension_providers.dart';
+import 'extension_standing.dart';
 import 'language_sheet.dart';
 
 /// "Anime and manga"
@@ -150,6 +151,7 @@ class ExtensionTile extends StatelessWidget {
     this.isPrivate = false,
     this.isPinned = false,
     this.newVersion,
+    this.standing,
     this.onLongPress,
     this.language,
   });
@@ -168,6 +170,9 @@ class ExtensionTile extends StatelessWidget {
 
   /// The version of an update that waits.
   final int? newVersion;
+
+  /// What is wrong with it, if anything.
+  final Standing? standing;
   final VoidCallback? onLongPress;
 
   @override
@@ -210,21 +215,22 @@ class ExtensionTile extends StatelessWidget {
         titleTextStyle: Theme.of(context).textTheme.titleMedium,
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 4),
-          child: Row(
+          child: Wrap(
             spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               VersionMark(manifest.version, next: newVersion),
-              Flexible(
-                child: Text(
-                  [
-                    if (dimmed) 'Switched off',
-                    language == null
-                        ? languagesLabel(manifest)
-                        : languageName(language!),
-                  ].join(', '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+              if (standing case final standing?) StandingMark(standing),
+              Text(
+                [
+                  if (dimmed) 'Switched off',
+                  language == null
+                      ? languagesLabel(manifest)
+                      : languageName(language!),
+                ].join(', '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ],
           ),

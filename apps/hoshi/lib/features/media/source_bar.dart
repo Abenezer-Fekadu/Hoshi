@@ -15,6 +15,7 @@ import '../../core/widgets/floating_sheet.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/motion.dart';
 import '../extensions/extension_settings_list.dart';
+import '../extensions/extension_standing.dart';
 import '../extensions/extension_widgets.dart';
 import 'pick_title_sheet.dart';
 
@@ -105,12 +106,25 @@ class SourceBar extends ConsumerWidget {
                     alignment: Alignment.centerLeft,
                     child: Padding(
                       padding: const EdgeInsets.only(top: 6),
-                      child: _Language(
-                        source,
-                        onTap: languages > 1
-                            ? () =>
-                                  chooseExtensionLanguage(context, ref, source)
-                            : null,
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          _Language(
+                            source,
+                            onTap: languages > 1
+                                ? () => chooseExtensionLanguage(
+                                    context,
+                                    ref,
+                                    source,
+                                  )
+                                : null,
+                          ),
+                          if (ref.watch(standingProvider(source.id))
+                              case final standing?)
+                            StandingMark(standing),
+                        ],
                       ),
                     ),
                   ),
@@ -250,6 +264,13 @@ class SourceBar extends ConsumerWidget {
               contentPadding: const EdgeInsets.symmetric(horizontal: 24),
               leading: ExtensionBadge(extension.manifest, size: 38),
               title: Text(extension.manifest.name),
+              subtitle: switch (ref.read(standingProvider(extension.id))) {
+                final standing? => Align(
+                  alignment: Alignment.centerLeft,
+                  child: StandingMark(standing),
+                ),
+                null => null,
+              },
               trailing: extension.id == sourceId
                   ? const Icon(Icons.check_rounded)
                   : null,

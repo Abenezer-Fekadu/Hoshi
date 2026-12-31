@@ -25,16 +25,22 @@ class RepositoryIndex {
     required this.url,
     required this.name,
     required this.extensions,
+    this.unreadable = const {},
   });
 
   factory RepositoryIndex.fromJson(Uri url, Object? value) {
     final json = asJson(value, 'index');
+    final extensions = [
+      for (final item in json.list('extensions')) ?_listing(url, item),
+    ];
     return RepositoryIndex(
       url: url,
       name: json.string('name'),
-      extensions: [
-        for (final item in json.list('extensions')) ?_listing(url, item),
-      ],
+      extensions: extensions,
+      unreadable: {
+        for (final item in json.list('extensions'))
+          if (item case {'manifest': {'id': final String id}}) id,
+      }.difference({for (final one in extensions) one.manifest.id}),
     );
   }
 
@@ -56,6 +62,9 @@ class RepositoryIndex {
   final Uri url;
   final String name;
   final List<ExtensionListing> extensions;
+
+  /// The ids of those that this app cannot read.
+  final Set<String> unreadable;
 }
 
 /// Reads repository indexes and downloads extension scripts from them.

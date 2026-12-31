@@ -16,7 +16,8 @@ void main() {
     addTearDown(tester.view.reset);
     final database = AppDatabase(NativeDatabase.memory());
     addTearDown(database.close);
-    var opened = 0;
+    var opened = 0, asked = 0, saved = 0;
+    final about = GlobalKey();
     await tester.pumpWidget(
       ProviderScope(
         overrides: [databaseProvider.overrideWithValue(database)],
@@ -24,16 +25,21 @@ void main() {
           home: TitleScaffold(
             title: 'Moth Hour',
             cover: null,
-            slivers: const [SliverToBoxAdapter(child: SizedBox(height: 4000))],
+            slivers: [
+              const SliverToBoxAdapter(child: SizedBox(height: 600)),
+              SliverToBoxAdapter(child: SizedBox(key: about, height: 4000)),
+            ],
             bar: TitleBar(
               icon: Icons.menu_book_rounded,
               label: 'Continue',
               onPressed: () => opened++,
+              onInfo: () => asked++,
+              infoKey: about,
               secondary: TitleBarButton(
                 icon: Icons.bookmark_rounded,
                 label: 'Save',
                 selected: false,
-                onTap: () {},
+                onTap: () => saved++,
               ),
             ),
           ),
@@ -48,25 +54,36 @@ void main() {
 
     final page = find.byType(CustomScrollView);
     await tester.drag(page, const Offset(0, -900));
+    // On the way it is neither the one nor the other.
+    double middle() => tester.getSize(find.byType(ClipRRect).last).width;
+    await tester.pump();
+    final before = middle();
+    await tester.pump(const Duration(milliseconds: 120));
+    final between = middle();
     await tester.pumpAndSettle();
+    expect(between, inExclusiveRange(middle(), before));
     // It says which title this is, between two round buttons.
     expect(find.text('Moth Hour'), findsWidgets);
-    expect(find.byTooltip('Save'), findsOneWidget);
-    expect(find.byTooltip('Back to top'), findsOneWidget);
+    await tester.tap(find.byTooltip('Save'));
+    expect(saved, 1);
+    expect(find.byTooltip('About this title'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.menu_book_rounded));
     expect(opened, 1);
 
     await tester.drag(page, const Offset(0, 100));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Back to top'), findsNothing);
+    expect(find.byTooltip('About this title'), findsNothing);
 
     await tester.drag(page, const Offset(0, -900));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+    await tester.tap(find.byTooltip('About this title'));
     await tester.pumpAndSettle();
     final scroll = tester.widget<CustomScrollView>(page).controller!;
-    expect(scroll.offset, 0);
-    expect(find.byTooltip('Back to top'), findsNothing);
+    expect(asked, 1);
+    // Just below the buttons in the corners.
+    expect(tester.getTopLeft(find.byKey(about)).dy, closeTo(84, 1));
+    expect(scroll.offset, greaterThan(0));
+    expect(find.byTooltip('About this title'), findsNothing);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));

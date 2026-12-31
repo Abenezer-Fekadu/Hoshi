@@ -159,6 +159,14 @@
       "type": "boolean",
       "description": "The same as \"content\": \"adult\", for versions of Hoshi before 0.14."
     },
+    "status": {
+      "enum": ["working", "outdated", "broken", "obsolete"],
+      "description": "How well it works. People see it as a label. \"outdated\": the site changed, and something does not work until the next version. \"broken\": it does not work. \"obsolete\": nobody works on it any more."
+    },
+    "statusNote": {
+      "type": "string",
+      "description": "What exactly does not work, in a sentence."
+    },
     "content": {
       "enum": ["everyone", "mixed", "adult"],
       "description": "Who the titles are for. \"mixed\" has some for adults. Only people who switch it on in the settings see those that are \"adult\"."

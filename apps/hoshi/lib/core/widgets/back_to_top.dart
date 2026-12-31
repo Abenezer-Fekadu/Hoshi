@@ -4,13 +4,19 @@ import '../../app/theme.dart';
 import 'floating.dart';
 import 'motion.dart';
 
-/// Leads back to the beginning of a page.
-void goToTop(BuildContext context, ScrollController controller) {
+/// Leads back to the beginning of a page, or to [offset] in it.
+void goToTop(
+  BuildContext context,
+  ScrollController controller, {
+  double offset = 0,
+}) {
+  final position = controller.position;
+  final target = offset.clamp(0.0, position.maxScrollExtent);
   // From far down, most of the way would only be a blur.
-  final near = controller.position.viewportDimension * 3;
+  final near = target + position.viewportDimension * 3;
   if (controller.offset > near) controller.jumpTo(near);
   controller.animateTo(
-    0,
+    target,
     duration: Motion.of(context, Motion.glide),
     curve: Motion.settle,
   );

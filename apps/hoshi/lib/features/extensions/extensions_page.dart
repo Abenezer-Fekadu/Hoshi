@@ -18,6 +18,7 @@ import '../../core/widgets/page_header.dart';
 import 'arrange_extensions.dart';
 import 'extension_actions.dart';
 import 'extension_providers.dart';
+import 'extension_standing.dart';
 import 'extension_updates.dart';
 import 'extension_widgets.dart';
 import 'find_titles.dart';
@@ -471,6 +472,7 @@ class _InstalledRow extends ConsumerWidget {
       isPinned: idsIn(ref.setting(Settings.pinnedExtensions))
           .contains(extension.id),
       newVersion: update?.manifest.version,
+      standing: ref.watch(standingProvider(extension.id)),
       onLongPress: () => showExtensionActions(context, extension),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
@@ -581,12 +583,13 @@ class _RepositorySection extends ConsumerWidget {
               return ExtensionTile(
                 key: ValueKey(listing.manifest.id),
                 manifest: listing.manifest,
+                standing: standingOf(listing.manifest),
                 trailing: listing.manifest.isSupported
                     ? InstallButton(
                         listing: listing,
                         repositoryUrl: repository.url,
                       )
-                    : const Text('Needs another version of Hoshi'),
+                    : null,
               );
             },
           ),

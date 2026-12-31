@@ -117,6 +117,20 @@ enum ContentRating {
   final String label;
 }
 
+/// How well an extension works, as the people who make it say themselves.
+enum ExtensionStatus {
+  working,
+
+  /// Something the site has does not work, until there is a new version.
+  outdated,
+
+  /// It does not work at all.
+  broken,
+
+  /// Nobody works on it any more.
+  obsolete,
+}
+
 /// Describes an extension: who it is, what it offers, what it may contact.
 class SourceManifest {
   const SourceManifest({
@@ -134,6 +148,8 @@ class SourceManifest {
     this.icon,
     this.image,
     this.rating,
+    this.status = ExtensionStatus.working,
+    this.statusNote,
     this.minRequestIntervalMs = 0,
     this.settings = const [],
     this.hasQualities = true,
@@ -189,6 +205,10 @@ class SourceManifest {
       rating: json['adult'] == true
           ? ContentRating.adult
           : ContentRating.values.asNameMap()[json['content']],
+      status:
+          ExtensionStatus.values.asNameMap()[json['status']] ??
+          ExtensionStatus.working,
+      statusNote: json.stringOrNull('statusNote'),
       minRequestIntervalMs: (json.numberOrNull('minRequestIntervalMs') ?? 0)
           .toInt(),
       settings: json.list('settings').map(SourceSetting.fromJson).toList(),
@@ -233,6 +253,12 @@ class SourceManifest {
 
   /// The app shows those only to people who want them.
   bool get isAdult => rating == ContentRating.adult;
+
+  /// Read from the repository, so that people hear of it without an update.
+  final ExtensionStatus status;
+
+  /// What exactly does not work, in a sentence.
+  final String? statusNote;
   final int minRequestIntervalMs;
   final List<SourceSetting> settings;
 
