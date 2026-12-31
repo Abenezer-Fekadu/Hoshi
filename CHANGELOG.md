@@ -14,6 +14,7 @@ GitHub. Write for the people who use the app.
 - **Updates on computers:** Hoshi tells you as on a phone, and downloads the right file for your system.
 - **On a Linux without a keyring,** Hoshi no longer closes when it looks for your sign-in. It keeps it
   in a file that only you can open.
+- **Episodes on computers** no longer wait forever now and then before they start.
 - **Smooth colours on large cards and in the player.** On some devices, the shade over a picture ended
   in a hard edge, such as on the cards of Discover on a tablet, or across the whole video while the
   buttons were there.

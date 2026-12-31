@@ -186,6 +186,9 @@ class DesktopEngine extends VideoPlayerPlatform {
 class _Session {
   _Session(Media media) {
     video = VideoController(player);
+    // It waits for the next frame without asking for one, so in a window where
+    // nothing moves it would wait forever.
+    WidgetsBinding.instance.scheduleFrame();
     final stream = player.stream;
     _subscriptions = [
       stream.duration.listen((_) => _checkReady()),
