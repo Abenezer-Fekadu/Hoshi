@@ -61,12 +61,13 @@ jobs:
           - { name: fedora, image: 'fedora:latest', kind: rpm }
     container: ${{ matrix.image }}
     steps:
+      # And what every desktop has, but these bare systems do not.
       - name: Get a screen to draw on
         run: |
           case ${{ matrix.kind }} in
-            pkg.tar.zst) pacman -Syu --noconfirm --needed gtk3 xorg-server-xvfb imagemagick mesa ttf-dejavu tar ;;
-            deb) apt-get update -q; DEBIAN_FRONTEND=noninteractive apt-get install -yq xvfb imagemagick libgl1-mesa-dri libegl1 'libgtk-3-0*' fonts-dejavu-core ;;
-            rpm) dnf install -yq xorg-x11-server-Xvfb ImageMagick mesa-dri-drivers mesa-libEGL gtk3 dejavu-sans-fonts tar procps-ng ;;
+            pkg.tar.zst) pacman -Syu --noconfirm --needed gtk3 xorg-server-xvfb imagemagick mesa libglvnd alsa-lib ttf-dejavu tar ;;
+            deb) apt-get update -q; DEBIAN_FRONTEND=noninteractive apt-get install -yq xvfb imagemagick libgl1-mesa-dri libegl1 libgles2 '^libgtk-3-0(t64)?$' '^libasound2(t64)?$' fonts-dejavu-core ;;
+            rpm) dnf install -yq xorg-x11-server-Xvfb ImageMagick mesa-dri-drivers mesa-libEGL libglvnd-gles alsa-lib gtk3 dejavu-sans-fonts tar procps-ng ;;
           esac
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
