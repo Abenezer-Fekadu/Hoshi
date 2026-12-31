@@ -86,6 +86,9 @@ class JsMediaSource implements MediaSource {
   static const _optional = ['servers', 'filters', 'locate'];
   var _offered = const <String>{};
 
+  /// Whether its episodes may be in several places.
+  bool get hasServers => _offered.contains('servers');
+
   void _start(
     String script,
     Map<String, String> settings,

@@ -208,6 +208,25 @@ abstract final class Settings {
     NameLookup.values,
   );
 
+  /// The names of the servers met at one extension, a line for each.
+  static TextSetting serversMet(String extension) =>
+      TextSetting('servers.met.$extension');
+
+  /// Like [servers], for one extension. Empty until it is changed there.
+  static TextSetting serversOf(String extension) =>
+      TextSetting('servers.of.$extension');
+
+  /// Like [videoQuality] and [audio], for one extension. Empty for the same
+  /// as everywhere.
+  static TextSetting qualityOf(String extension) =>
+      TextSetting('player.quality.of.$extension');
+  static TextSetting audioOf(String extension) =>
+      TextSetting('player.audio.of.$extension');
+
+  /// Which `VideoAudio` never to take at one extension, by name.
+  static TextSetting audioOffAt(String extension) =>
+      TextSetting('player.audio.off.$extension');
+
   /// The server chosen last at an extension, by its label.
   static TextSetting server(String extension) =>
       TextSetting('server.$extension');
@@ -291,6 +310,9 @@ abstract final class Settings {
     ReaderDirection.rightToLeft,
     ReaderDirection.values,
   );
+
+  /// Whether the list of chapters in the reader begins with the last one.
+  static const lastChapterFirst = Toggle('reader.lastChapterFirst', false);
 
   /// Opens what is not from Japan as a long strip.
   static const detectWebtoons = Toggle('reader.detectWebtoons', true);

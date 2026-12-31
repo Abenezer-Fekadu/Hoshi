@@ -16,7 +16,19 @@ GitHub. Write for the people who use the app.
   Only extensions that have some show them. New: how sharp the pages of Pepper&Carrot are.
 - **Filters** stand next to Popular and Latest for extensions that have them. Internet Archive
   has them now, and My server offers what your own titles say about themselves.
+- **Each anime extension can play in its own way**: the quality to begin with, subtitles or dub
+  first, which kinds to use, and its own servers in your order. Until you change something, it
+  goes by the settings for all.
+- **Cookies** of an extension can be forgotten without clearing its pictures.
+- **The page of a title makes room.** Its bar shrinks to the buttons while you scroll down, with a
+  way back to the top, and opens again when you scroll up. *Settings, Appearance* turns that off,
+  together with the dock.
+- **Change the extension of a title in one tap.** Its card has a button for that and one for the
+  settings of the extension, and its language is a tap away too.
 - **EPUB** files made of pictures open in the reader, in the order of the book.
+- **Find a chapter while reading.** The list of chapters has a search by number or name, goes from
+  the first to the last or the other way, and shows long titles in groups such as 1–25, which
+  you can also download at once. One tap brings you back to the chapter you are reading.
 
 ## 0.18.1
 

@@ -597,11 +597,11 @@ class DownloadService {
     bool forOther = false,
   }) async {
     final preferences = _preferences();
-    final choice = ServerChoice.of(preferences);
+    final choice = ServerChoice.of(preferences, row.sourceId);
     final servers = inOrderOfChoice(
       choice.allowed(await source.servers(row.unitId)),
       chosen: preferences.get(Settings.server(row.sourceId)),
-      audio: preferences.get(Settings.audio),
+      audio: audioFor(preferences, row.sourceId),
       choice: choice,
     );
     job.check();

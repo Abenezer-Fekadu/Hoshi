@@ -151,6 +151,10 @@
         ]
       }
     },
+    "qualities": {
+      "type": "boolean",
+      "description": "false when a video never comes in several qualities. The app then has no setting for that."
+    },
     "adult": {
       "type": "boolean",
       "description": "The same as \"content\": \"adult\", for versions of Hoshi before 0.14."

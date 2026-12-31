@@ -7,22 +7,48 @@ typedef KnownServer = ({String name, bool on});
 
 /// What the person set about servers.
 class ServerChoice {
-  const ServerChoice({this.known = const [], this.languages = const {}});
+  const ServerChoice({
+    this.known = const [],
+    this.languages = const {},
+    this.kindsOff = const {},
+  });
 
-  factory ServerChoice.of(AppPreferences preferences) => ServerChoice(
-    known: readServers(preferences.get(Settings.servers)),
-    languages: preferences
-        .get(Settings.serverLanguages)
-        .split(',')
-        .where((code) => code.isNotEmpty)
-        .toSet(),
-  );
+  /// With what is set for [extension] before what is set for all of them.
+  factory ServerChoice.of(AppPreferences preferences, [String? extension]) =>
+      ServerChoice(
+        known: _joined(
+          extension == null
+              ? const []
+              : readServers(preferences.get(Settings.serversOf(extension))),
+          readServers(preferences.get(Settings.servers)),
+        ),
+        languages: preferences
+            .get(Settings.serverLanguages)
+            .split(',')
+            .where((code) => code.isNotEmpty)
+            .toSet(),
+        kindsOff: extension == null
+            ? const {}
+            : kindsOffAt(preferences, extension),
+      );
+
+  static List<KnownServer> _joined(
+    List<KnownServer> own,
+    List<KnownServer> general,
+  ) => [
+    ...own,
+    for (final server in general)
+      if (own.every((other) => !_same(other.name, server.name))) server,
+  ];
 
   /// In the order to try them.
   final List<KnownServer> known;
 
   /// Empty for all of them.
   final Set<String> languages;
+
+  /// Never to be taken, such as every dub.
+  final Set<VideoAudio> kindsOff;
 
   int placeOf(VideoServer server) {
     final place = known.indexWhere((other) => _same(other.name, server.name));
@@ -35,12 +61,14 @@ class ServerChoice {
   List<VideoServer> allowed(List<VideoServer> servers) {
     final on = [
       for (final server in servers)
-        if (known.every((k) => k.on || !_same(k.name, server.name))) server,
+        if (!kindsOff.contains(server.audio) &&
+            known.every((k) => k.on || !_same(k.name, server.name)))
+          server,
     ];
     if (on.isEmpty && servers.isNotEmpty) {
       throw const SourceException(
         'All servers of this episode are switched off. Switch one on in '
-        'Settings, Servers.',
+        'Settings, Servers, or in the settings of the extension.',
       );
     }
     if (languages.isEmpty) return on;
@@ -69,11 +97,58 @@ String writeServers(List<KnownServer> servers) => [
     '${on ? '+' : '-'}${name.replaceAll('\n', ' ')}',
 ].join('\n');
 
+/// The quality to begin with, for one extension.
+VideoQuality qualityFor(AppPreferences preferences, String extension) =>
+    VideoQuality.values.asNameMap()[preferences.get(
+      Settings.qualityOf(extension),
+    )] ??
+    preferences.get(Settings.videoQuality);
+
+/// Whether to look for subtitles or a dub first, for one extension.
+VideoAudio audioFor(AppPreferences preferences, String extension) =>
+    VideoAudio.values.asNameMap()[preferences.get(
+      Settings.audioOf(extension),
+    )] ??
+    preferences.get(Settings.audio);
+
+Set<VideoAudio> kindsOffAt(AppPreferences preferences, String extension) {
+  final names = preferences.get(Settings.audioOffAt(extension)).split(',');
+  return {
+    for (final kind in VideoAudio.values)
+      if (names.contains(kind.name)) kind,
+  };
+}
+
+/// The servers met at [extension], as they are set for it.
+List<KnownServer> serversAt(AppPreferences preferences, String extension) {
+  final met = preferences
+      .get(Settings.serversMet(extension))
+      .split('\n')
+      .where((name) => name.isNotEmpty);
+  final known = ServerChoice.of(preferences, extension).known;
+  return [
+    for (final server in known)
+      if (met.any((name) => _same(name, server.name))) server,
+    for (final name in met)
+      if (known.every((server) => !_same(name, server.name)))
+        (name: name, on: true),
+  ];
+}
+
 /// Remembers servers that were not met before, so that they can be arranged.
+
 Future<void> learnServers(
   PreferencesNotifier preferences,
-  List<VideoServer> servers,
-) async {
+  List<VideoServer> servers, {
+  required String extension,
+}) async {
+  final met = Settings.serversMet(extension);
+  final before = preferences.current.get(met);
+  final names = {
+    ...before.split('\n'),
+    for (final server in servers) server.name.trim().replaceAll('\n', ' '),
+  }..remove('');
+  if (names.join('\n') != before) await preferences.set(met, names.join('\n'));
   final known = readServers(preferences.current.get(Settings.servers));
   final all = [...known];
   for (final server in servers) {

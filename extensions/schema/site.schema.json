@@ -1728,18 +1728,33 @@
     }
   },
   "$defs": {
+    "way": {
+      "oneOf": [
+        { "type": "string" },
+        {
+          "type": "object",
+          "description": "One way or another, by what a setting of the manifest says. The first one counts when none fits.",
+          "required": ["by", "use"],
+          "additionalProperties": false,
+          "properties": {
+            "by": { "type": "string", "description": "The key of the setting." },
+            "use": {
+              "type": "object",
+              "minProperties": 1,
+              "additionalProperties": { "$ref": "#/$defs/field" }
+            }
+          }
+        }
+      ]
+    },
     "field": {
       "description": "Where to find a value: \"selector@attribute | filter:argument\" on a page, \"path.to.value\" in JSON. A list is tried in order.",
       "oneOf": [
-        {
-          "type": "string"
-        },
+        { "$ref": "#/$defs/way" },
         {
           "type": "array",
           "minItems": 1,
-          "items": {
-            "type": "string"
-          }
+          "items": { "$ref": "#/$defs/way" }
         }
       ]
     }

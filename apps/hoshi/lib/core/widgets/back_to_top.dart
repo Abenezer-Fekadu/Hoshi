@@ -4,6 +4,18 @@ import '../../app/theme.dart';
 import 'floating.dart';
 import 'motion.dart';
 
+/// Leads back to the beginning of a page.
+void goToTop(BuildContext context, ScrollController controller) {
+  // From far down, most of the way would only be a blur.
+  final near = controller.position.viewportDimension * 3;
+  if (controller.offset > near) controller.jumpTo(near);
+  controller.animateTo(
+    0,
+    duration: Motion.of(context, Motion.glide),
+    curve: Motion.settle,
+  );
+}
+
 /// Adds a button to a long page that leads back to its beginning. It comes
 /// after half a screen.
 class BackToTop extends StatefulWidget {
@@ -23,17 +35,6 @@ class _BackToTopState extends State<BackToTop> {
   void _look() {
     final position = _controller.position;
     _isFar.value = position.pixels > position.viewportDimension * .5;
-  }
-
-  void _goUp() {
-    // From far down, most of the way would only be a blur.
-    final near = _controller.position.viewportDimension * 3;
-    if (_controller.offset > near) _controller.jumpTo(near);
-    _controller.animateTo(
-      0,
-      duration: Motion.of(context, Motion.glide),
-      curve: Motion.settle,
-    );
   }
 
   @override
@@ -62,7 +63,7 @@ class _BackToTopState extends State<BackToTop> {
                 ? FloatingIconButton(
                     icon: Icons.arrow_upward_rounded,
                     label: 'Back to top',
-                    onTap: _goUp,
+                    onTap: () => goToTop(context, _controller),
                   )
                 : const SizedBox.shrink(),
           ),

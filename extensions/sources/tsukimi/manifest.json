@@ -1,8 +1,9 @@
 {
   "id": "tsukimi",
   "name": "Tsukimi",
-  "version": 8,
+  "version": 9,
   "changes": {
+    "9": "Reads site descriptions with fields that depend on a setting.",
     "8": "Reads site descriptions that clean up titles.",
     "7": "Each chapter knows its own page, to open or share.",
     "6": "Says who its titles are for.",

@@ -448,8 +448,10 @@ working as it was tested until its next version. Since a change in the shared
 parts changes every extension, `build_index` insists on a higher version for
 each one that came out different.
 
-Languages, servers and qualities are part of the contract and not settings of
-one extension, so that the app can offer them the same way everywhere. An app
+Languages, servers and qualities are part of the contract and not settings that
+an extension declares, so that the app can offer them the same way everywhere.
+`PlayingSettings` offers them for one extension too: `ServerChoice.of`,
+`qualityFor` and `audioFor` put that before what is set for all. An app
 from before 0.4.0 can run these extensions too: it takes the first server and
 English.
 

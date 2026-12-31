@@ -11,6 +11,7 @@ import '../../core/sources/source_providers.dart';
 import '../../core/widgets/floating_sheet.dart';
 import '../../core/widgets/message_view.dart';
 import 'extension_settings_list.dart';
+import 'playing_settings.dart';
 
 /// What can be done with an installed extension, without leaving the list.
 Future<void> showExtensionActions(
@@ -58,6 +59,7 @@ class _Actions extends ConsumerWidget {
                   if (extension.manifest.languages.length > 1) 'Language',
                   for (final setting in extension.manifest.settings)
                     setting.title,
+                  if (hasPlaying(extension.manifest)) 'Playing',
                 ].join(', '),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -138,6 +140,7 @@ class ExtensionSwitches extends ConsumerWidget {
               'your lists',
         ),
         _ClearCache(extension),
+        _ForgetCookies(id),
       ],
     );
   }
@@ -162,7 +165,7 @@ class _ClearCacheState extends ConsumerState<_ClearCache> {
       final id = widget.extension.id;
       await ref.read(extensionCacheProvider).clear(id);
       if (!mounted) return;
-      // Starts it anew, without the cookies it was given.
+      // Starts it anew, with nothing that it remembered.
       ref
         ..invalidate(sourceProvider(id))
         ..invalidate(extensionCacheUseProvider(id));
@@ -178,14 +181,14 @@ class _ClearCacheState extends ConsumerState<_ClearCache> {
     final use = ref.watch(extensionCacheUseProvider(widget.extension.id)).value;
     return ListTile(
       leading: const Icon(Icons.cleaning_services_rounded),
-      title: const Text('Clear its cache'),
+      title: const Text('Clear its cache and cookies'),
       subtitle: Text(
         _busy
             ? 'Clearing…'
             : _isDone
             ? 'Cleared. It begins afresh'
             : use == null || use.count == 0
-            ? 'Forgets its cookies and starts it again'
+            ? 'No pictures are kept'
             : '${formatBytes(use.bytes)} in '
                   '${use.count} ${use.count == 1 ? 'picture' : 'pictures'}. '
                   'Downloads stay',
@@ -193,4 +196,33 @@ class _ClearCacheState extends ConsumerState<_ClearCache> {
       onTap: _busy ? null : _clear,
     );
   }
+}
+
+/// Cookies live as long as the extension runs, so this starts it again.
+class _ForgetCookies extends ConsumerStatefulWidget {
+  const _ForgetCookies(this.id);
+
+  final String id;
+
+  @override
+  ConsumerState<_ForgetCookies> createState() => _ForgetCookiesState();
+}
+
+class _ForgetCookiesState extends ConsumerState<_ForgetCookies> {
+  var _isDone = false;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    leading: const Icon(Icons.cookie_outlined),
+    title: const Text('Forget only its cookies'),
+    subtitle: Text(
+      _isDone
+          ? 'Forgotten'
+          : 'Helps when a site stops answering. Pictures stay',
+    ),
+    onTap: () {
+      ref.invalidate(sourceProvider(widget.id));
+      setState(() => _isDone = true);
+    },
+  );
 }

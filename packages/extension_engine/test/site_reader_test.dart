@@ -91,6 +91,48 @@ void main() {
     expect(await titleWith({'own': '.*'}), 'Moon (Official) [New]');
   });
 
+  test('a field that depends on a setting', () async {
+    Future<String> titleWith(Map<String, String> settings) async {
+      final source = read(
+        {
+          'read': 'json',
+          'browse': {
+            'url': '/list',
+            'id': 'id',
+            'title': [
+              {
+                'by': 'titles',
+                'use': {
+                  'english': 'en',
+                  'romaji': ['romaji', 'en'],
+                },
+              },
+              'any',
+            ],
+          },
+          'details': <String, Object?>{},
+        },
+        {
+          '/list': [
+            {'id': '1', 'en': 'Moon', 'romaji': 'Tsuki', 'any': 'M'},
+          ],
+        },
+        settings: settings,
+      );
+      final page = await source.browse(
+        SourceListing.popular,
+        MediaType.manga,
+        1,
+      );
+      return page.entries.single.title;
+    }
+
+    expect(await titleWith({'titles': 'romaji'}), 'Tsuki');
+    expect(await titleWith({'titles': 'english'}), 'Moon');
+    // The first one counts for a setting that is not there.
+    expect(await titleWith({}), 'Moon');
+  });
+
   test('a page of HTML', () async {
     final source = read(
       {

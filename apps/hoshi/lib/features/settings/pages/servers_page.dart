@@ -2,12 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart' show VideoAudio, languageName;
 
-import '../../../core/haptics.dart';
 import '../../../core/preferences/preferences.dart';
 import '../../../core/sources/extension_service.dart';
 import '../../../core/sources/source_providers.dart';
 import '../../../core/sources/video_choice.dart';
 import '../../../core/widgets/floating_sheet.dart';
+import '../server_order.dart';
 import '../settings_widgets.dart';
 
 /// Which servers episodes come from, for all extensions.
@@ -127,87 +127,15 @@ class _Arrange extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final servers = readServers(ref.setting(Settings.servers));
-    final colors = Theme.of(context).colorScheme;
     void save(List<KnownServer> servers) =>
         ref.change(Settings.servers, writeServers(servers)).ignore();
-
-    if (servers.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.fromLTRB(24, 0, 24, 28),
-        child: Text(
-          'Play an episode with an extension that has several servers. They '
-          'are listed here from then on.',
-        ),
-      );
-    }
-    return ReorderableListView(
-      shrinkWrap: true,
-      buildDefaultDragHandles: false,
-      padding: const EdgeInsets.only(bottom: 16),
-      proxyDecorator: (child, _, _) => Material(
-        color: colors.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(18),
-        elevation: 6,
-        child: child,
-      ),
-      onReorderStart: (_) => Haptics.choose(),
-      onReorderItem: (from, to) async {
-        final moved = [...servers];
-        moved.insert(to, moved.removeAt(from));
-        save(moved);
-        // Otherwise what was once picked in the player would still go first.
-        await ref.read(preferencesProvider.notifier).forgetServerChoices();
-      },
-      footer: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: Row(
-          children: [
-            TextButton(
-              onPressed: servers.every((server) => server.on)
-                  ? null
-                  : () => save([
-                      for (final s in servers) (name: s.name, on: true),
-                    ]),
-              child: const Text('Switch all on'),
-            ),
-            const Spacer(),
-            TextButton(
-              onPressed: () => save(const []),
-              child: const Text('Start over'),
-            ),
-          ],
-        ),
-      ),
-      children: [
-        for (final (index, (:name, :on)) in servers.indexed)
-          ListTile(
-            key: ValueKey(name),
-            contentPadding: const EdgeInsets.only(left: 8, right: 12),
-            horizontalTitleGap: 4,
-            leading: ReorderableDragStartListener(
-              index: index,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Icon(
-                  Icons.drag_indicator_rounded,
-                  semanticLabel: 'Move $name',
-                ),
-              ),
-            ),
-            title: Text(
-              name,
-              style: TextStyle(color: on ? null : colors.onSurfaceVariant),
-            ),
-            trailing: Switch(
-              value: on,
-              onChanged: (value) => save([
-                for (final (i, other) in servers.indexed)
-                  i == index ? (name: name, on: value) : other,
-              ]),
-            ),
-          ),
-      ],
+    return ServerOrder(
+      readServers(ref.setting(Settings.servers)),
+      onChanged: save,
+      // Otherwise what was once picked in the player would still go first.
+      onMoved: () =>
+          ref.read(preferencesProvider.notifier).forgetServerChoices(),
+      onReset: () => save(const []),
     );
   }
 }

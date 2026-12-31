@@ -8,6 +8,7 @@
   },
   "apiVersion": 1,
   "language": "all",
+  "qualities": false,
   "types": ["anime", "manga"],
   "description": "Your own manga and videos, from any place that holds files. Hoshi's server kit makes the catalog.json it reads.",
   "author": "Hoshi",

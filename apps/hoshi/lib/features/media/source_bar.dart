@@ -13,6 +13,7 @@ import '../../core/tracking/links.dart';
 import '../../core/tracking/source_match.dart';
 import '../../core/widgets/floating_sheet.dart';
 import '../../core/widgets/message_view.dart';
+import '../../core/widgets/motion.dart';
 import '../extensions/extension_settings_list.dart';
 import '../extensions/extension_widgets.dart';
 import 'pick_title_sheet.dart';
@@ -69,63 +70,100 @@ class SourceBar extends ConsumerWidget {
     final error = match.isLoading || looking ? null : match.error;
     final missing = !match.isLoading && titleKey == null && !looking;
     final without = installed.where((s) => s.id == insteadOf).firstOrNull;
+    final private = ref.watch(
+      preferencesProvider.select((p) => p.isPrivate(source.id)),
+    );
+    final status = looking
+        ? 'Not here. Asking the other extensions'
+        : match.isLoading
+        ? 'Looking for this title'
+        : error != null
+        ? 'It did not answer'
+        : missing
+        ? 'Not found here'
+        : private
+        ? '${found ?? 'Opening'}, incognito'
+        : found ?? 'Opening';
+    final change = installed.length > 1
+        ? () => _chooseSource(context, ref, installed).ignore()
+        : null;
+    final colors = Theme.of(context).colorScheme;
     return Column(
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(gutter, 20, gutter, 0),
           child: Card(
-            child: ListTile(
-              contentPadding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
-              leading: ExtensionBadge(source.manifest),
-              title: Text(source.manifest.name),
-              titleTextStyle: Theme.of(context).textTheme.titleMedium,
-              subtitle: Text(
-                looking
-                    ? 'Not here. Asking the other extensions'
-                    : match.isLoading
-                    ? 'Looking for this title'
-                    : missing
-                    ? 'Not found here'
-                    : ref.watch(
-                        preferencesProvider.select(
-                          (p) => p.isPrivate(source.id),
-                        ),
-                      )
-                    ? '${found ?? 'Opening'}, incognito'
-                    : found ?? 'Opening',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (!missing && !looking)
-                    TextButton(
-                      onPressed: () => _pick(context, ref, source),
-                      child: const Text('Wrong title?'),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                ListTile(
+                  contentPadding: const EdgeInsets.fromLTRB(14, 8, 8, 0),
+                  leading: ExtensionBadge(source.manifest),
+                  title: Text(source.manifest.name),
+                  titleTextStyle: Theme.of(context).textTheme.titleMedium,
+                  subtitle: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: _Language(
+                        source,
+                        onTap: languages > 1
+                            ? () =>
+                                  chooseExtensionLanguage(context, ref, source)
+                            : null,
+                      ),
                     ),
-                  if (installed.length > 1 || languages > 1)
-                    PopupMenuButton<VoidCallback>(
-                      tooltip: 'Extension and language',
-                      onSelected: (action) => action(),
-                      itemBuilder: (_) => [
-                        if (installed.length > 1)
-                          PopupMenuItem(
-                            value: () => _chooseSource(context, ref, installed),
-                            child: const Text('Use another extension'),
-                          ),
-                        if (languages > 1)
-                          PopupMenuItem(
-                            value: () =>
-                                chooseExtensionLanguage(context, ref, source),
-                            child: Text(
-                              'Language: ${languageName(source.language!)}',
+                  ),
+                  onTap: change,
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (change != null)
+                        IconButton(
+                          tooltip: 'Use another extension',
+                          icon: const Icon(Icons.unfold_more_rounded),
+                          onPressed: change,
+                        ),
+                      if (hasSettings(source.manifest))
+                        IconButton(
+                          tooltip: 'Settings of ${source.manifest.name}',
+                          icon: const Icon(Icons.tune_rounded),
+                          onPressed: () =>
+                              showExtensionSettings(context, source),
+                        ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 8, 4),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: Text(
+                            status,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: error != null || missing
+                                  ? colors.error
+                                  : colors.onSurfaceVariant,
                             ),
                           ),
-                      ],
-                    ),
-                ],
-              ),
+                        ),
+                      ),
+                      if (!missing && !looking)
+                        TextButton.icon(
+                          onPressed: () => _pick(context, ref, source),
+                          icon: const Icon(Icons.swap_horiz_rounded, size: 20),
+                          label: const Text('Wrong title?'),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -230,5 +268,54 @@ class SourceBar extends ConsumerWidget {
         await ref.read(linkRepositoryProvider).set(link.key, media.ids);
       }
     }
+  }
+}
+
+/// What an extension speaks, to change where it speaks several languages.
+class _Language extends StatelessWidget {
+  const _Language(this.extension, {required this.onTap});
+
+  final InstalledExtension extension;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final name = languageName(
+      extension.language ?? extension.manifest.language,
+    );
+    final mark = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: ShapeDecoration(
+        shape: const StadiumBorder(),
+        color: colors.secondaryContainer,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: colors.onSecondaryContainer,
+              ),
+            ),
+          ),
+          if (onTap != null)
+            Icon(
+              Icons.expand_more_rounded,
+              size: 16,
+              color: colors.onSecondaryContainer,
+            ),
+        ],
+      ),
+    );
+    final onTapped = onTap;
+    return onTapped == null
+        ? mark
+        : Pressable(onTap: onTapped, label: 'Language: $name', child: mark);
   }
 }

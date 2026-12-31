@@ -245,9 +245,11 @@ read it. There is no `fetch`, `document` or `window`.
 - `settings` declares what people can set, and only the extensions that declare
   something have settings: `text`, `url`, `toggle` and `select`. Declare only what
   the site supports and your extension uses. Languages belong in `languages`, and
-  the quality of a video is chosen in the player. With
+  see below for what every anime extension gets by itself. With
   `"secret": true`, a `text` is hidden while it is typed and left out of backups.
   Use that for keys and passwords.
+- `"qualities": false` is for anime sites whose videos never come in several
+  qualities. The app then has no setting for it.
 - `content` says who the titles are for: `"everyone"`, `"mixed"` when some are 18+, or
   `"adult"`. Only people who ask for the last kind see it. Add `"adult": true` to it for
   versions of Hoshi before 0.14.
@@ -279,6 +281,41 @@ And what they do, in `site.json`:
 
 `{settings.name}` works in every address, and in a field after `format:`. In a
 script, use `settings.name`. A toggle is the text `"true"` or `"false"`.
+
+A site with several addresses, and one that has its titles in several
+languages:
+
+```json
+"settings": [
+  { "key": "domain", "type": "select", "title": "Preferred domain", "default": "example.si",
+    "options": [{ "value": "example.si", "label": "example.si" }, { "value": "example.org", "label": "example.org" }] },
+  { "key": "titles", "type": "select", "title": "Titles in", "default": "romaji",
+    "options": [{ "value": "romaji", "label": "Romaji" }, { "value": "english", "label": "English" }] }
+]
+```
+
+```json
+"baseUrl": "https://{settings.domain}",
+"browse": { "items": ".card", "title": { "by": "titles", "use": { "romaji": "@data-jp", "english": ".name" } } }
+```
+
+Put every domain into `hosts`. `by` works for any field, also as one of a list.
+
+### What anime extensions get by themselves
+
+Do not declare these. The app shows them under "Playing" in the settings of the
+extension, and uses them for the player, for downloads and on a TV:
+
+| Setting | Is there when |
+| --- | --- |
+| Quality to begin with | Unless the manifest says `"qualities": false` |
+| Look first for: subtitled, dubbed or original | There is `servers` |
+| Kinds to use | There is `servers`. It goes by their `audio` |
+| Servers: their order, and which are off | There is `servers`. They are listed once an episode was played |
+
+Fillers are marked in every extension, and clearing cookies and cache is in the
+menu of each. For what only your site has, such as HLS links or AV1, declare a
+`toggle` and use it in `main.js`.
 
 ## Publish it
 

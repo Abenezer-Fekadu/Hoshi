@@ -55,13 +55,57 @@ void main() {
     addTearDown(container.dispose);
     final preferences = container.read(preferencesProvider.notifier);
     await preferences.set(Settings.servers, '-Star');
-    await learnServers(preferences, [...servers, _server(' moon ')]);
+    await learnServers(preferences, [
+      ...servers,
+      _server(' moon '),
+    ], extension: 'a');
     expect(preferences.current.get(Settings.servers), '-Star\n+Moon\n+Comet');
 
     await preferences.set(Settings.server('a'), 'Moon');
     await preferences.forgetServerChoices();
     expect(preferences.current.get(Settings.server('a')), '');
     expect(preferences.current.get(Settings.servers), startsWith('-Star'));
+  });
+
+  test('an extension can have its own way of playing', () async {
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final container = ProviderContainer(
+      overrides: [databaseProvider.overrideWithValue(db)],
+    );
+    addTearDown(container.dispose);
+    final preferences = container.read(preferencesProvider.notifier);
+    await learnServers(preferences, servers, extension: 'a');
+    await learnServers(preferences, [_server('Sun')], extension: 'b');
+    List<String> met(String id) => [
+      for (final server in serversAt(preferences.current, id)) server.name,
+    ];
+    expect(met('a'), ['Moon', 'Star', 'Comet']);
+    expect(met('b'), ['Sun']);
+
+    await preferences.set(Settings.serversOf('a'), '+Comet\n-Moon');
+    expect(order(ServerChoice.of(preferences.current, 'a')), ['Comet', 'Star']);
+    expect(order(ServerChoice.of(preferences.current, 'b')), [
+      'Moon',
+      'Star',
+      'Comet',
+    ]);
+    // One that is switched off everywhere stays so where nothing else is said.
+    await preferences.set(Settings.servers, '+Moon\n-Star');
+    expect(order(ServerChoice.of(preferences.current, 'a')), ['Comet']);
+
+    await preferences.set(Settings.qualityOf('a'), VideoQuality.p480.name);
+    await preferences.set(Settings.audioOf('a'), VideoAudio.dub.name);
+    expect(qualityFor(preferences.current, 'a'), VideoQuality.p480);
+    expect(qualityFor(preferences.current, 'b'), VideoQuality.best);
+    expect(audioFor(preferences.current, 'a'), VideoAudio.dub);
+    expect(audioFor(preferences.current, 'b'), VideoAudio.sub);
+
+    await preferences.set(Settings.audioOffAt('b'), 'sub');
+    expect(
+      () => order(ServerChoice.of(preferences.current, 'b')),
+      throwsA(isA<SourceException>()),
+    );
   });
 
   group('names of sites', () {

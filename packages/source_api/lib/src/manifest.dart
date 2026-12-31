@@ -136,6 +136,7 @@ class SourceManifest {
     this.rating,
     this.minRequestIntervalMs = 0,
     this.settings = const [],
+    this.hasQualities = true,
     required this.raw,
   });
 
@@ -191,6 +192,7 @@ class SourceManifest {
       minRequestIntervalMs: (json.numberOrNull('minRequestIntervalMs') ?? 0)
           .toInt(),
       settings: json.list('settings').map(SourceSetting.fromJson).toList(),
+      hasQualities: json['qualities'] != false,
       raw: json,
     );
   }
@@ -233,6 +235,9 @@ class SourceManifest {
   bool get isAdult => rating == ContentRating.adult;
   final int minRequestIntervalMs;
   final List<SourceSetting> settings;
+
+  /// Whether its videos may come in several qualities.
+  final bool hasQualities;
 
   /// The JSON this was read from, kept so it can be stored unchanged.
   final Map<String, Object?> raw;

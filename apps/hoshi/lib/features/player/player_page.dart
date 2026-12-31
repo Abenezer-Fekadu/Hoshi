@@ -18,6 +18,7 @@ import '../../core/providers.dart';
 import '../../core/sources/episode_notes.dart';
 import '../../core/sources/open_unit.dart';
 import '../../core/sources/source_providers.dart';
+import '../../core/sources/video_choice.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/page_shortcuts.dart';
 import '../cast/cast_controller.dart';
@@ -199,7 +200,10 @@ class _PlayerState extends ConsumerState<_Player> {
       autoNext: preferences.get(Settings.autoplayNext),
       seekStep: preferences.get(Settings.seekStep).round(),
       // For a video that has several languages in it.
-      preferredAudioLanguage: switch (preferences.get(Settings.audio)) {
+      preferredAudioLanguage: switch (audioFor(
+        preferences,
+        widget.open.key.sourceId,
+      )) {
         VideoAudio.dub => 'en',
         _ => 'ja',
       },
@@ -332,10 +336,10 @@ class _PlayerState extends ConsumerState<_Player> {
 
   /// How tall the picture may be. Begins with the setting, and then goes by
   /// what the person picks.
-  late int? _tallest = ref
-      .read(preferencesProvider)
-      .get(Settings.videoQuality)
-      .height;
+  late int? _tallest = qualityFor(
+    ref.read(preferencesProvider),
+    widget.open.key.sourceId,
+  ).height;
   var _picked = false;
   var _applied = false;
 

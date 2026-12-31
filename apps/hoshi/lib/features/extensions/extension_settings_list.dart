@@ -7,10 +7,13 @@ import '../../core/sources/extension_service.dart';
 import '../../core/sources/source_providers.dart';
 import '../../core/widgets/floating_sheet.dart';
 import 'language_sheet.dart';
+import 'playing_settings.dart';
 
-/// Whether there is anything about [manifest] to set. Most have nothing.
+/// Whether there is anything about [manifest] to set.
 bool hasSettings(SourceManifest manifest) =>
-    manifest.settings.isNotEmpty || manifest.languages.length > 1;
+    manifest.settings.isNotEmpty ||
+    manifest.languages.length > 1 ||
+    hasPlaying(manifest);
 
 /// The settings of one extension, over the page that shows its titles.
 Future<void> showExtensionSettings(
@@ -54,6 +57,7 @@ class ExtensionSettingsList extends ConsumerWidget {
           ),
         for (final setting in manifest.settings)
           _row(context, ref, extension, setting),
+        if (hasPlaying(manifest)) PlayingSettings(manifest),
       ],
     );
   }

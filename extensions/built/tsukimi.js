@@ -196,17 +196,24 @@ const defineSite = (() => {
       .filter((value) => value !== null && value !== undefined && value !== '');
   }
 
+  /**
+   * The ways to find a field. One of them may depend on a setting:
+   * { "by": "titles", "use": { "english": ".en", "romaji": ".jp" } }
+   */
+  const waysOf = (field) => [].concat(field ?? []).flatMap((way) =>
+    way && way.by ? waysOf(way.use[settings[way.by]] ?? Object.values(way.use)[0]) : [way]);
+
   /** A field may be a list of ways to find it. The first that works counts. */
   function read(node, field, context) {
     if (field === undefined || field === null) return undefined;
-    for (const way of [].concat(field)) {
+    for (const way of waysOf(field)) {
       const [first] = values(node, way, context);
       if (first !== undefined) return first;
     }
     return undefined;
   }
   const readAll = (node, field, context) => {
-    for (const way of field === undefined ? [] : [].concat(field)) {
+    for (const way of waysOf(field)) {
       const found = values(node, way, context);
       if (found.length) return found;
     }

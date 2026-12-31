@@ -62,12 +62,15 @@ class EpisodePlaylist {
         return forTv && inPieces ? null : kept;
       },
       showSubtitles: preferences.get(Settings.subtitles),
-      beginWith: preferences.get(Settings.videoQuality),
-      audio: preferences.get(Settings.audio),
+      beginWith: qualityFor(preferences, key.sourceId),
+      audio: audioFor(preferences, key.sourceId),
       serverLabel: preferences.get(Settings.server(key.sourceId)),
-      choice: () => ServerChoice.of(read(preferencesProvider)),
-      onServers: (servers) =>
-          learnServers(read(preferencesProvider.notifier), servers).ignore(),
+      choice: () => ServerChoice.of(read(preferencesProvider), key.sourceId),
+      onServers: (servers) => learnServers(
+        read(preferencesProvider.notifier),
+        servers,
+        extension: key.sourceId,
+      ).ignore(),
       parts: (unit) async {
         final number = unit.number;
         if (!preferences.get(Settings.episodeFacts) ||
