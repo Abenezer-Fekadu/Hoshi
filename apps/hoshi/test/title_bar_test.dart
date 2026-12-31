@@ -7,7 +7,7 @@ import 'package:hoshi/core/widgets/title_scaffold.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  testWidgets('the bar of a title shrinks while scrolling down', (
+  testWidgets('the bar of a title changes while scrolling down', (
     tester,
   ) async {
     tester.view
@@ -22,7 +22,7 @@ void main() {
         overrides: [databaseProvider.overrideWithValue(database)],
         child: MaterialApp(
           home: TitleScaffold(
-            title: 'T',
+            title: 'Moth Hour',
             cover: null,
             slivers: const [SliverToBoxAdapter(child: SizedBox(height: 4000))],
             bar: TitleBar(
@@ -49,14 +49,16 @@ void main() {
     final page = find.byType(CustomScrollView);
     await tester.drag(page, const Offset(0, -900));
     await tester.pumpAndSettle();
-    expect(find.text('Continue'), findsNothing);
-    expect(tester.getSize(find.byType(TitleBar)).width, lessThan(240));
+    // It says which title this is, between two round buttons.
+    expect(find.text('Moth Hour'), findsWidgets);
+    expect(find.byTooltip('Save'), findsOneWidget);
+    expect(find.byTooltip('Back to top'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.menu_book_rounded));
     expect(opened, 1);
 
     await tester.drag(page, const Offset(0, 100));
     await tester.pumpAndSettle();
-    expect(find.text('Continue'), findsOneWidget);
+    expect(find.byTooltip('Back to top'), findsNothing);
 
     await tester.drag(page, const Offset(0, -900));
     await tester.pumpAndSettle();
@@ -64,7 +66,7 @@ void main() {
     await tester.pumpAndSettle();
     final scroll = tester.widget<CustomScrollView>(page).controller!;
     expect(scroll.offset, 0);
-    expect(find.text('Continue'), findsOneWidget);
+    expect(find.byTooltip('Back to top'), findsNothing);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));

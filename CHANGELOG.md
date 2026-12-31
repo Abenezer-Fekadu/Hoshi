@@ -20,9 +20,9 @@ GitHub. Write for the people who use the app.
   first, which kinds to use, and its own servers in your order. Until you change something, it
   goes by the settings for all.
 - **Cookies** of an extension can be forgotten without clearing its pictures.
-- **The page of a title makes room.** Its bar shrinks to the buttons while you scroll down, with a
-  way back to the top, and opens again when you scroll up. *Settings, Appearance* turns that off,
-  together with the dock.
+- **The page of a title moves with you.** While you scroll down, its bar becomes a wide button with
+  the cover, the title and the chapter or episode to go on with, between your list and a way back
+  to the top. *Settings, Appearance* turns that off, together with the dock.
 - **Change the extension of a title in one tap.** Its card has a button for that and one for the
   settings of the extension, and its language is a tap away too.
 - **The end of a title.** After the last episode or chapter, Hoshi asks how it was, so that the

@@ -55,7 +55,7 @@ class TitleScaffold extends ConsumerStatefulWidget {
 
 class _TitleScaffoldState extends ConsumerState<TitleScaffold> {
   final _scroll = ScrollController();
-  var _isSmall = false;
+  var _isMoving = false;
 
   @override
   void dispose() {
@@ -66,13 +66,13 @@ class _TitleScaffoldState extends ConsumerState<TitleScaffold> {
   /// As with the dock, and with the same setting.
   bool _onScroll(UserScrollNotification scroll) {
     if (scroll.depth != 0) return false;
-    final isSmall = switch (scroll.direction) {
+    final isMoving = switch (scroll.direction) {
       ScrollDirection.reverse =>
         ref.read(preferencesProvider).get(Settings.dockHides),
       ScrollDirection.forward => false,
-      ScrollDirection.idle => _isSmall,
+      ScrollDirection.idle => _isMoving,
     };
-    if (isSmall != _isSmall) setState(() => _isSmall = isSmall);
+    if (isMoving != _isMoving) setState(() => _isMoving = isMoving);
     return false;
   }
 
@@ -116,9 +116,11 @@ class _TitleScaffoldState extends ConsumerState<TitleScaffold> {
               child: Entrance(
                 index: 4,
                 child: _BarState(
-                  isSmall: _isSmall,
+                  isMoving: _isMoving,
+                  title: widget.title,
+                  cover: widget.cover,
                   onUp: () {
-                    setState(() => _isSmall = false);
+                    setState(() => _isMoving = false);
                     goToTop(context, _scroll);
                   },
                   child: widget.bar!,
@@ -175,19 +177,25 @@ class _TitleScaffoldState extends ConsumerState<TitleScaffold> {
   }
 }
 
-/// Tells the bar of a title how much room it may take.
+/// What the bar of a title has to know about its page.
 class _BarState extends InheritedWidget {
   const _BarState({
-    required this.isSmall,
+    required this.isMoving,
+    required this.title,
+    required this.cover,
     required this.onUp,
     required super.child,
   });
 
-  final bool isSmall;
+  /// Whether the person is on their way down the page.
+  final bool isMoving;
+  final String title;
+  final RemoteFile? cover;
   final VoidCallback onUp;
 
   @override
-  bool updateShouldNotify(_BarState old) => old.isSmall != isSmall;
+  bool updateShouldNotify(_BarState old) =>
+      old.isMoving != isMoving || old.title != title || old.cover != cover;
 }
 
 class _Banner extends StatelessWidget {
@@ -319,7 +327,8 @@ class _Tag extends StatelessWidget {
 }
 
 /// Floats below a title: one large button and a small one. While the person
-/// scrolls down, only their pictures are left, and one that leads back up.
+/// scrolls down, when the top of the page is out of sight, the large one says
+/// which title this is, and stands between the small one and a way back up.
 class TitleBar extends StatelessWidget {
   const TitleBar({
     super.key,
@@ -329,100 +338,182 @@ class TitleBar extends StatelessWidget {
     required this.secondary,
   });
 
-  static const double _button = 64;
-
   final IconData icon;
   final String label;
   final VoidCallback? onPressed;
-  final Widget secondary;
+  final TitleBarButton secondary;
 
   @override
   Widget build(BuildContext context) {
     final state = context.dependOnInheritedWidgetOfExactType<_BarState>();
-    final isSmall = state?.isSmall ?? false;
-    final duration = Motion.of(context, Motion.glide);
-    return LayoutBuilder(
-      builder: (context, space) {
-        final full = space.maxWidth.clamp(0.0, 400.0);
-        return AnimatedContainer(
-          duration: duration,
-          curve: Motion.settle,
-          width: isSmall ? _button * 3 + 8 * 4 + 2 : full,
-          child: FloatingPanel(
-            child: Padding(
-              padding: const EdgeInsets.all(8),
-              child: Row(
+    final isMoving = state?.isMoving ?? false;
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: isMoving ? 560 : 400),
+      child: AnimatedSwitcher(
+        duration: Motion.of(context, Motion.standard),
+        switchInCurve: Motion.settle,
+        switchOutCurve: Motion.settle,
+        layoutBuilder: (child, before) => Stack(
+          alignment: Alignment.bottomCenter,
+          children: [...before, ?child],
+        ),
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: ScaleTransition(
+            scale: Tween(begin: .9, end: 1.0).animate(animation),
+            child: child,
+          ),
+        ),
+        child: isMoving
+            ? _MovingBar(this, state!, key: const ValueKey(true))
+            : _bar(),
+      ),
+    );
+  }
+
+  Widget _bar() => FloatingPanel(
+    key: const ValueKey(false),
+    child: Padding(
+      padding: const EdgeInsets.all(8),
+      child: Row(
+        spacing: 8,
+        children: [
+          Expanded(
+            child: FilledButton.icon(
+              onPressed: onPressed,
+              icon: Icon(icon, size: 24),
+              label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+          ),
+          secondary,
+        ],
+      ),
+    ),
+  );
+}
+
+class _MovingBar extends StatelessWidget {
+  const _MovingBar(this.bar, this.state, {super.key});
+
+  static const double _height = 64;
+
+  final TitleBar bar;
+  final _BarState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final TitleBarButton(:icon, :label, :selected, :onTap) = bar.secondary;
+    return Row(
+      spacing: 10,
+      children: [
+        _round(context, icon, label, onTap, selected: selected),
+        Expanded(child: _open(context)),
+        _round(context, Icons.arrow_upward_rounded, 'Back to top', state.onUp),
+      ],
+    );
+  }
+
+  Widget _round(
+    BuildContext context,
+    IconData icon,
+    String label,
+    VoidCallback onTap, {
+    bool selected = false,
+  }) => Tooltip(
+    message: label,
+    child: Pressable(
+      onTap: onTap,
+      label: label,
+      radius: _height / 2,
+      child: FloatingPanel(
+        radius: _height / 2,
+        child: SizedBox.square(
+          dimension: _height,
+          child: Icon(
+            icon,
+            color: selected ? Theme.of(context).colorScheme.primary : null,
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _open(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final pill = FloatingPanel(
+      radius: _height / 2,
+      child: SizedBox(
+        height: _height,
+        child: Row(
+          children: [
+            // Fills the end of the pill, which cuts it round.
+            ExcludeSemantics(
+              child: SizedBox(
+                width: 58,
+                height: _height,
+                child: CoverImage(
+                  cover: state.cover,
+                  title: state.title,
+                  radius: 0,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Tooltip(
-                      message: isSmall ? label : '',
-                      child: FilledButton(
-                        style: FilledButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          minimumSize: const Size(0, 50),
-                        ),
-                        onPressed: onPressed,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(icon, size: 24),
-                            Flexible(
-                              child: AnimatedSize(
-                                duration: duration,
-                                curve: Motion.settle,
-                                alignment: Alignment.centerLeft,
-                                child: isSmall
-                                    ? const SizedBox(height: 24)
-                                    : Padding(
-                                        padding: const EdgeInsets.only(left: 8),
-                                        child: Text(
-                                          label,
-                                          maxLines: 1,
-                                          softWrap: false,
-                                          overflow: TextOverflow.fade,
-                                        ),
-                                      ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                  Text(
+                    state.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall,
                   ),
-                  const SizedBox(width: 8),
-                  secondary,
-                  // Grows out of the edge.
-                  ClipRect(
-                    child: AnimatedAlign(
-                      duration: duration,
-                      curve: Motion.settle,
-                      alignment: Alignment.centerRight,
-                      widthFactor: isSmall ? 1 : 0,
-                      heightFactor: 1,
-                      child: ExcludeSemantics(
-                        excluding: !isSmall,
-                        child: ExcludeFocus(
-                          excluding: !isSmall,
-                          child: Padding(
-                            padding: const EdgeInsets.only(left: 8),
-                            child: TitleBarButton(
-                              icon: Icons.arrow_upward_rounded,
-                              label: 'Back to top',
-                              selected: false,
-                              onTap: () => state?.onUp(),
-                            ),
-                          ),
-                        ),
-                      ),
+                  Text(
+                    bar.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
                     ),
                   ),
                 ],
               ),
             ),
-          ),
-        );
-      },
+            const SizedBox(width: 8),
+            Container(
+              width: 44,
+              height: 44,
+              margin: const EdgeInsets.only(right: 10),
+              decoration: BoxDecoration(
+                color: bar.onPressed == null
+                    ? colors.surfaceContainerHighest
+                    : colors.primary,
+                borderRadius: context.corner(22),
+              ),
+              child: Icon(
+                bar.icon,
+                size: 22,
+                color: bar.onPressed == null
+                    ? colors.onSurfaceVariant
+                    : colors.onPrimary,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
+    final open = bar.onPressed;
+    return open == null
+        ? pill
+        : Pressable(
+            onTap: open,
+            label: '${bar.label}, ${state.title}',
+            radius: _height / 2,
+            child: pill,
+          );
   }
 }
 
