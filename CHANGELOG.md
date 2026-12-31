@@ -3,6 +3,14 @@
 Each version's part of this file becomes its release notes, in the app and on
 GitHub. Write for the people who use the app.
 
+## 0.19.2
+
+- **Back goes one step.** After a search, a filter or *Show all* among the titles of an extension,
+  it brings you to its titles again, and only then to where you came from.
+- **Pictures of extensions** show up as well when their repository has them but left them out of its
+  index.
+- **The three buttons** at the bottom of a title are a little smaller, in line with the others.
+
 ## 0.19.1
 
 - **The bar on the page of a title moves smoothly.** While you scroll, it comes apart into three

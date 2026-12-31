@@ -41,6 +41,22 @@ void main() {
     expect(_manifest({'image': 'data:image/png;base64,AAAA'}).image, [0, 0, 0]);
   });
 
+  test('looks for a missing picture next to the index', () {
+    SourceManifest from(String repository, [String? image]) =>
+        SourceManifest.fromJson({
+          ..._manifest({'image': ?image}).raw,
+        }, repository: Uri.parse(repository));
+    expect(
+      from('https://a.test/main/extensions/index.json').imageUrl,
+      Uri.parse('https://a.test/main/extensions/sources/one/icon.png'),
+    );
+    expect(
+      from('https://a.test/index.json', 'data:image/png;base64,AAAA').imageUrl,
+      isNull,
+    );
+    expect(_manifest({}).imageUrl, isNull);
+  });
+
   testWidgets('shows a letter without a picture, and what it is for', (
     tester,
   ) async {

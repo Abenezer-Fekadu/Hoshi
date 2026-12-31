@@ -50,7 +50,7 @@ class RepositoryIndex {
     try {
       final item = asJson(value, 'extension');
       return ExtensionListing(
-        manifest: SourceManifest.fromJson(item['manifest']),
+        manifest: SourceManifest.fromJson(item['manifest'], repository: url),
         scriptUrl: url.resolve(item.string('script')),
         sha256: item.string('sha256').toLowerCase(),
       );

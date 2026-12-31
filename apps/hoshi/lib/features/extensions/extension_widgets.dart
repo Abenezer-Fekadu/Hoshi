@@ -10,6 +10,7 @@ import '../../core/local/local_source.dart';
 import '../../core/sources/extension_service.dart';
 import '../../core/widgets/floating_sheet.dart';
 import '../../core/widgets/message_view.dart';
+import '../../core/widgets/remote_image.dart';
 import 'extension_providers.dart';
 import 'extension_standing.dart';
 import 'language_sheet.dart';
@@ -71,6 +72,13 @@ class ExtensionBadge extends StatelessWidget {
               ),
       ),
     );
+    final picture = switch (manifest) {
+      SourceManifest(:final image?) => MemoryImage(image) as ImageProvider,
+      SourceManifest(:final imageUrl?) => remoteImageProvider(
+        RemoteFile(imageUrl),
+      ),
+      _ => null,
+    };
     final mark = size * .44;
     return Semantics(
       label: typesLabel(manifest),
@@ -83,13 +91,18 @@ class ExtensionBadge extends StatelessWidget {
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(size * .27),
-              child: switch (manifest.image) {
-                final image? => Image.memory(
-                  image,
+              child: switch (picture) {
+                final picture? => Image(
+                  image: ResizeImage(
+                    picture,
+                    width: (size * MediaQuery.devicePixelRatioOf(context))
+                        .round(),
+                  ),
                   fit: BoxFit.cover,
                   gaplessPlayback: true,
-                  cacheWidth: (size * MediaQuery.devicePixelRatioOf(context))
-                      .round(),
+                  // The letter holds its place until it is there.
+                  frameBuilder: (_, child, frame, atOnce) =>
+                      frame != null || atOnce ? child : letter,
                   errorBuilder: (_, _, _) => letter,
                 ),
                 null => letter,

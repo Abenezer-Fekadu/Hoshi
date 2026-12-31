@@ -178,6 +178,37 @@ void main() {
     expect(find.text('solo title 1'), findsOneWidget);
   });
 
+  testWidgets('going back takes one step at a time', (tester) async {
+    tester.view
+      ..physicalSize = const Size(500, 1400)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await open(tester, {'one': FakeSource('one'), 'two': FakeSource('two')});
+    Future<bool> back() async {
+      final stayed = await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      return stayed;
+    }
+
+    // Opened from the titles of all, and looked for something there.
+    await tester.tap(find.text('Show all').last);
+    await tester.pumpAndSettle();
+    expect(find.text('one title 1'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'zzz');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(find.text('No results for “zzz”'), findsOneWidget);
+
+    expect(await back(), isTrue);
+    expect(find.text('two title 1'), findsOneWidget);
+    expect(find.text('one title 1'), findsNothing);
+    expect(await back(), isTrue);
+    expect(find.text('one title 1'), findsOneWidget);
+    expect(find.text('two title 1'), findsOneWidget);
+    // Nothing is left to undo, so the page itself goes.
+    expect(await back(), isFalse);
+  });
+
   testWidgets('without filters there is no button for them', (tester) async {
     await open(tester, {'solo': FakeSource('solo')});
     expect(find.text('Filters'), findsNothing);

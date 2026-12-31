@@ -10,7 +10,10 @@ import '../providers.dart';
 
 class InstalledExtension {
   InstalledExtension(this.row)
-    : manifest = SourceManifest.fromJson(jsonDecode(row.manifest));
+    : manifest = SourceManifest.fromJson(
+        jsonDecode(row.manifest),
+        repository: Uri.tryParse(row.repositoryUrl),
+      );
 
   /// Part of the app, but shown and chosen like the others.
   InstalledExtension.builtIn(this.manifest)

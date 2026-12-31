@@ -62,6 +62,7 @@ void main() {
     final between = middle();
     await tester.pumpAndSettle();
     expect(between, inExclusiveRange(middle(), before));
+    expect(tester.getSize(find.byType(TitleBar)).height, lessThan(full.height));
     // It says which title this is, between two round buttons.
     expect(find.text('Moth Hour'), findsWidgets);
     await tester.tap(find.byTooltip('Save'));

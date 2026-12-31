@@ -50,8 +50,12 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
   /// Null means all sources.
   late String? _sourceId = widget.sourceId;
 
+  /// The words that were looked for everywhere when one source was opened from
+  /// there. Null when it was chosen another way.
+  String? _fromAll;
+
   /// What was chosen for each source, whose filters are its own.
-  final _filters = <(String, MediaType), FilterChoices>{};
+  final _filters = <(String?, MediaType), FilterChoices>{};
 
   @override
   void dispose() {
@@ -69,9 +73,56 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
     }
   }
 
+  /// Shows [id] alone, or all of them, because the person chose that.
+  void _choose(String? id) => setState(() {
+    _sourceId = id;
+    _fromAll = null;
+  });
+
+  /// Opens one of those that are shown together.
+  void _open(String id) => setState(() {
+    _sourceId = id;
+    _fromAll = _query;
+  });
+
+  /// The one that is shown alone. With one source there is nothing to choose.
+  String? _selectedOf(List<InstalledExtension> sources) => sources.length == 1
+      ? sources.single.id
+      : sources.where((s) => s.id == _sourceId).firstOrNull?.id;
+
+  /// What going back undoes on this page before it leaves it: a search, then
+  /// filters, then having opened one source. Null when nothing is left.
+  VoidCallback? _stepBack(MediaType type, String? selected) {
+    final before = _fromAll ?? widget.query?.trim() ?? '';
+    if (_query.isNotEmpty && _query != before) {
+      return () {
+        _search.text = before;
+        setState(() => _query = before);
+      };
+    }
+    if (_filters[(selected, type)] case final chosen? when !chosen.isEmpty) {
+      return () => setState(() => _filters.remove((selected, type)));
+    }
+    return _fromAll == null ? null : () => _choose(null);
+  }
+
   @override
   Widget build(BuildContext context) {
     final type = ref.setting(Settings.mediaType);
+    final step = _stepBack(
+      type,
+      _selectedOf(ref.watch(sourcesForProvider(type)).value ?? const []),
+    );
+    return PopScope(
+      canPop: step == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) step?.call();
+      },
+      child: _page(context, type),
+    );
+  }
+
+  Widget _page(BuildContext context, MediaType type) {
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -130,7 +181,7 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
       current: selected ?? '',
     );
     if (chosen == null || !mounted) return;
-    setState(() => _sourceId = chosen.isEmpty ? null : chosen);
+    _choose(chosen.isEmpty ? null : chosen);
   }
 
   Widget _content(
@@ -138,10 +189,7 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
     MediaType type,
     List<InstalledExtension> sources,
   ) {
-    // With one source there is nothing to choose, so go straight to it.
-    final selected = sources.length == 1
-        ? sources.single.id
-        : sources.where((s) => s.id == _sourceId).firstOrNull?.id;
+    final selected = _selectedOf(sources);
     final choices = _filters[(selected, type)] ?? const FilterChoices.none();
     final filters = selected == null
         ? const <SourceFilter>[]
@@ -199,7 +247,7 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
           SourceChips(
             sources,
             selected: selected,
-            onSelected: (id) => setState(() => _sourceId = id),
+            onSelected: _choose,
             onMore: () => _chooseSource(sources, selected),
           ),
         if (!searching || filters.isNotEmpty || isSettable)
@@ -245,15 +293,14 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
                         choices: choices,
                       );
                       if (chosen != null && mounted) {
-                        setState(() => _filters[(selected!, type)] = chosen);
+                        setState(() => _filters[(selected, type)] = chosen);
                       }
                     },
                     deleteButtonTooltipMessage: 'Clear filters',
                     onDeleted: choices.isEmpty
                         ? null
-                        : () => setState(
-                            () => _filters.remove((selected!, type)),
-                          ),
+                        : () =>
+                              setState(() => _filters.remove((selected, type))),
                   ),
                 if (isSettable)
                   ActionChip(
@@ -274,7 +321,7 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
                 ? EverywhereView(
                     (query: _query, type: type),
                     key: ValueKey((type, _query)),
-                    onShowAll: (id) => setState(() => _sourceId = id),
+                    onShowAll: _open,
                   )
                 : ListView.builder(
                     key: ValueKey((type, _listing)),
@@ -288,7 +335,7 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
                         keyFor(source.id),
                         key: ValueKey(source.id),
                         name: source.manifest.name,
-                        onShowAll: () => setState(() => _sourceId = source.id),
+                        onShowAll: () => _open(source.id),
                       );
                     },
                   ),

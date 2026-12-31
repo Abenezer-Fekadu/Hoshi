@@ -405,12 +405,15 @@ class TitleBarButton {
 class _Shape extends StatelessWidget {
   const _Shape(this.bar, this.state, this.apart, this.room);
 
-  static const double _height = 66;
+  /// The pieces are as high as the buttons that lay on the whole bar.
+  static const double _wholeHeight = 66, _pieceHeight = 52;
 
   final TitleBar bar;
   final _BarState? state;
   final double apart;
   final double room;
+
+  double get _height => _between(_wholeHeight, _pieceHeight);
 
   double _between(double whole, double pieces) =>
       lerpDouble(whole, pieces, apart)!;
@@ -422,7 +425,7 @@ class _Shape extends StatelessWidget {
     final width = _between(room.clamp(0, 400), room.clamp(0, 560));
     // How far the buttons are from the edges of the bar.
     final inset = _between(8, 0);
-    final side = _between(64, _height);
+    final side = _between(64, _pieceHeight);
     return SizedBox(
       width: width,
       height: _height,
@@ -451,7 +454,7 @@ class _Shape extends StatelessWidget {
                       state?.onInfo(bar.infoKey);
                     },
                     color: colors.surfaceContainerHigh,
-                    width: _height,
+                    width: _pieceHeight,
                     height: _height,
                     child: const Icon(Icons.info_outline_rounded),
                   ),
@@ -459,8 +462,8 @@ class _Shape extends StatelessWidget {
               ),
             ),
           Positioned(
-            left: _between(8, _height + 10),
-            right: inset + side + _between(8, 10),
+            left: _between(8, _pieceHeight + 8),
+            right: inset + side + 8,
             top: inset,
             bottom: inset,
             child: _open(context),
@@ -611,48 +614,52 @@ class _Shape extends StatelessWidget {
         // Fills the end of the piece, which cuts it round.
         ExcludeSemantics(
           child: SizedBox(
-            width: 58,
+            width: 46,
             height: _height,
             child: CoverImage(cover: state?.cover, title: title, radius: 0),
           ),
         ),
         const SizedBox(width: 12),
         Expanded(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleSmall,
-              ),
-              Text(
-                bar.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colors.onSurfaceVariant,
+          // Two lines of larger letters would not fit.
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.3,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall,
                 ),
-              ),
-            ],
+                Text(
+                  bar.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
         const SizedBox(width: 8),
         Container(
-          width: 44,
-          height: 44,
-          margin: const EdgeInsets.only(right: 10),
+          width: 38,
+          height: 38,
+          margin: const EdgeInsets.only(right: 7),
           decoration: BoxDecoration(
             color: bar.onPressed == null
                 ? colors.surfaceContainerHighest
                 : colors.primary,
-            borderRadius: context.corner(22),
+            borderRadius: context.corner(19),
           ),
           child: Icon(
             bar.icon,
-            size: 22,
+            size: 20,
             color: bar.onPressed == null
                 ? colors.onSurfaceVariant
                 : colors.onPrimary,

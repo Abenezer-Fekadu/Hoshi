@@ -147,6 +147,7 @@ class SourceManifest {
     this.author,
     this.icon,
     this.image,
+    this.imageUrl,
     this.rating,
     this.status = ExtensionStatus.working,
     this.statusNote,
@@ -156,7 +157,9 @@ class SourceManifest {
     required this.raw,
   });
 
-  factory SourceManifest.fromJson(Object? value) {
+  /// With the address of the [repository] it is from, a picture that is missing
+  /// is looked for there.
+  factory SourceManifest.fromJson(Object? value, {Uri? repository}) {
     final json = asJson(value, 'manifest');
     final id = json.string('id');
     if (!RegExp(r'^[a-z0-9]+([._-][a-z0-9]+)*$').hasMatch(id)) {
@@ -181,6 +184,7 @@ class SourceManifest {
     if (types.isEmpty) {
       throw const FormatException('"types" must list anime, manga or both');
     }
+    final image = _pictureIn(json['image']);
     return SourceManifest(
       id: id,
       name: json.string('name'),
@@ -201,7 +205,10 @@ class SourceManifest {
       description: json.stringOrNull('description'),
       author: json.stringOrNull('author'),
       icon: json.stringOrNull('icon'),
-      image: _pictureIn(json['image']),
+      image: image,
+      imageUrl: image == null
+          ? repository?.resolve('sources/$id/icon.png')
+          : null,
       rating: json['adult'] == true
           ? ContentRating.adult
           : ContentRating.values.asNameMap()[json['content']],
@@ -247,6 +254,10 @@ class SourceManifest {
   /// A small picture, PNG, WebP or JPEG. It comes inside the manifest, as a
   /// `data:` address, so showing it contacts nobody.
   final Uint8List? image;
+
+  /// Where the picture should be when the repository did not put it into its
+  /// index. There may be nothing.
+  final Uri? imageUrl;
 
   /// Who the titles are for. Null when the extension does not say.
   final ContentRating? rating;
