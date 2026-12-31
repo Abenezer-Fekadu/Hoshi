@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/haptics.dart';
 import '../../core/widgets/floating.dart';
+import '../../core/widgets/gradient_fill.dart';
 
 /// For the curious: tap the star on the About page often enough.
 class NightSky extends StatefulWidget {
@@ -120,14 +121,14 @@ class _Sky extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF070B1C), Color(0xFF1B2350), Color(0xFF4A3270)],
-        ).createShader(Offset.zero & size),
+    GradientFill.paint(
+      canvas,
+      size,
+      const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color(0xFF070B1C), Color(0xFF1B2350), Color(0xFF4A3270)],
+      ),
     );
     final now = (time.lastElapsedDuration ?? Duration.zero).inMilliseconds;
     final seconds = now / 1000;

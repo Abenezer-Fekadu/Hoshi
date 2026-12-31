@@ -5,6 +5,7 @@ import 'package:source_api/source_api.dart' show RemoteFile;
 import '../../app/card_style.dart';
 import '../../app/theme.dart';
 import '../tracking/title_pictures.dart';
+import 'gradient_fill.dart';
 import 'motion.dart';
 import 'remote_image.dart';
 
@@ -125,16 +126,14 @@ class PictureCard extends ConsumerWidget {
                 errorBuilder: (_, _, _) =>
                     CoverWash(cover: behind, opacity: .8),
               ),
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    Color(0xE60B0D12),
-                    Color(0xB30B0D12),
-                    Color(0x400B0D12),
-                  ],
-                  stops: [0, .55, 1],
-                ),
+            const GradientFill(
+              LinearGradient(
+                colors: [
+                  Color(0xE60B0D12),
+                  Color(0xB30B0D12),
+                  Color(0x400B0D12),
+                ],
+                stops: [0, .55, 1],
               ),
             ),
             Row(

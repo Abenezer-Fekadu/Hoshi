@@ -3,6 +3,12 @@
 Each version's part of this file becomes its release notes, in the app and on
 GitHub. Write for the people who use the app.
 
+## 0.21.1
+
+- **Smooth colours on large cards and in the player.** On some devices, the shade over a picture ended
+  in a hard edge, such as on the cards of Discover on a tablet, or across the whole video while the
+  buttons were there.
+
 ## 0.21.0
 
 - **See how far a page is.** While a page of a manga loads, a ring fills up and says the percentage

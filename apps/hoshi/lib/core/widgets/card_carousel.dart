@@ -5,6 +5,7 @@ import 'package:source_api/source_api.dart';
 
 import '../../app/card_style.dart';
 import '../../app/theme.dart';
+import 'gradient_fill.dart';
 import 'motion.dart';
 import 'remote_image.dart';
 
@@ -149,12 +150,8 @@ class FeatureCard extends StatelessWidget {
                 alignment: Alignment(-drift, 0),
                 errorBuilder: (_, _, _) => CoverWash(cover: cover),
               ),
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Color(0xE60B0D12), Color(0x660B0D12)],
-                ),
-              ),
+            const GradientFill(
+              LinearGradient(colors: [Color(0xE60B0D12), Color(0x660B0D12)]),
             ),
             Positioned(
               right: 18,

@@ -13,6 +13,7 @@ import '../../core/preferences/preferences.dart';
 import '../../core/tracking/accounts.dart';
 import '../../core/tracking/catalogue_providers.dart';
 import '../../core/tracking/stories.dart';
+import '../../core/widgets/gradient_fill.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/remote_image.dart';
@@ -260,13 +261,11 @@ class _StoryViewerState extends ConsumerState<StoryViewer>
               ),
             ),
           ),
-        const DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xCC0B0D12), Color(0x660B0D12), Color(0xF20B0D12)],
-            ),
+        const GradientFill(
+          LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xCC0B0D12), Color(0x660B0D12), Color(0xF20B0D12)],
           ),
         ),
         SafeArea(

@@ -1,7 +1,7 @@
 name: hoshi
 description: Watch anime and read manga from sources you install.
 publish_to: none
-version: 0.21.0
+version: 0.21.1
 resolution: workspace
 
 environment:
@@ -34,7 +34,7 @@ dependencies:
     git:
       url: https://github.com/Abenezer-Fekadu/lumen-player.git
       path: packages/flutter
-      ref: c84c4c9563f5fd49b62d8c55048102bf1c23f62d
+      ref: fcf467bdb0b0d23218bcb6867e98b66a1171b9c2
   material_ui: ^1.14.0
   # Lets the player run on Linux and Windows; see desktop_engine.dart.
   media_kit: ^1.2.6

@@ -1,43 +1,98 @@
-# Hoshi
+<p align="center">
+  <a href="https://lumen-hoshi-web.vercel.app/hoshi/"><img src="docs/screenshots/banner.webp" width="100%" alt="Hoshi: the calendar, the page of an anime, Home, the reader and another theme"></a>
+</p>
 
-An AniList client that also plays anime and opens manga, in the spirit of Mihon
-and Saikou.
+<h1 align="center">Hoshi</h1>
 
-**[Website, download and guide](https://lumen-hoshi-web.vercel.app/hoshi/)**
+<p align="center">
+  Watch anime, read manga, and let your AniList or MyAnimeList keep up.
+</p>
 
-- **AniList** supplies the titles and keeps your list. Finish an episode or a
-  chapter and your list is updated, or later if you are offline.
-- **Extensions** supply the episodes and chapters. Each one is a small
-  JavaScript file for one website, installed from inside the app. Hoshi comes
-  with none, and offers three.
-- **Local sources**, your own files: CBZ, ZIP, CBR, RAR, EPUB, CB7, 7Z, CBT, TAR and folders of pictures
-  for manga, and videos with their subtitles for anime. What your list says you finished is greyed out.
-- **Servers in your order**, switched on and off, with languages and DNS over HTTPS.
+<p align="center">
+  <a href="https://github.com/Abenezer-Fekadu/Hoshi/releases/latest"><b>Download for Android</b></a> ·
+  <a href="https://lumen-hoshi-web.vercel.app/hoshi/"><b>Website</b></a> ·
+  <a href="https://lumen-hoshi-web.vercel.app/hoshi/guide/"><b>Guide</b></a> ·
+  <a href="CHANGELOG.md"><b>What is new</b></a>
+</p>
+
+Hoshi is an AniList client that also plays anime and opens manga, in the spirit of
+Mihon and Saikou. AniList supplies the titles and keeps your list. Extensions that you
+choose, or your own files, supply the episodes and chapters. Hoshi comes with none, and
+offers four of its own.
+
+## Find something, and know all about it
+
+<p align="center">
+  <img src="docs/screenshots/discover.webp" width="24%" alt="Discover, with what is trending">
+  <img src="docs/screenshots/search.webp" width="24%" alt="Searching for a title">
+  <img src="docs/screenshots/title.webp" width="24%" alt="The page of an anime">
+  <img src="docs/screenshots/cast.webp" width="24%" alt="Characters and who speaks them">
+</p>
+
+- **Search with filters** for genres, themes, years, seasons, length and more, and keep the
+  searches you use often.
+- **Characters, voices, staff, trailers, watch order and scores** on the page of a title.
 - **Updates**: what came out lately, a calendar of the week or month, and the news.
-- **Play on a TV** with Chromecast or DLNA, and use the phone as the remote.
-- **Notifications** for new episodes and chapters, announcements and downloads, also
-  while the app is closed on Android.
-- **Bookmarks, filters, sorting and auto scroll** for long series.
-- **MyAnimeList** as well, or instead. Copy a list from one to the other, or
-  export and import it as a file, and choose what goes along.
-- **Your list by hand**, too: status, progress, score, dates, notes and more.
-- **Search with filters** for genres, themes, years, seasons, length and more,
-  and keep the searches you use often.
-- **Categories and notes in Markdown** for any title, with a Home you arrange.
-- **Characters, voices, staff, trailers and scores** on the page of a title.
-- **Favourites**: titles, characters and people, also on your AniList profile.
-- **Profiles and stories**: what the people you follow at AniList watch and read.
-- **Downloads** in a folder you choose, or with your download manager, and an offline mode.
+- **Notifications** for new episodes and chapters, also while the app is closed.
+
+## Watch
+
+<img src="docs/screenshots/player.webp" width="100%" alt="The player, held sideways">
+
+- Anime plays in [Lumen Player](https://github.com/Abenezer-Fekadu/lumen-player): swipe for
+  brightness and volume, hold to speed up, choose subtitles, quality and server.
 - **Skips openings, endings, recaps and filler**, where volunteers know them.
-- **A PIN or your screen lock, statistics, backups and incognito mode**, for everything or
-  for one extension.
-- **Eight themes**, each in light and dark, with cards, corners, text, effects and
-  vibration to your liking.
+- **Play on a TV** with Chromecast or DLNA, and use the phone as the remote.
+- **Servers in your order**, switched on and off, with languages and DNS over HTTPS.
+
+## Read
+
+<img src="docs/screenshots/two.webp" width="62%" alt="Two pages of a comic side by side, on a tablet"> <img src="docs/screenshots/reader-bars.webp" width="33%" alt="A comic as a long strip, with the controls">
+
+- **Right to left, left to right, two pages or one long strip**, for all titles or for one.
+- **Auto scroll, zoom, tints and dark pages**, and the next chapter follows by itself.
+- **Your own files**: CBZ, ZIP, CBR, RAR, EPUB, CB7, 7Z, CBT, TAR and folders of pictures, and
+  videos with their subtitles. What your list says you finished is greyed out.
+
+## Follow, and take it along
+
+<p align="center">
+  <img src="docs/screenshots/calendar.webp" width="24%" alt="The calendar for the next seven days">
+  <img src="docs/screenshots/stats.webp" width="24%" alt="Statistics of what somebody watched">
+  <img src="docs/screenshots/extensions.webp" width="24%" alt="The page of the extensions">
+  <img src="docs/screenshots/downloads.webp" width="24%" alt="Chapters being downloaded">
+</p>
+
+- **AniList and MyAnimeList**, one or both. Finish an episode or a chapter and your list is
+  updated, or later if you are offline. Copy, import and export lists, or change them by hand.
+- **Profiles and stories**: what the people you follow at AniList watch and read.
+- **Extensions** are small JavaScript files, each for one website, installed from inside the app.
+  Hoshi shows which sites each one may contact.
+- **Downloads** in a folder you choose, or with your download manager, and an offline mode.
+
+## Make it yours
+
+<table><tr>
+<td width="34%"><img src="docs/screenshots/themes.webp" width="100%" alt="Home in one theme after the other"></td>
+<td>
+
+- **Eight themes**, each in light and dark, with cards, corners, text, effects and vibration to
+  your liking.
+- **A Home you arrange**, with categories, favourites and notes in Markdown for any title.
+- **A PIN or your screen lock**, and incognito mode for everything or for one extension.
+- **Statistics and backups** that stay on your device. Hoshi collects nothing.
 - **Storage and permissions** that show what Hoshi keeps and may do, and why.
 
-| Home | Discover | A title |
-| --- | --- | --- |
-| ![Home](docs/screenshots/home.png) | ![Discover](docs/screenshots/discover.png) | ![A title](docs/screenshots/title.png) |
+</td>
+</tr></table>
+
+<sub>These are pictures of the app itself, with titles and covers from [AniList](https://anilist.co), which
+belong to their owners, and an invented profile. The comic is [Pepper&Carrot](https://www.peppercarrot.com)
+by David Revoy, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The photograph in the player is by gregor,
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+[All credits](https://lumen-hoshi-web.vercel.app/credits/)</sub>
+
+## About the project
 
 Built with Flutter as a project for learning how such apps work. Anime plays in
 [Lumen Player](https://github.com/Abenezer-Fekadu/lumen-player).
