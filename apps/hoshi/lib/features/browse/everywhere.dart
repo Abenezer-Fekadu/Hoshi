@@ -8,9 +8,8 @@ import '../../core/sources/extension_service.dart';
 import '../../core/sources/source_providers.dart';
 import '../../core/tracking/source_match.dart';
 
-/// Some words, looked for in all extensions that have [type], or only in the
-/// [pinned] ones.
-typedef EverywhereKey = ({String query, MediaType type, bool pinned});
+/// Some words, looked for in the extensions of a [scope] that have [type].
+typedef EverywhereKey = ({String query, MediaType type, SearchScope scope});
 
 /// How far a search in all extensions is.
 class Everywhere {
@@ -63,18 +62,11 @@ class EverywhereSearch extends Notifier<Everywhere> {
 
   @override
   Everywhere build() {
-    final all =
-        ref.watch(sourcesForProvider(key.type)).value ??
+    final sources =
+        ref
+            .watch(searchSourcesProvider((type: key.type, scope: key.scope)))
+            .value ??
         const <InstalledExtension>[];
-    final pins = idsIn(
-      ref.watch(
-        preferencesProvider.select((p) => p.get(Settings.pinnedExtensions)),
-      ),
-    );
-    final sources = [
-      for (final source in all)
-        if (!key.pinned || pins.contains(source.id)) source,
-    ];
     var gone = false;
     ref.onDispose(() => gone = true);
     final waiting = Queue.of(sources);

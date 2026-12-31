@@ -296,6 +296,7 @@ class _PagedViewState extends State<PagedView>
         : () => widget.onHold!(chapter, index),
     child: PageImage(
       file: chapter.pages[index],
+      number: index + 1,
       crop: widget.crop,
       inverted: widget.inverted,
       fitWidth:

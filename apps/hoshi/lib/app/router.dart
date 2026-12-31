@@ -115,6 +115,9 @@ abstract final class Routes {
   static String findInside([String words = '']) =>
       Uri(path: sources, queryParameters: {'find': words}).toString();
 
+  /// Looks inside the hidden ones.
+  static const findHidden = '$sources?hidden=yes';
+
   /// Browses the extension [id] alone. Others are a tap away.
   static String findIn(String id) =>
       Uri(path: sources, queryParameters: {'in': id}).toString();
@@ -146,6 +149,21 @@ abstract final class Routes {
 
   static String extension(String id) => '$extensions/$id';
 
+  /// The extensions on top of another page, to go back to that.
+  static const installed = '/installed';
+
+  /// Opens the page of an extension, on top of [installed] if that is where
+  /// one is, or else within the main screen for them.
+  static void openExtension(BuildContext context, String id) {
+    final router = GoRouter.of(context);
+    final pages = router.routerDelegate.currentConfiguration.matches;
+    if (pages.any((page) => page.matchedLocation == installed)) {
+      router.push('$installed/$id').ignore();
+    } else {
+      router.go(extension(id));
+    }
+  }
+
   static String media(MediaType type, int id) => '/media/${type.name}/$id';
 
   /// The same, by the number MyAnimeList has for the title.
@@ -166,6 +184,10 @@ abstract final class Routes {
   static String title(TitleKey key) => _build('/title', key);
 
   static String settingsOf(SettingsTopic topic) => '$settings/${topic.name}';
+
+  /// The same page on top of another one, to go back to that.
+  static String openSettings(SettingsTopic topic) =>
+      '$settings-page/${topic.name}';
 
   /// Opens the reader or the player, whichever suits the title.
   static String unit(TitleKey key, String unitId) => _build(
@@ -253,23 +275,8 @@ final routerProvider = Provider<GoRouter>((ref) {
             for (final topic in SettingsTopic.values)
               GoRoute(
                 path: topic.name,
-                pageBuilder: (context, state) => _page(state, switch (topic) {
-                  SettingsTopic.appearance => const AppearancePage(),
-                  SettingsTopic.library => const LibraryPage(),
-                  SettingsTopic.player => const PlayerSettingsPage(),
-                  SettingsTopic.servers => const ServersPage(),
-                  SettingsTopic.reader => const ReaderSettingsPage(),
-                  SettingsTopic.extensions => const ExtensionSettingsPage(),
-                  SettingsTopic.downloads => const DownloadSettingsPage(),
-                  SettingsTopic.tracking => const TrackingPage(),
-                  SettingsTopic.data => const DataPage(),
-                  SettingsTopic.privacy => const PrivacyPage(),
-                  SettingsTopic.permissions => const PermissionsPage(),
-                  SettingsTopic.notifications =>
-                    const NotificationSettingsPage(),
-                  SettingsTopic.advanced => const AdvancedPage(),
-                  SettingsTopic.about => const AboutPage(),
-                }),
+                pageBuilder: (context, state) =>
+                    _page(state, _settingsPage(topic)),
               ),
           ]),
         ],
@@ -429,6 +436,21 @@ final routerProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) => _page(state, const StatisticsPage()),
       ),
       GoRoute(
+        path: Routes.installed,
+        pageBuilder: (context, state) =>
+            _page(state, const Scaffold(body: ExtensionsPage(isOnTop: true))),
+      ),
+      GoRoute(
+        path: '${Routes.installed}/:id',
+        pageBuilder: (context, state) =>
+            _page(state, ExtensionPage(id: state.pathParameters['id']!)),
+      ),
+      for (final topic in SettingsTopic.values)
+        GoRoute(
+          path: Routes.openSettings(topic),
+          pageBuilder: (context, state) => _page(state, _settingsPage(topic)),
+        ),
+      GoRoute(
         path: Routes.files,
         pageBuilder: (context, state) => _page(state, const LocalFilesPage()),
       ),
@@ -438,6 +460,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           state,
           BrowsePage(
             query: state.uri.queryParameters['find'],
+            hidden: state.uri.queryParameters.containsKey('hidden'),
             sourceId: state.uri.queryParameters['in'],
           ),
         ),
@@ -569,3 +592,20 @@ TitleKey _keyOf(GoRouterState state) {
     type: MediaType.parse(query['type']),
   );
 }
+
+Widget _settingsPage(SettingsTopic topic) => switch (topic) {
+  SettingsTopic.appearance => const AppearancePage(),
+  SettingsTopic.library => const LibraryPage(),
+  SettingsTopic.player => const PlayerSettingsPage(),
+  SettingsTopic.servers => const ServersPage(),
+  SettingsTopic.reader => const ReaderSettingsPage(),
+  SettingsTopic.extensions => const ExtensionSettingsPage(),
+  SettingsTopic.downloads => const DownloadSettingsPage(),
+  SettingsTopic.tracking => const TrackingPage(),
+  SettingsTopic.data => const DataPage(),
+  SettingsTopic.privacy => const PrivacyPage(),
+  SettingsTopic.permissions => const PermissionsPage(),
+  SettingsTopic.notifications => const NotificationSettingsPage(),
+  SettingsTopic.advanced => const AdvancedPage(),
+  SettingsTopic.about => const AboutPage(),
+};

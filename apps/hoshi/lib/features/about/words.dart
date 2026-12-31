@@ -6,6 +6,7 @@ typedef Part = ({String title, String text});
 
 const developer = 'Abenezer-Fekadu';
 const sourceCode = 'https://github.com/Abenezer-Fekadu/Hoshi';
+const website = 'https://lumen-hoshi-web.vercel.app/hoshi';
 
 /// Where people can give something, on the page “Support us”. To add a way,
 /// add a line, such as `(title: 'Ko-fi', address: 'https://…')`.
@@ -70,8 +71,9 @@ const questions = <Part>[
   (
     title: 'Where are my downloads?',
     text:
-        'Settings, Downloads shows the folder and lets you choose another '
-        'one. Inside it, each title has a folder of its own.',
+        'Settings, Downloads shows the folder. Change lets you choose any '
+        'other one, on the phone or its memory card. Inside it, each title '
+        'has a folder of its own.',
   ),
   (
     title: 'Can another app download for me?',
@@ -157,6 +159,14 @@ const privacyPolicy = <Part>[
         'song opens it on YouTube. Nothing about you is added.',
   ),
   (
+    title: 'Your files',
+    text:
+        'Hoshi sees a folder only after you choose it. To keep downloads in a '
+        'folder that Android protects, it asks for the right to manage files, '
+        'and uses it for that folder only. None of your files are sent '
+        'anywhere.',
+  ),
+  (
     title: 'Extensions',
     text:
         'An extension contacts the sites that are listed on its page, and no '
@@ -167,8 +177,8 @@ const privacyPolicy = <Part>[
     title: 'Web pages',
     text:
         'When you open the page of a title, the site of an extension or the '
-        'guide, which is at GitHub, inside Hoshi, that site sees you as '
-        'it would in a browser, and can keep cookies here. “Sign out of all '
+        'guide on the website of Hoshi, that site sees you as it would in a '
+        'browser, and can keep cookies here. “Sign out of all '
         'sites” in the menu of such a page deletes them.',
   ),
   (

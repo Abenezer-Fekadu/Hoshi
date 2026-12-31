@@ -89,7 +89,11 @@ InstalledExtension extension(String id) => InstalledExtension(
   ),
 );
 
-Future<void> open(WidgetTester tester, Map<String, FakeSource> sources) async {
+Future<void> open(
+  WidgetTester tester,
+  Map<String, FakeSource> sources, {
+  AppPreferences preferences = const AppPreferences(),
+}) async {
   final database = AppDatabase(NativeDatabase.memory());
   addTearDown(database.close);
   await tester.pumpWidget(
@@ -97,6 +101,7 @@ Future<void> open(WidgetTester tester, Map<String, FakeSource> sources) async {
       retry: (_, _) => null,
       overrides: [
         databaseProvider.overrideWithValue(database),
+        initialPreferencesProvider.overrideWithValue(preferences),
         installedExtensionsProvider.overrideWith(
           (ref) => Stream.value(sources.keys.map(extension).toList()),
         ),
@@ -109,6 +114,43 @@ Future<void> open(WidgetTester tester, Map<String, FakeSource> sources) async {
 }
 
 void main() {
+  testWidgets('hidden extensions are only searched when asked for', (
+    tester,
+  ) async {
+    final sources = {
+      for (final id in ['a7', 'b7', 'c7']) id: FakeSource(id),
+    };
+    await open(
+      tester,
+      sources,
+      preferences: const AppPreferences()
+          .having(Settings.hiddenExtensions, 'c7')
+          .having(Settings.directExtensions, 'b7'),
+    );
+    Future<void> tap(String text) async {
+      await tester.ensureVisible(find.text(text));
+      await tester.tap(find.text(text));
+      await tester.pumpAndSettle();
+    }
+
+    await tester.enterText(find.byType(TextField), 'owl');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(find.text('Found in 2 of 2 extensions'), findsOneWidget);
+    expect(sources['c7']!.searches, 0);
+
+    // Without those that title pages leave out.
+    await tap('Used on title pages 1');
+    expect(find.text('Found in 1 of 1 extensions'), findsOneWidget);
+    expect(find.text('Owl of a7'), findsOneWidget);
+
+    await tap('Hidden 1');
+    expect(find.text('Owl of c7'), findsOneWidget);
+    expect(sources['c7']!.searches, 1);
+    await tap('All 2');
+    expect(find.text('Found in 2 of 2 extensions'), findsOneWidget);
+  });
+
   testWidgets('without extensions it says how to get one', (tester) async {
     await open(tester, {});
     expect(find.text('Get extensions'), findsOneWidget);

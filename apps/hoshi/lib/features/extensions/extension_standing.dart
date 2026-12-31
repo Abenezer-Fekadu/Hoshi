@@ -87,7 +87,7 @@ final standingProvider = Provider.family<Standing?, String>((ref, id) {
           );
   }
   // An update may be what puts it right, unless that does not work either.
-  final update = ref.watch(newUpdatesProvider)[id]?.manifest;
+  final update = ref.watch(allNewUpdatesProvider)[id]?.manifest;
   if (update != null && update.status == ExtensionStatus.working) {
     return (
       kind: StandingKind.needsUpdate,

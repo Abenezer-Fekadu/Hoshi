@@ -28,7 +28,10 @@ import 'repositories_sheet.dart';
 import 'repository_actions.dart';
 
 class ExtensionsPage extends ConsumerStatefulWidget {
-  const ExtensionsPage({super.key});
+  const ExtensionsPage({super.key, this.isOnTop = false});
+
+  /// Whether it lies on another page, to go back to.
+  final bool isOnTop;
 
   @override
   ConsumerState<ExtensionsPage> createState() => _ExtensionsPageState();
@@ -58,15 +61,24 @@ class _ExtensionsPageState extends ConsumerState<ExtensionsPage> {
         children: [
           PageHeader(
             title: 'Extensions',
+            back: widget.isOnTop,
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               spacing: 4,
               children: [
-                TextButton.icon(
-                  onPressed: manage,
-                  icon: const Icon(Icons.dns_outlined, size: 20),
-                  label: const Text('Repositories'),
-                ),
+                // No room for its name beside the arrow.
+                if (widget.isOnTop)
+                  FloatingIconButton(
+                    icon: Icons.dns_outlined,
+                    label: 'Repositories',
+                    onTap: manage,
+                  )
+                else
+                  TextButton.icon(
+                    onPressed: manage,
+                    icon: const Icon(Icons.dns_outlined, size: 20),
+                    label: const Text('Repositories'),
+                  ),
                 const HelpButton(HelpTopic.extensions),
               ],
             ),
@@ -181,8 +193,17 @@ class _ExtensionsPageState extends ConsumerState<ExtensionsPage> {
     List<InstalledExtension> everything,
     List<Repository> repositories,
   ) {
+    final hiddenIds = ref.watch(hiddenExtensionsProvider);
     final installed =
-        ref.watch(orderedExtensionsProvider(type)).value ?? const [];
+        ref.watch(shownExtensionsProvider(type)).value ?? const [];
+    final hidden = [
+      for (final extension
+          in ref.watch(orderedExtensionsProvider(type)).value ??
+              const <InstalledExtension>[])
+        if (hiddenIds.contains(extension.id)) extension,
+    ];
+    // The last one may just have been shown again.
+    final showsHidden = _groups.contains(_Group.hidden) && hidden.isNotEmpty;
     final waiting = ref.watch(newUpdatesProvider);
     final updates = {
       for (final extension in installed) extension.id: ?waiting[extension.id],
@@ -230,8 +251,13 @@ class _ExtensionsPageState extends ConsumerState<ExtensionsPage> {
           .where((e) => updates.containsKey(e.id) && matches(e.manifest))
           .length,
       _Group.others: fitting.values.fold(0, (sum, list) => sum + list.length),
+      _Group.hidden: hidden.where((e) => matches(e.manifest)).length,
     };
-    final unfiltered = _groups.isEmpty;
+    final unfiltered =
+        _groups.isEmpty ||
+        (_groups.length == 1 &&
+            _groups.contains(_Group.hidden) &&
+            !showsHidden);
     final shown = [
       for (final extension in installed)
         if (matches(extension.manifest) &&
@@ -279,13 +305,15 @@ class _ExtensionsPageState extends ConsumerState<ExtensionsPage> {
                       onPressed: () => chooseLanguages(context, ref, count()),
                     ),
                     for (final group in _Group.values)
-                      FilterChip(
-                        label: Text('${group.label} ${counts[group]}'),
-                        selected: _groups.contains(group),
-                        onSelected: (on) => setState(
-                          () => on ? _groups.add(group) : _groups.remove(group),
+                      if (group != _Group.hidden || hidden.isNotEmpty)
+                        FilterChip(
+                          label: Text('${group.label} ${counts[group]}'),
+                          selected: _groups.contains(group),
+                          onSelected: (on) => setState(
+                            () =>
+                                on ? _groups.add(group) : _groups.remove(group),
+                          ),
                         ),
-                      ),
                   ],
                 ),
               ),
@@ -315,7 +343,27 @@ class _ExtensionsPageState extends ConsumerState<ExtensionsPage> {
             itemBuilder: (_, index) =>
                 _InstalledRow(shown[index], key: ValueKey(shown[index].id)),
           ),
+          if (showsHidden) ...[
+            SliverToBoxAdapter(
+              child: SectionTitle(
+                'Hidden',
+                trailing: TextButton.icon(
+                  onPressed: () => context.push(Routes.findHidden),
+                  icon: const Icon(Icons.travel_explore_rounded, size: 20),
+                  label: const Text('Look in them'),
+                ),
+              ),
+            ),
+            SliverList.list(
+              children: [
+                for (final extension in hidden)
+                  if (matches(extension.manifest))
+                    _InstalledRow(extension, key: ValueKey(extension.id)),
+              ],
+            ),
+          ],
           if (shown.isEmpty &&
+              !showsHidden &&
               words.isEmpty &&
               !_groups.contains(_Group.others) &&
               !unfiltered)
@@ -347,7 +395,8 @@ class _ExtensionsPageState extends ConsumerState<ExtensionsPage> {
 enum _Group {
   installed('Installed'),
   updates('Needs update'),
-  others('Not installed');
+  others('Not installed'),
+  hidden('Hidden');
 
   const _Group(this.label);
 
@@ -469,7 +518,7 @@ class _InstalledRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final update = ref.watch(newUpdatesProvider)[extension.id];
+    final update = ref.watch(allNewUpdatesProvider)[extension.id];
     return ExtensionTile(
       manifest: extension.manifest,
       language: extension.language,
@@ -479,7 +528,7 @@ class _InstalledRow extends ConsumerWidget {
       isDirect: idsIn(ref.setting(Settings.directExtensions))
           .contains(extension.id),
       rating: ratingSaid(ref, extension.id),
-      onTap: () => context.go(Routes.extension(extension.id)),
+      onTap: () => Routes.openExtension(context, extension.id),
       isPinned: idsIn(ref.setting(Settings.pinnedExtensions))
           .contains(extension.id),
       newVersion: update?.manifest.version,

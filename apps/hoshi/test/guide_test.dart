@@ -17,12 +17,17 @@ SourceManifest _manifest(List<String> hosts, [String? website]) =>
     });
 
 void main() {
-  test('every info button leads to a part of the guide', () {
+  test('every info button leads to the guide on the website', () {
+    expect(
+      '${HelpTopic.downloads.address}',
+      'https://lumen-hoshi-web.vercel.app/hoshi/guide/#downloads',
+    );
     final headings = {
       for (final line in File('../../docs/guide.md').readAsLinesSync())
         if (line.startsWith('## '))
           line.substring(3).toLowerCase().replaceAll(' ', '-'),
     };
+    // Older versions of the app lead here, and on from here.
     for (final topic in HelpTopic.values) {
       expect(headings, contains(topic.anchor));
     }

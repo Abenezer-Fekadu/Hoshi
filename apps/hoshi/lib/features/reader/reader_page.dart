@@ -28,6 +28,7 @@ import 'auto_reading.dart';
 import 'chapter_join.dart';
 import 'full_page.dart';
 import 'page_colors.dart';
+import 'page_loading.dart';
 import 'paged_view.dart';
 import 'pull_beyond.dart';
 import 'reader_bars.dart';
@@ -90,7 +91,8 @@ class ReaderPage extends ConsumerWidget {
             appBar: AppBar(),
             body: AsyncView<Object>(
               value: open.hasError ? open : pages,
-              data: (_) => const Center(child: CircularProgressIndicator()),
+              data: (_) => _Opening(pages.value),
+              loading: _Opening(pages.value),
               onRetry: () => ref
                 ..invalidate(sourceProvider(titleKey.sourceId))
                 ..invalidate(detailsProvider(titleKey))
@@ -99,6 +101,23 @@ class ReaderPage extends ConsumerWidget {
           ),
     );
   }
+}
+
+/// While the site is asked which pages the chapter has, and then while one of
+/// them shows what shape they are; see [webtoonProvider].
+class _Opening extends StatelessWidget {
+  const _Opening(this.pages);
+
+  final List<RemoteFile>? pages;
+
+  @override
+  Widget build(BuildContext context) => switch (pages) {
+    final pages? when pages.isNotEmpty => PageLoading(
+      pages[measuredPage(pages)].url,
+      number: measuredPage(pages) + 1,
+    ),
+    _ => const Center(child: LoadingRing(null, below: 'Getting the pages')),
+  };
 }
 
 class _Reader extends ConsumerStatefulWidget {

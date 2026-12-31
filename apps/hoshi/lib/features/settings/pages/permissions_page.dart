@@ -120,7 +120,8 @@ class _PermissionsPageState extends ConsumerState<PermissionsPage> {
                   'never sees your fingerprint',
               state: lock ? 'Ready' : 'Not set up',
               isOn: lock,
-              onTap: () => context.go(Routes.settingsOf(SettingsTopic.privacy)),
+              onTap: () =>
+                  context.push(Routes.openSettings(SettingsTopic.privacy)),
             ),
         ]),
         const SettingsSection('Always there', [
@@ -139,7 +140,7 @@ class _PermissionsPageState extends ConsumerState<PermissionsPage> {
           _Row(
             icon: Icons.block_rounded,
             title: 'Location, camera, microphone, contacts',
-            text: 'Nor your photos or all of your files',
+            text: 'Nor your photos',
           ),
         ], note: 'Hoshi has no ads and sends nothing about you to its maker.'),
         if (found.isNotEmpty)
@@ -192,6 +193,13 @@ class _PermissionRow extends StatelessWidget {
         Icons.link_rounded,
         'Opening links',
         'Pages of AniList and MyAnimeList open here',
+      ),
+      Permission.files => (
+        Icons.create_new_folder_rounded,
+        'Downloads in any folder',
+        'Only for a folder that Android protects. Android calls it access to '
+            'all files. Hoshi uses it for the folder you choose, and nothing '
+            'else',
       ),
     };
     return _Row(

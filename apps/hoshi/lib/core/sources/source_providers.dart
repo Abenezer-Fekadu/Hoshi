@@ -55,6 +55,29 @@ final orderedExtensionsProvider =
       ];
     });
 
+/// Ids of those that are only shown when somebody asks for them.
+final hiddenExtensionsProvider = Provider<List<String>>(
+  (ref) => idsIn(
+    ref.watch(
+      preferencesProvider.select((p) => p.get(Settings.hiddenExtensions)),
+    ),
+  ),
+);
+
+/// Those of [orderedExtensionsProvider] that are not hidden.
+final shownExtensionsProvider =
+    FutureProvider.family<List<InstalledExtension>, MediaType>((
+      ref,
+      type,
+    ) async {
+      final hidden = ref.watch(hiddenExtensionsProvider);
+      final all = await ref.watch(orderedExtensionsProvider(type).future);
+      return [
+        for (final extension in all)
+          if (!hidden.contains(extension.id)) extension,
+      ];
+    });
+
 /// [installed] as [ids] has them. New ones come last.
 List<InstalledExtension> inOrder(
   List<InstalledExtension> installed,

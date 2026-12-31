@@ -3,6 +3,26 @@
 Each version's part of this file becomes its release notes, in the app and on
 GitHub. Write for the people who use the app.
 
+## 0.21.0
+
+- **See how far a page is.** While a page of a manga loads, a ring fills up and says the percentage
+  and which page it is.
+- **Hide extensions** you do not want to see all the time. Hold one in the list and switch on *Hide
+  it*: it is gone from the list, from title pages and from searches. The filter **Hidden** in
+  Extensions shows them all, and *Look in them* searches only those.
+- **Search only where it counts:** a new filter in the search in all extensions leaves out those
+  that you do not use on title pages.
+- **Choose any folder for downloads**, on the phone or its memory card, under *Settings, Downloads,
+  Change*. A folder inside Download or Documents works right away. For other ones Android asks you to
+  allow it first.
+- **Offline mode has the coloured bar at the top**, as incognito mode does. With both on, they stand
+  side by side.
+- **Back goes to the settings** from *Settings, Extensions, Installed*, and from other pages that led
+  into another part of the app.
+- **Pictures of extensions** all stand on the same tile now, whatever their shape.
+- **The guide moved to Hoshi's website**, with a search and much more in it. The ⓘ buttons open it
+  there.
+
 ## 0.20.0
 
 - **Back with the gesture of the phone** goes one step. From a title that you opened through *Find

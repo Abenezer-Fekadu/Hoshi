@@ -136,7 +136,11 @@ abstract final class Settings {
 
   /// For searching in all extensions: only the pinned ones, and only those
   /// that found something.
-  static const searchPinned = Toggle('search.pinned', false);
+  static const searchScope = Choice(
+    'search.scope',
+    SearchScope.all,
+    SearchScope.values,
+  );
   static const searchFound = Toggle('search.found', true);
 
   /// See `search_memory.dart`.
@@ -202,6 +206,9 @@ abstract final class Settings {
   /// Ids of those that the pages of titles leave out. They are only for
   /// looking in directly.
   static const directExtensions = TextSetting('extensions.direct');
+
+  /// Ids of those that are only shown when somebody asks for them.
+  static const hiddenExtensions = TextSetting('extensions.hidden');
 
   /// Who the titles of an extension are for, as the person says: the name of a
   /// `ContentRating`. Counts when the extension does not say.
@@ -623,6 +630,8 @@ abstract final class Settings {
     seenStories,
     // Nobody expects these to begin to leave a trace.
     privateExtensions,
+    hiddenExtensions,
+    directExtensions,
     pinnedExtensions,
     pictureSites,
     sharedExtensionOrder,
@@ -834,6 +843,22 @@ enum ScreenRotation {
   landscape('Sideways');
 
   const ScreenRotation(this.label);
+
+  final String label;
+}
+
+/// Which extensions a search in many of them asks.
+enum SearchScope {
+  all('All'),
+  pinned('Pinned'),
+
+  /// Those that title pages use.
+  titles('Used on title pages'),
+
+  /// Those that are hidden, and only them. Never kept.
+  hidden('Hidden');
+
+  const SearchScope(this.label);
 
   final String label;
 }

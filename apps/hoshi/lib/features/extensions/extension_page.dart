@@ -27,11 +27,12 @@ class ExtensionPage extends ConsumerWidget {
 
   final String id;
 
+  static void _leave(BuildContext context) =>
+      context.canPop() ? context.pop() : context.go(Routes.extensions);
+
   @override
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
-    appBar: AppBar(
-      leading: BackButton(onPressed: () => context.go(Routes.extensions)),
-    ),
+    appBar: AppBar(leading: BackButton(onPressed: () => _leave(context))),
     body: AsyncView(
       value: ref.watch(installedExtensionProvider(id)),
       data: (extension) => extension == null
@@ -108,7 +109,7 @@ class ExtensionPage extends ConsumerWidget {
                   child: ListTile(
                     textColor: theme.colorScheme.onPrimaryContainer,
                     title: Text('Version ${update.manifest.version} is here'),
-                    subtitle: ref.watch(newUpdatesProvider).containsKey(id)
+                    subtitle: ref.watch(allNewUpdatesProvider).containsKey(id)
                         ? null
                         : Text('You kept version ${manifest.version}'),
                     trailing: FilledButton(
@@ -230,7 +231,7 @@ class ExtensionPage extends ConsumerWidget {
       danger: true,
     );
     if (!confirmed) return;
-    if (context.mounted) context.go(Routes.extensions);
+    if (context.mounted) _leave(context);
     await service.uninstall(id);
   }
 }

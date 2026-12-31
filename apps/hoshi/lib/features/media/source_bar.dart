@@ -61,7 +61,7 @@ class SourceBar extends ConsumerWidget {
             : 'AniList knows about titles. An extension brings the '
                   '${media.type == MediaType.anime ? 'episodes' : 'chapters'}.',
         action: FilledButton(
-          onPressed: () => context.go(Routes.extensions),
+          onPressed: () => context.push(Routes.installed),
           child: const Text('Get extensions'),
         ),
       );

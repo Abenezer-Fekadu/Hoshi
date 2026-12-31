@@ -16,6 +16,9 @@ enum Permission {
 
   /// Opening links to AniList and MyAnimeList without asking.
   links,
+
+  /// Keeping downloads in any folder. Those that every app may use need none.
+  files,
 }
 
 /// Null where the system has no such thing.

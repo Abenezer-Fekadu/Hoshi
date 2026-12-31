@@ -5,11 +5,13 @@ import '../web/web_page.dart';
 import 'words.dart';
 
 /// Where the guide is. Everything that explains more than fits into the app
-/// leads there, so this is the only line to change when it moves.
-const guide = '$sourceCode/blob/main/docs/guide.md';
+/// leads there, so this is the only line to change when it moves. It is written
+/// in the repository `lumen-hoshi-web`.
+/// It is written in the repository lumen-hoshi-web.
+const guide = '$website/guide/';
 
-/// The parts of the guide. Each has the heading in `docs/guide.md` that
-/// [anchor] is made of; a test compares them.
+/// The parts of the guide. The website has a test that each is
+/// there, and `docs/guide.md` leads on from the links of older versions.
 enum HelpTopic {
   home('home'),
   extensions('extensions'),

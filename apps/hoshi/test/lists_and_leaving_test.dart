@@ -14,9 +14,12 @@ import 'package:hoshi/core/tracking/accounts.dart';
 import 'package:hoshi/core/tracking/sign_in_return.dart';
 import 'package:hoshi/features/browse/browse_page.dart';
 import 'package:hoshi/features/extensions/extension_page.dart';
+import 'package:hoshi/features/extensions/extensions_page.dart';
 import 'package:hoshi/features/history/history_page.dart';
 import 'package:hoshi/features/home/home_page.dart';
 import 'package:hoshi/features/lists/list_picker.dart';
+import 'package:hoshi/features/settings/pages/extension_settings.dart';
+import 'package:hoshi/features/settings/settings_topic.dart';
 import 'package:hoshi/features/statistics/statistics_page.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart';
@@ -145,6 +148,51 @@ void main() {
     expect(find.byType(BrowsePage), findsNothing);
     expect(find.byType(ExtensionPage).hitTestable(), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('offline mode has the bar at the top too', (tester) async {
+    final container = await open(
+      tester,
+      preferences: const AppPreferences().having(Settings.offline, true),
+    );
+    expect(find.text('Offline mode'), findsOneWidget);
+    container
+        .read(preferencesProvider.notifier)
+        .set(Settings.incognito, true)
+        .ignore();
+    await tester.pumpAndSettle();
+    // Side by side, each ends on its own.
+    expect(find.text('Incognito'), findsOneWidget);
+    await tester.tap(find.text('Offline'));
+    await tester.pumpAndSettle();
+    expect(container.read(preferencesProvider).get(Settings.offline), false);
+    expect(find.text('Incognito mode'), findsOneWidget);
+    expect(find.text('Offline mode'), findsNothing);
+  });
+
+  testWidgets('back from the installed extensions is the settings', (
+    tester,
+  ) async {
+    final container = await open(tester);
+    container
+        .read(routerProvider)
+        .go(Routes.settingsOf(SettingsTopic.extensions));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Installed'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Installed'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ExtensionsPage).hitTestable(), findsOneWidget);
+    // And from the page of one of them it is the list again.
+    Routes.openExtension(tester.element(find.byType(ExtensionsPage)), 'moon');
+    await tester.pumpAndSettle();
+    expect(find.byType(ExtensionPage).hitTestable(), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(ExtensionPage), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(ExtensionSettingsPage).hitTestable(), findsOneWidget);
+  });
 
   testWidgets('the button of the open page does something more', (
     tester,

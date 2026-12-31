@@ -75,10 +75,10 @@ class ExtensionSettingsPage extends ConsumerWidget {
             subtitle: updates > 0
                 ? '$updates with an update'
                 : '${installed.length} on this device',
-            onTap: () => context.go(Routes.extensions),
+            onTap: () => context.push(Routes.installed),
           ),
           for (final type in MediaType.values)
-            if (ref.watch(orderedExtensionsProvider(type)).value case final all?
+            if (ref.watch(shownExtensionsProvider(type)).value case final all?
                 when all.length > 1)
               LinkRow(
                 'Order for ${type.name}',
@@ -129,7 +129,7 @@ class _SourceChoice extends ConsumerWidget {
       subtitle: Text(chosen?.manifest.name ?? 'None installed'),
       trailing: sources.isEmpty
           ? TextButton(
-              onPressed: () => context.go(Routes.extensions),
+              onPressed: () => context.push(Routes.installed),
               child: const Text('Get one'),
             )
           : sources.length == 1

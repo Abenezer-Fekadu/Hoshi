@@ -33,7 +33,7 @@ class _Arrange extends ConsumerStatefulWidget {
 class _ArrangeState extends ConsumerState<_Arrange> {
   /// Kept here, so that nothing jumps back until it is saved.
   late final List<InstalledExtension> _installed = [
-    ...ref.read(orderedExtensionsProvider(widget.type)).value ?? const [],
+    ...ref.read(shownExtensionsProvider(widget.type)).value ?? const [],
   ];
 
   late final _pinned = idsIn(

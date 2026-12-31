@@ -5,6 +5,7 @@ import '../../core/preferences/settings.dart';
 import '../../core/widgets/remote_image.dart';
 import 'cropped_image.dart';
 import 'page_colors.dart';
+import 'page_loading.dart';
 
 ImageProvider readerImage(
   RemoteFile file, {
@@ -23,6 +24,7 @@ class PageImage extends StatefulWidget {
   const PageImage({
     super.key,
     required this.file,
+    this.number,
     this.onSize,
     this.crop = false,
     this.split = SplitWide.never,
@@ -33,6 +35,9 @@ class PageImage extends StatefulWidget {
   });
 
   final RemoteFile file;
+
+  /// Which page of the chapter it is, to say so while it loads.
+  final int? number;
 
   /// Leaves out an empty border.
   final bool crop;
@@ -132,7 +137,7 @@ class _PageImageState extends State<PageImage> {
         ? widget.inverted
               ? ColorFiltered(colorFilter: invertedColors, child: child)
               : child
-        : const Center(child: CircularProgressIndicator()),
+        : PageLoading(widget.file.url, number: widget.number),
     errorBuilder: (_, _, _) => Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,

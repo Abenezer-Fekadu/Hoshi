@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -127,6 +126,20 @@ class DownloadPlaceCard extends ConsumerWidget {
     );
   }
 
+  static Future<bool> _allow(BuildContext context) async =>
+      context.mounted &&
+      await confirm(
+        context,
+        title: 'Android protects this folder',
+        message:
+            'To keep downloads there, Hoshi needs the right to manage files, '
+            'which you switch on on the next page. Hoshi uses it for this '
+            'folder only, and you can take it back at any time.\n\n'
+            'A folder inside Download or Documents works without it.',
+        action: 'Continue',
+        icon: Icons.folder_rounded,
+      );
+
   Future<void> _choose(BuildContext context, WidgetRef ref) async {
     final places = await downloadPlaces();
     if (!context.mounted) return;
@@ -154,23 +167,34 @@ class DownloadPlaceCard extends ConsumerWidget {
                   : null,
               onTap: () => Navigator.pop(context, place.path),
             ),
-          // The system lets phones pick a folder, but not put files into it
-          // the way downloads need it.
-          if (!Platform.isAndroid && !Platform.isIOS)
+          if (canPickPlace)
             ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              title: const Text('Another folder'),
-              trailing: const Icon(Icons.create_new_folder_rounded),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 24,
+                vertical: 4,
+              ),
+              title: const Text('Choose a folder'),
+              subtitle: Text(
+                Platform.isAndroid
+                    ? 'Anywhere on the phone or its memory card'
+                    : 'Anywhere on this computer',
+              ),
+              trailing: places.every((place) => place.path != now)
+                  ? const Icon(Icons.check_rounded)
+                  : const Icon(Icons.create_new_folder_rounded),
               onTap: () => Navigator.pop(context, other),
             ),
         ],
       ),
     );
     if (chosen == other) {
-      final folder = await FilePicker.pickDirectory(
-        dialogTitle: 'Keep downloads in',
-      );
-      chosen = folder?.toFilePath();
+      if (!context.mounted) return;
+      try {
+        chosen = await pickPlace(allow: () => _allow(context));
+      } on PlaceProblem catch (problem) {
+        if (context.mounted) showMessage(context, problem.message);
+        return;
+      }
     }
     if (chosen == null || chosen == now || !context.mounted) return;
     final messenger = ScaffoldMessenger.of(context);

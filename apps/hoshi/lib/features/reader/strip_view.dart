@@ -412,6 +412,7 @@ class _StripViewState extends State<StripView>
                 : () => widget.onHold!(item.chapter, item.pages.single),
             child: PageImage(
               file: item.chapter.pages[item.pages.single],
+              number: item.pages.single + 1,
               crop: widget.crop,
               split: widget.split,
               inverted: widget.inverted,

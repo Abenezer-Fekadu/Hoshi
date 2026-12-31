@@ -41,8 +41,8 @@ class NoticeList extends ConsumerWidget {
               action: on
                   ? null
                   : FilledButton(
-                      onPressed: () => context.go(
-                        Routes.settingsOf(SettingsTopic.notifications),
+                      onPressed: () => context.push(
+                        Routes.openSettings(SettingsTopic.notifications),
                       ),
                       child: const Text('Choose what'),
                     ),

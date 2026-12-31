@@ -63,7 +63,7 @@ class _DownloadsPageState extends ConsumerState<DownloadsPage> {
                 icon: Icons.tune_rounded,
                 label: 'Download settings',
                 onTap: () =>
-                    context.go(Routes.settingsOf(SettingsTopic.downloads)),
+                    context.push(Routes.openSettings(SettingsTopic.downloads)),
               ),
             ),
             Expanded(

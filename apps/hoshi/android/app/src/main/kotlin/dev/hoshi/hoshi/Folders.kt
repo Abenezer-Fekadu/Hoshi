@@ -1,15 +1,25 @@
 package dev.hoshi.hoshi
 
+import android.Manifest
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
+import android.provider.Settings
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree
+import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
+import androidx.annotation.RequiresApi
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.StandardMethodCodec
+import java.io.File
 import java.io.FileInputStream
 import java.io.FileNotFoundException
 import java.nio.ByteBuffer
@@ -30,6 +40,26 @@ class Folders(private val activity: FlutterFragmentActivity) {
         picking = null
     }
 
+    /** A folder to put downloads into. They are written as ordinary files. */
+    private val placePicker = activity.registerForActivityResult(OpenDocumentTree()) { uri ->
+        placing?.success(uri?.let(::placeOf))
+        placing = null
+    }
+    private var placing: MethodChannel.Result? = null
+
+    private val filesPage = activity.registerForActivityResult(StartActivityForResult()) {
+        answerAllowed()
+    }
+    private val filesQuestion = activity.registerForActivityResult(RequestPermission()) {
+        answerAllowed()
+    }
+    private var allowing: MethodChannel.Result? = null
+
+    private fun answerAllowed() {
+        allowing?.success(mayWriteAnywhere(activity))
+        allowing = null
+    }
+
     private val open = HashMap<Int, ParcelFileDescriptor>()
     private var opened = 0
 
@@ -40,6 +70,16 @@ class Folders(private val activity: FlutterFragmentActivity) {
                     picking?.success(null)
                     picking = result
                     picker.launch(null)
+                }
+                "pickPlace" -> answer(result, later = true) {
+                    placing?.success(null)
+                    placing = result
+                    placePicker.launch(null)
+                }
+                "allowFiles" -> answer(result, later = true) {
+                    allowing?.success(false)
+                    allowing = result
+                    askForFiles()
                 }
                 "forget" -> answer(result) {
                     try {
@@ -83,6 +123,49 @@ class Folders(private val activity: FlutterFragmentActivity) {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    private fun askForFiles() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            filesQuestion.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            return
+        }
+        try {
+            filesPage.launch(filesPageOf(activity.packageName))
+        } catch (e: android.content.ActivityNotFoundException) {
+            filesPage.launch(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+        }
+    }
+
+    /**
+     * Where a chosen folder is on the storage, and whether there is nothing in
+     * it. The path is empty for one that is not on this device.
+     */
+    private fun placeOf(tree: Uri): Map<String, Any> {
+        val id = DocumentsContract.getTreeDocumentId(tree)
+        val (volume, below) = id.substringBefore(':') to id.substringAfter(':', "")
+        val folder = when {
+            volume == "raw" -> File(below)
+            tree.authority != "com.android.externalstorage.documents" -> null
+            volume == "primary" -> File(Environment.getExternalStorageDirectory(), below)
+            volume == "home" -> File(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS),
+                below,
+            )
+            else -> File("/storage/$volume", below)
+        }
+        val empty = try {
+            resolver.query(
+                DocumentsContract.buildChildDocumentsUriUsingTree(tree, id),
+                arrayOf(Document.COLUMN_DOCUMENT_ID),
+                null,
+                null,
+                null,
+            )?.use { it.count == 0 } ?: false
+        } catch (e: Exception) {
+            false
+        }
+        return mapOf("path" to (folder?.path?.trimEnd('/') ?: ""), "empty" to empty)
     }
 
     private fun answer(result: MethodChannel.Result, later: Boolean = false, action: () -> Any?) {
@@ -141,3 +224,16 @@ class Folders(private val activity: FlutterFragmentActivity) {
         return found
     }
 }
+
+/** Whether downloads can go to any folder, and not only to those for all apps. */
+fun mayWriteAnywhere(context: Context): Boolean =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        Environment.isExternalStorageManager()
+    } else {
+        context.checkCallingOrSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+            PackageManager.PERMISSION_GRANTED
+    }
+
+@RequiresApi(Build.VERSION_CODES.R)
+fun filesPageOf(app: String) =
+    Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$app"))

@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
@@ -73,7 +72,7 @@ class _Actions extends ConsumerWidget {
             leading: const Icon(Icons.info_outline_rounded),
             title: const Text('Everything about it'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => leaveFor(() => page.go(Routes.extension(id))),
+            onTap: () => leaveFor(() => Routes.openExtension(page, id)),
           ),
         ],
       ),
@@ -134,6 +133,13 @@ class ExtensionSwitches extends ConsumerWidget {
           ),
           value: !idsIn(ref.setting(Settings.directExtensions)).contains(id),
           onChanged: (on) => _put(ref, Settings.directExtensions, id, !on),
+        ),
+        member(
+          Settings.hiddenExtensions,
+          Icons.hide_source_rounded,
+          'Hide it',
+          'Out of the list, title pages and searches. The filter “Hidden” '
+              'finds it again',
         ),
         member(
           Settings.privateExtensions,

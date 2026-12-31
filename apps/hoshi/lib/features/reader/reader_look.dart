@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:source_api/source_api.dart' show RemoteFile;
 
 import '../../core/preferences/preferences.dart';
 import '../../core/sources/source_providers.dart';
@@ -90,12 +91,15 @@ final webtoonProvider = FutureProvider.autoDispose.family<bool, OpenChapter>((
     pagesProvider((sourceId: chapter.title.sourceId, unitId: chapter.unitId))
         .future,
   );
-  // The first page is often a cover or a notice.
   final ratio = await _ratioOf(
-    readerImage(pages[pages.length > 2 ? 1 : 0], crop: false),
+    readerImage(pages[measuredPage(pages)], crop: false),
   ).timeout(patience, onTimeout: () => null);
   return ratio != null && isStripShaped(ratio);
 });
+
+/// The page that says what shape the others are. The first one is often a cover
+/// or a notice.
+int measuredPage(List<RemoteFile> pages) => pages.length > 2 ? 1 : 0;
 
 typedef OpenChapter = ({TitleKey title, String unitId});
 

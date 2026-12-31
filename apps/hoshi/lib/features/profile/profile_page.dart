@@ -280,7 +280,9 @@ class _Profile extends ConsumerWidget {
                     Icons.sync_rounded,
                     'Account and tracking',
                     'What ${tracker.name} is told',
-                    () => context.go(Routes.settingsOf(SettingsTopic.tracking)),
+                    () => context.push(
+                      Routes.openSettings(SettingsTopic.tracking),
+                    ),
                   ),
               ],
             ),

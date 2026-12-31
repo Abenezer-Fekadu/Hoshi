@@ -437,34 +437,6 @@ class _AppShellState extends ConsumerState<AppShell> {
                     mainAxisSize: MainAxisSize.min,
                     spacing: 8,
                     children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: 8,
-                        children: [
-                          if (ref.watch(offlineProvider) case final offline
-                              when offline.isOn)
-                            _Pill(
-                              icon: Icons.cloud_off_rounded,
-                              text: offline == Offline.chosen
-                                  ? 'Offline'
-                                  : 'No connection',
-                              label: offline == Offline.chosen
-                                  ? 'Offline mode is on. Turn it off'
-                                  : 'There is no connection',
-                              onTap: offline == Offline.chosen
-                                  ? () {
-                                      ref
-                                          .change(Settings.offline, false)
-                                          .ignore();
-                                      showMessage(
-                                        context,
-                                        'Offline mode is off',
-                                      );
-                                    }
-                                  : null,
-                            ),
-                        ],
-                      ),
                       const TvBar(),
                       Dock(
                         index: widget.shell.currentIndex,
@@ -565,60 +537,6 @@ Future<bool?> askAboutUpdates(
       ),
     ),
   );
-}
-
-/// A reminder that something is different from usual. Tapping it ends that,
-/// where it can be ended.
-class _Pill extends StatelessWidget {
-  const _Pill({
-    required this.icon,
-    required this.text,
-    required this.label,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String text;
-  final String label;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Entrance(
-      child: Pressable(
-        label: label,
-        radius: 17,
-        onTap: onTap ?? () {},
-        child: Container(
-          height: 34,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: BoxDecoration(
-            color: colors.inverseSurface,
-            borderRadius: BorderRadius.circular(17),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 8,
-            children: [
-              Icon(icon, size: 16, color: colors.onInverseSurface),
-              Text(
-                text,
-                style: Theme.of(context).textTheme.labelLarge
-                    ?.copyWith(color: colors.onInverseSurface),
-              ),
-              if (onTap != null)
-                Icon(
-                  Icons.close_rounded,
-                  size: 16,
-                  color: colors.onInverseSurface,
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// Holds the main screens and slides between them, in the direction of the

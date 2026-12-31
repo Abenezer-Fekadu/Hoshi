@@ -18,7 +18,7 @@ final _localSource = InstalledExtension.builtIn(localManifest);
 /// person's own files, if there are any.
 final sourcesForProvider = FutureProvider.autoDispose
     .family<List<InstalledExtension>, MediaType>((ref, type) async {
-      final installed = await ref.watch(orderedExtensionsProvider(type).future);
+      final installed = await ref.watch(shownExtensionsProvider(type).future);
       return [
         for (final extension in installed)
           if (extension.enabled) extension,
@@ -27,6 +27,41 @@ final sourcesForProvider = FutureProvider.autoDispose
         ))
           _localSource,
       ];
+    });
+
+/// Those that are hidden, and can be asked all the same.
+final hiddenSourcesProvider = FutureProvider.autoDispose
+    .family<List<InstalledExtension>, MediaType>((ref, type) async {
+      final hidden = ref.watch(hiddenExtensionsProvider);
+      final installed = await ref.watch(orderedExtensionsProvider(type).future);
+      return [
+        for (final extension in installed)
+          if (extension.enabled && hidden.contains(extension.id)) extension,
+      ];
+    });
+
+/// The extensions that a search in many of them asks.
+final searchSourcesProvider = FutureProvider.autoDispose
+    .family<List<InstalledExtension>, ({MediaType type, SearchScope scope})>((
+      ref,
+      key,
+    ) async {
+      final (:type, :scope) = key;
+      final pins = idsIn(
+        ref.watch(
+          preferencesProvider.select((p) => p.get(Settings.pinnedExtensions)),
+        ),
+      );
+      final sources = await ref.watch(sourcesForProvider(type).future);
+      return switch (scope) {
+        SearchScope.all => sources,
+        SearchScope.pinned => [
+          for (final source in sources)
+            if (pins.contains(source.id)) source,
+        ],
+        SearchScope.titles => ref.watch(titleSourcesProvider(type).future),
+        SearchScope.hidden => ref.watch(hiddenSourcesProvider(type).future),
+      };
     });
 
 /// Those of them that the page of a title may use. The others are only for

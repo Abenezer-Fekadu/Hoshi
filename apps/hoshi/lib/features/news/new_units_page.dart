@@ -92,7 +92,7 @@ class _NewUnitsPageState extends ConsumerState<NewUnitsPage> {
   });
 
   void _openSettings() =>
-      context.go(Routes.settingsOf(SettingsTopic.notifications));
+      context.push(Routes.openSettings(SettingsTopic.notifications));
 
   @override
   Widget build(BuildContext context) {

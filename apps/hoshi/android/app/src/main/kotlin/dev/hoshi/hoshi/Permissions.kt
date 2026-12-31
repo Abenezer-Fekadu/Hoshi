@@ -54,6 +54,7 @@ class Permissions(private val activity: Activity) {
                     },
             )
         }
+        put("files", mayWriteAnywhere(activity))
     }
 
     private fun open(permission: String) {
@@ -71,6 +72,8 @@ class Permissions(private val activity: Activity) {
                 Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, app)
             permission == "links" && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
                 Intent(Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS, app)
+            permission == "files" && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
+                filesPageOf(name)
             else -> details
         }
         try {

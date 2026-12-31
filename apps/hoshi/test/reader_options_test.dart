@@ -11,11 +11,13 @@ import 'package:hoshi/core/sources/open_unit.dart';
 import 'package:hoshi/core/widgets/image_store.dart';
 import 'package:hoshi/features/reader/cropped_image.dart';
 import 'package:hoshi/features/reader/page_colors.dart';
+import 'package:hoshi/features/reader/page_loading.dart';
 import 'package:hoshi/features/reader/reader_look.dart';
 import 'package:hoshi/features/reader/reader_screen.dart';
 import 'package:hoshi/features/reader/tap_areas.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart' show MaterialApp, Scaffold;
 import 'package:source_api/source_api.dart';
 
 void main() {
@@ -270,6 +272,50 @@ void main() {
       throwsA(isA<http.ClientException>()),
     );
     expect(asked, -7);
+  });
+
+  test('says how much of a picture is there', () async {
+    final uri = Uri.parse('https://example.com/a.png');
+    final arriving = Arriving();
+    final seen = <Arrived?>[];
+    arriving.addListener(() => seen.add(arriving[uri]));
+    http.Client client(int? length) => PatientClient(
+      MockClient.streaming(
+        (_, _) async => http.StreamedResponse(
+          Stream.fromIterable([List.filled(50, 0), List.filled(150, 0)]),
+          200,
+          contentLength: length,
+        ),
+      ),
+      arriving: arriving,
+    );
+    expect((await client(200).get(uri)).bodyBytes, hasLength(200));
+    expect(seen, [(bytes: 50, of: 200), (bytes: 200, of: 200), null]);
+    expect(arriving[uri], isNull);
+
+    // Some sites do not say, or count what they sent packed.
+    seen.clear();
+    await client(null).get(uri);
+    expect(seen.first, (bytes: 50, of: null));
+    seen.clear();
+    await client(60).get(uri);
+    expect(seen[1], (bytes: 200, of: null));
+  });
+
+  testWidgets('a page shows its percentage while it loads', (tester) async {
+    final uri = Uri.parse('https://example.com/b.png');
+    await tester.pumpWidget(
+      MaterialApp(home: Scaffold(body: PageLoading(uri, number: 7))),
+    );
+    expect(find.text('Page 7'), findsOneWidget);
+    expect(find.textContaining('%'), findsNothing);
+    pagesArriving.report(uri, (bytes: 420, of: 1000));
+    await tester.pumpAndSettle();
+    expect(find.text('42%'), findsOneWidget);
+    // It stays while the picture is made.
+    pagesArriving.end(uri);
+    await tester.pump();
+    expect(find.text('42%'), findsOneWidget);
   });
 }
 

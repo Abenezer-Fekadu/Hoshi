@@ -65,8 +65,19 @@ final availableUpdatesProvider = Provider<Map<String, ExtensionListing>>((ref) {
   return updates;
 });
 
-/// Those of [availableUpdatesProvider] the person has not turned down.
+/// Those of [allNewUpdatesProvider] to tell about. The hidden ones wait where
+/// they are.
 final newUpdatesProvider = Provider<Map<String, ExtensionListing>>((ref) {
+  final hidden = ref.watch(hiddenExtensionsProvider);
+  return {
+    for (final MapEntry(key: id, value: update)
+        in ref.watch(allNewUpdatesProvider).entries)
+      if (!hidden.contains(id)) id: update,
+  };
+});
+
+/// Those of [availableUpdatesProvider] the person has not turned down.
+final allNewUpdatesProvider = Provider<Map<String, ExtensionListing>>((ref) {
   final preferences = ref.watch(preferencesProvider);
   return {
     for (final MapEntry(key: id, value: update)
@@ -101,7 +112,7 @@ final extensionUpdaterProvider = Provider<void>((ref) {
   )) {
     return;
   }
-  final updates = ref.watch(newUpdatesProvider);
+  final updates = ref.watch(allNewUpdatesProvider);
   final installed = ref.watch(installedExtensionsProvider).value ?? const [];
   for (final extension in installed) {
     final update = updates[extension.id];

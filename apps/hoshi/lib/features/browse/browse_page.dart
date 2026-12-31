@@ -30,13 +30,16 @@ import 'source_filters.dart';
 
 /// Popular, latest and search, for one source or for all of them at once.
 class BrowsePage extends ConsumerStatefulWidget {
-  const BrowsePage({super.key, this.query, this.sourceId});
+  const BrowsePage({super.key, this.query, this.sourceId, this.hidden = false});
 
   /// Words to begin with. Empty begins in the search field.
   final String? query;
 
   /// The extension to begin with. Null is for all of them.
   final String? sourceId;
+
+  /// Whether to begin in the hidden extensions.
+  final bool hidden;
 
   @override
   ConsumerState<BrowsePage> createState() => _BrowsePageState();
@@ -46,6 +49,10 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
   late final _search = TextEditingController(text: widget.query);
   late var _query = widget.query?.trim() ?? '';
   var _listing = SourceListing.popular;
+
+  /// Whether this looks in the hidden extensions, and only in them. Not kept:
+  /// they are hidden again the next time.
+  late var _hidden = widget.hidden;
 
   /// Null means all sources.
   late String? _sourceId = widget.sourceId;
@@ -89,6 +96,28 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
     _fromAll = _query;
   });
 
+  /// What there is to look in: those that are not hidden, or those that are.
+  /// Opening a hidden one from its own page is asking for it, too.
+  List<InstalledExtension> _sourcesOf(MediaType type) {
+    final hidden = ref.watch(hiddenSourcesProvider(type)).value ?? const [];
+    final shown = ref.watch(sourcesForProvider(type)).value;
+    if (hidden.isNotEmpty && (_hidden || (shown?.isEmpty ?? false))) {
+      return hidden;
+    }
+    return [...?shown, ...hidden.where((s) => s.id == widget.sourceId)];
+  }
+
+  void _look(SearchScope scope) {
+    setState(() {
+      _hidden = scope == SearchScope.hidden;
+      _sourceId = null;
+      _fromAll = null;
+    });
+    if (scope != SearchScope.hidden) {
+      ref.change(Settings.searchScope, scope).ignore();
+    }
+  }
+
   /// The one that is shown alone. With one source there is nothing to choose.
   String? _selectedOf(List<InstalledExtension> sources) => sources.length == 1
       ? sources.single.id
@@ -113,10 +142,7 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
   @override
   Widget build(BuildContext context) {
     final type = ref.setting(Settings.mediaType);
-    final step = _stepBack(
-      type,
-      _selectedOf(ref.watch(sourcesForProvider(type)).value ?? const []),
-    );
+    final step = _stepBack(type, _selectedOf(_sourcesOf(type)));
     return PopScope(
       canPop: step == null,
       onPopInvokedWithResult: (didPop, _) {
@@ -141,8 +167,7 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
               child: AsyncView(
                 value: ref.watch(installedExtensionsProvider),
                 data: (installed) {
-                  final sources =
-                      ref.watch(sourcesForProvider(type)).value ?? const [];
+                  final sources = _sourcesOf(type);
                   return sources.isEmpty
                       ? _noSources(context, type, installed.isNotEmpty)
                       : _content(context, type, sources);
@@ -164,7 +189,7 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
             : 'Extensions connect Hoshi to the sites you want to use. '
                   'Install one to start browsing.',
         action: FilledButton(
-          onPressed: () => context.go(Routes.extensions),
+          onPressed: () => context.push(Routes.installed),
           child: const Text('Get extensions'),
         ),
       );
@@ -214,14 +239,28 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
     final searching = _query.isNotEmpty || !choices.isEmpty;
     final one = sources.where((s) => s.id == selected).firstOrNull;
     final isSettable = one != null && hasSettings(one.manifest);
-    final pins = idsIn(ref.setting(Settings.pinnedExtensions));
-    final pinned = [
-      for (final source in sources)
-        if (pins.contains(source.id)) source,
-    ];
-    final onlyPinned = pinned.isNotEmpty && ref.setting(Settings.searchPinned);
+    List<InstalledExtension> within(SearchScope scope) =>
+        ref.watch(searchSourcesProvider((type: type, scope: scope))).value ??
+        const [];
+    final hidden = within(SearchScope.hidden);
+    final all = within(SearchScope.all);
+    final looksInHidden = hidden.isNotEmpty && (_hidden || all.isEmpty);
+    // With one that is not hidden, too, there is something to choose from.
+    final offersScopes =
+        selected == null ||
+        looksInHidden ||
+        sources.length == 1 && hidden.isNotEmpty;
+    final forTitles = within(SearchScope.titles);
+    final kept = ref.setting(Settings.searchScope);
+    final scope = looksInHidden
+        ? SearchScope.hidden
+        // Those that were in it may be gone.
+        : within(kept).isEmpty ||
+              kept == SearchScope.titles && forTitles.length == all.length
+        ? SearchScope.all
+        : kept;
+    final asked = within(scope);
     final onlyFound = ref.setting(Settings.searchFound);
-    final asked = onlyPinned ? pinned : sources;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -259,39 +298,57 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
         if (sources.length > 1)
           SourceChips(
             sources,
+            all: looksInHidden ? 'All hidden' : 'All extensions',
             selected: selected,
             onSelected: _choose,
             onMore: () => _chooseSource(sources, selected),
           ),
-        if (!searching || selected == null || filters.isNotEmpty || isSettable)
+        if (!searching || offersScopes || filters.isNotEmpty || isSettable)
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.fromLTRB(gutter, 10, gutter, 10),
             child: Row(
               spacing: 8,
               children: [
-                if (selected == null) ...[
+                if (offersScopes) ...[
+                  _FilterChip(
+                    icon: Icons.done_all_rounded,
+                    label: 'All ${all.length}',
+                    selected: scope == SearchScope.all,
+                    onTap: () => _look(SearchScope.all),
+                  ),
                   _FilterChip(
                     icon: Icons.push_pin_rounded,
-                    label: pinned.isEmpty
-                        ? 'Pinned'
-                        : 'Pinned ${pinned.length}',
-                    selected: onlyPinned,
-                    onTap: () => pinned.isEmpty
+                    label: switch (within(SearchScope.pinned).length) {
+                      0 => 'Pinned',
+                      final count => 'Pinned $count',
+                    },
+                    selected: scope == SearchScope.pinned,
+                    onTap: () => within(SearchScope.pinned).isEmpty
                         ? showMessage(
                             context,
                             'Hold an extension in the list of Extensions to '
                             'pin it',
                           )
-                        : ref.change(Settings.searchPinned, true).ignore(),
+                        : _look(SearchScope.pinned),
                   ),
-                  _FilterChip(
-                    icon: Icons.done_all_rounded,
-                    label: 'All ${sources.length}',
-                    selected: !onlyPinned,
-                    onTap: () =>
-                        ref.change(Settings.searchPinned, false).ignore(),
-                  ),
+                  // Without one that is left out it would be the same as all.
+                  if (forTitles.isNotEmpty && forTitles.length < all.length)
+                    _FilterChip(
+                      icon: Icons.web_stories_rounded,
+                      label: 'Used on title pages ${forTitles.length}',
+                      selected: scope == SearchScope.titles,
+                      onTap: () => _look(SearchScope.titles),
+                    ),
+                  if (hidden.isNotEmpty)
+                    _FilterChip(
+                      icon: Icons.hide_source_rounded,
+                      label: 'Hidden ${hidden.length}',
+                      selected: scope == SearchScope.hidden,
+                      onTap: () => _look(SearchScope.hidden),
+                    ),
+                ],
+                if (selected == null) ...[
                   const SizedBox(height: 24, child: VerticalDivider(width: 8)),
                   if (searching) ...[
                     _FilterChip(
@@ -363,7 +420,11 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
               ],
             ),
           ),
-        if (searching && selected != null && filters.isEmpty && !isSettable)
+        if (searching &&
+            selected != null &&
+            !offersScopes &&
+            filters.isEmpty &&
+            !isSettable)
           const SizedBox(height: 10),
         Expanded(
           child: FadeSwitcher(
@@ -371,14 +432,14 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
                 ? _FeedGrid(keyFor(selected), key: ValueKey(keyFor(selected)))
                 : _query.isNotEmpty
                 ? EverywhereView(
-                    (query: _query, type: type, pinned: onlyPinned),
-                    key: ValueKey((type, _query, onlyPinned)),
+                    (query: _query, type: type, scope: scope),
+                    key: ValueKey((type, _query, scope)),
                     onShowAll: _open,
                     onlyFound: onlyFound,
                     onlyClose: _onlyClose,
                   )
                 : ListView.builder(
-                    key: ValueKey((type, _listing)),
+                    key: ValueKey((type, _listing, scope)),
                     padding: EdgeInsets.only(
                       bottom: BottomClearance.of(context),
                     ),

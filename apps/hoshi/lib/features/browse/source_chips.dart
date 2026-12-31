@@ -10,12 +10,16 @@ class SourceChips extends StatefulWidget {
   const SourceChips(
     this.sources, {
     super.key,
+    required this.all,
     required this.selected,
     required this.onSelected,
     required this.onMore,
   });
 
   final List<InstalledExtension> sources;
+
+  /// What to call all of them.
+  final String all;
 
   /// Null is for all of them.
   final String? selected;
@@ -73,7 +77,7 @@ class _SourceChipsState extends State<SourceChips> {
         children: [
           ChoiceChip(
             key: selected == null ? _chosen : null,
-            label: const Text('All extensions'),
+            label: Text(widget.all),
             showCheckmark: false,
             selected: selected == null,
             onSelected: (_) => onSelected(null),

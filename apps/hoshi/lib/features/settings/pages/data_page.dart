@@ -172,7 +172,7 @@ class _DataPageState extends ConsumerState<DataPage> {
               'AniList and MyAnimeList lists',
               subtitle: 'Export, import or copy them under Tracking',
               onTap: () =>
-                  context.go(Routes.settingsOf(SettingsTopic.tracking)),
+                  context.push(Routes.openSettings(SettingsTopic.tracking)),
             ),
           ],
           note:

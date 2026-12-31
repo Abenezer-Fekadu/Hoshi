@@ -1,6 +1,5 @@
 import 'package:extension_engine/extension_engine.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart';
 
@@ -32,8 +31,9 @@ String languagesLabel(SourceManifest manifest) =>
       final count => '$count languages',
     };
 
-/// What an extension looks like: its picture, or a letter on a colour of its
-/// own, with a mark for whether it has anime, manga or both.
+/// What an extension looks like: its picture or a letter, always on the same
+/// tile, as their makers draw them in every shape and size. With a mark for
+/// whether it has anime, manga or both.
 class ExtensionBadge extends StatelessWidget {
   const ExtensionBadge(
     this.manifest, {
@@ -53,26 +53,24 @@ class ExtensionBadge extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final local = manifest.id == localSourceId;
     final own = _colorOf(manifest.id, colors.brightness);
-    final letter = ColoredBox(
-      color: local ? colors.secondaryContainer : own.back,
-      child: Center(
-        child: local
-            ? Icon(
-                Icons.folder_rounded,
-                size: size * .54,
-                color: colors.primary,
-              )
-            : Text(
-                (manifest.icon ?? manifest.name).characters.first,
-                textScaler: TextScaler.noScaling,
-                style: TextStyle(
-                  color: own.front,
-                  fontSize: size * .46,
-                  height: 1.1,
-                  fontWeight: FontWeight.w800,
-                ),
+    // Stands out from a card and from a coloured one alike.
+    final tile = Color.alphaBlend(
+      colors.primary.withValues(alpha: .07),
+      colors.surfaceContainerHighest,
+    );
+    final letter = Center(
+      child: local
+          ? Icon(Icons.folder_rounded, size: size * .54, color: colors.primary)
+          : Text(
+              (manifest.icon ?? manifest.name).characters.first,
+              textScaler: TextScaler.noScaling,
+              style: TextStyle(
+                color: own,
+                fontSize: size * .5,
+                height: 1.1,
+                fontWeight: FontWeight.w800,
               ),
-      ),
+            ),
     );
     final picture = switch (manifest) {
       SourceManifest(:final image?) => MemoryImage(image) as ImageProvider,
@@ -91,21 +89,35 @@ class ExtensionBadge extends StatelessWidget {
           clipBehavior: Clip.none,
           fit: StackFit.expand,
           children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(size * .27),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: tile,
+                borderRadius: BorderRadius.circular(size * .27),
+                border: Border.all(
+                  color: colors.onSurface.withValues(alpha: .08),
+                ),
+              ),
               child: switch (picture) {
-                final picture? => Image(
-                  image: ResizeImage(
-                    picture,
-                    width: (size * MediaQuery.devicePixelRatioOf(context))
-                        .round(),
+                final picture? => Padding(
+                  padding: EdgeInsets.all(size * .13),
+                  child: Image(
+                    image: ResizeImage(
+                      picture,
+                      width: (size * MediaQuery.devicePixelRatioOf(context))
+                          .round(),
+                    ),
+                    fit: BoxFit.contain,
+                    gaplessPlayback: true,
+                    // The letter holds its place until it is there.
+                    frameBuilder: (_, child, frame, atOnce) =>
+                        frame != null || atOnce
+                        ? ClipRRect(
+                            borderRadius: BorderRadius.circular(size * .16),
+                            child: child,
+                          )
+                        : letter,
+                    errorBuilder: (_, _, _) => letter,
                   ),
-                  fit: BoxFit.cover,
-                  gaplessPlayback: true,
-                  // The letter holds its place until it is there.
-                  frameBuilder: (_, child, frame, atOnce) =>
-                      frame != null || atOnce ? child : letter,
-                  errorBuilder: (_, _, _) => letter,
                 ),
                 null => letter,
               },
@@ -146,13 +158,14 @@ class ExtensionBadge extends StatelessWidget {
   }
 
   /// Always the same for an extension, so that people learn to know it.
-  static ({Color back, Color front}) _colorOf(String id, Brightness light) {
+  static Color _colorOf(String id, Brightness light) {
     final hue = id.codeUnits.fold(7, (sum, unit) => (sum * 31 + unit) % 360);
-    Color shade(double lightness) =>
-        HSLColor.fromAHSL(1, hue.toDouble(), .5, lightness).toColor();
-    return light == Brightness.dark
-        ? (back: shade(.24), front: shade(.82))
-        : (back: shade(.86), front: shade(.28));
+    return HSLColor.fromAHSL(
+      1,
+      hue.toDouble(),
+      .55,
+      light == Brightness.dark ? .78 : .34,
+    ).toColor();
   }
 }
 
@@ -468,7 +481,6 @@ class _InstallButtonState extends ConsumerState<InstallButton> {
     // The row holding this button goes away on success, so show the message
     // from the page around it.
     final page = Scaffold.of(context).context;
-    final router = GoRouter.of(context);
     SnackBarAction? action;
     String message;
     try {
@@ -480,7 +492,7 @@ class _InstallButtonState extends ConsumerState<InstallButton> {
       if (manifest.settings.any((setting) => setting.isSecret)) {
         action = SnackBarAction(
           label: 'Set up',
-          onPressed: () => router.go(Routes.extension(manifest.id)),
+          onPressed: () => Routes.openExtension(page, manifest.id),
         );
       }
     } on SourceException catch (error) {
