@@ -1,8 +1,9 @@
 {
   "id": "archive",
   "name": "Internet Archive",
-  "version": 5,
+  "version": 6,
   "changes": {
+    "6": "Choose what the first list is ordered by.",
     "5": "Filters: author or studio, subject, decade and order.",
     "4": "Says who its titles are for.",
     "3": "Has a picture of its own.",
@@ -19,6 +20,18 @@
   "hosts": ["archive.org"],
   "minRequestIntervalMs": 300,
   "settings": [
+    {
+      "key": "popular",
+      "type": "select",
+      "title": "Popular means",
+      "description": "What the first list is ordered by.",
+      "default": "downloads desc",
+      "options": [
+        { "value": "downloads desc", "label": "Most opened ever" },
+        { "value": "month desc", "label": "Most opened this month" },
+        { "value": "week desc", "label": "Most opened this week" }
+      ]
+    },
     {
       "key": "pageWidth",
       "type": "select",

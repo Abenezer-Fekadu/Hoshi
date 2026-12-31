@@ -75,7 +75,11 @@ const statuses = { ONGOING: 'ongoing', ENDED: 'completed', HIATUS: 'hiatus' };
 const shown = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 
 registerSource({
-  browse: ({ listing, page }) => list({ page, order: listing === 'latest' ? orders.added : orders.name }),
+  browse: ({ listing, page }) => list({
+    page,
+    order: listing === 'latest' ? orders.added : orders[settings.first] ?? orders.name,
+    filters: settings.hideRead === 'true' ? { read: ['UNREAD', 'IN_PROGRESS'] } : {},
+  }),
 
   search: ({ query, page, filters = {} }) => list({
     page,

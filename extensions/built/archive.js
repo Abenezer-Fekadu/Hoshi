@@ -102,7 +102,7 @@ const plainText = (html) => parseHtml(`<div>${html}</div>`).text;
 
 registerSource({
   browse: ({ listing, type, page }) =>
-    find({ type, page, sort: listing === 'latest' ? 'publicdate desc' : 'downloads desc' }),
+    find({ type, page, sort: listing === 'latest' ? 'publicdate desc' : settings.popular || 'downloads desc' }),
 
   search: ({ query, type, page, filters }) =>
     find({

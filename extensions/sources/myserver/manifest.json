@@ -2,8 +2,9 @@
   "$schema": "../../schema/manifest.schema.json",
   "id": "myserver",
   "name": "My server",
-  "version": 2,
+  "version": 3,
   "changes": {
+    "3": "Choose what the first list is ordered by.",
     "2": "Filters: genres, status, author and order, for what your titles have."
   },
   "apiVersion": 1,
@@ -21,6 +22,16 @@
       "title": "Address of your files",
       "description": "The folder that catalog.json is in. From a phone, localhost does not work: use the address of the computer.",
       "default": "http://localhost:8090"
+    },
+    {
+      "key": "first",
+      "type": "select",
+      "title": "Order of the first list",
+      "default": "title",
+      "options": [
+        { "value": "title", "label": "Title" },
+        { "value": "new", "label": "Newest chapter" }
+      ]
     }
   ]
 }

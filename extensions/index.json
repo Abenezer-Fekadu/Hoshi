@@ -5,8 +5,9 @@
       "manifest": {
         "id": "archive",
         "name": "Internet Archive",
-        "version": 5,
+        "version": 6,
         "changes": {
+          "6": "Choose what the first list is ordered by.",
           "5": "Filters: author or studio, subject, decade and order.",
           "4": "Says who its titles are for.",
           "3": "Has a picture of its own.",
@@ -32,6 +33,27 @@
         "minRequestIntervalMs": 300,
         "settings": [
           {
+            "key": "popular",
+            "type": "select",
+            "title": "Popular means",
+            "description": "What the first list is ordered by.",
+            "default": "downloads desc",
+            "options": [
+              {
+                "value": "downloads desc",
+                "label": "Most opened ever"
+              },
+              {
+                "value": "month desc",
+                "label": "Most opened this month"
+              },
+              {
+                "value": "week desc",
+                "label": "Most opened this week"
+              }
+            ]
+          },
+          {
             "key": "pageWidth",
             "type": "select",
             "title": "Page size",
@@ -56,14 +78,15 @@
         "image": "data:image/png;base64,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"
       },
       "script": "built/archive.js",
-      "sha256": "3bd3d893ffc9899a4f2b4c8ae2a311f53a3d6a5c255774bc1f9468faed790250"
+      "sha256": "a133bfc0ccf6f73e7b387ea8407719550fdcc84fd9f73140840a7d4df7ab8ede"
     },
     {
       "manifest": {
         "id": "komga",
         "name": "Komga",
-        "version": 3,
+        "version": 4,
         "changes": {
+          "4": "Choose what the first list is ordered by, and hide what you have read.",
           "3": "Each chapter knows its own page, to open or share.",
           "2": "Has a picture of its own."
         },
@@ -90,19 +113,47 @@
             "secret": true,
             "title": "API key",
             "description": "Make one in Komga: My Account, then API Keys."
+          },
+          {
+            "key": "first",
+            "type": "select",
+            "title": "Order of the first list",
+            "default": "name",
+            "options": [
+              {
+                "value": "name",
+                "label": "Name"
+              },
+              {
+                "value": "changed",
+                "label": "Changed last"
+              },
+              {
+                "value": "random",
+                "label": "Random"
+              }
+            ]
+          },
+          {
+            "key": "hideRead",
+            "type": "toggle",
+            "title": "Hide what you have read",
+            "description": "Series that Komga says you finished. Searching still finds them.",
+            "default": false
           }
         ],
         "image": "data:image/png;base64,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"
       },
       "script": "built/komga.js",
-      "sha256": "cff51dad5e10b2a6153c95827641c20365fe631f6b143f13d33d994e94e90ab3"
+      "sha256": "523de7cceecd44dd55b6a6203be5d557e10a9074378870b0c9b4d78e6c07a8e0"
     },
     {
       "manifest": {
         "id": "myserver",
         "name": "My server",
-        "version": 2,
+        "version": 3,
         "changes": {
+          "3": "Choose what the first list is ordered by.",
           "2": "Filters: genres, status, author and order, for what your titles have."
         },
         "apiVersion": 1,
@@ -123,12 +174,28 @@
             "title": "Address of your files",
             "description": "The folder that catalog.json is in. From a phone, localhost does not work: use the address of the computer.",
             "default": "http://localhost:8090"
+          },
+          {
+            "key": "first",
+            "type": "select",
+            "title": "Order of the first list",
+            "default": "title",
+            "options": [
+              {
+                "value": "title",
+                "label": "Title"
+              },
+              {
+                "value": "new",
+                "label": "Newest chapter"
+              }
+            ]
           }
         ],
         "image": "data:image/png;base64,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"
       },
       "script": "built/myserver.js",
-      "sha256": "15b22bdb7c5269cdbc392b98e0527237ff5b47a4170358dac0403e6ca2120a48"
+      "sha256": "fa6c62ac25676ca8771e474df8b744f54cedd12280e08104e7383d151e0807a4"
     },
     {
       "manifest": {

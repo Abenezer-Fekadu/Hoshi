@@ -68,7 +68,10 @@ async function unit(id, part) {
 }
 
 registerSource({
-  browse: ({ listing, type, page }) => list(type, page, { latest: listing === 'latest' }),
+  browse: ({ listing, type, page }) => list(type, page, {
+    latest: listing === 'latest',
+    chosen: { order: [settings.first || 'title'] },
+  }),
   search: ({ query, type, page, filters }) => list(type, page, { words: query, chosen: filters }),
 
   /** Only what the titles say something about. */

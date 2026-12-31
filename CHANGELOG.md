@@ -13,7 +13,9 @@ GitHub. Write for the people who use the app.
 - **More for each extension**, behind its three dots: pin it to the top, switch it off, keep it
   incognito, or clear its cache. The version is easy to see, and so is the one an update brings.
 - **Settings of extensions** open from the same menu and next to its titles, and count at once.
-  Only extensions that have some show them. New: how sharp the pages of Pepper&Carrot are.
+  Only extensions that have some show them. New: how sharp the pages of Pepper&Carrot are, what
+  the first list of Internet Archive, Komga and My server is ordered by, and hiding what you have
+  read in Komga.
 - **Filters** stand next to Popular and Latest for extensions that have them. Internet Archive
   has them now, and My server offers what your own titles say about themselves.
 - **Each anime extension can play in its own way**: the quality to begin with, subtitles or dub

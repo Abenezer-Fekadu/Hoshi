@@ -2,8 +2,9 @@
   "$schema": "../../schema/manifest.schema.json",
   "id": "komga",
   "name": "Komga",
-  "version": 3,
+  "version": 4,
   "changes": {
+    "4": "Choose what the first list is ordered by, and hide what you have read.",
     "3": "Each chapter knows its own page, to open or share.",
     "2": "Has a picture of its own."
   },
@@ -28,6 +29,24 @@
       "secret": true,
       "title": "API key",
       "description": "Make one in Komga: My Account, then API Keys."
+    },
+    {
+      "key": "first",
+      "type": "select",
+      "title": "Order of the first list",
+      "default": "name",
+      "options": [
+        { "value": "name", "label": "Name" },
+        { "value": "changed", "label": "Changed last" },
+        { "value": "random", "label": "Random" }
+      ]
+    },
+    {
+      "key": "hideRead",
+      "type": "toggle",
+      "title": "Hide what you have read",
+      "description": "Series that Komga says you finished. Searching still finds them.",
+      "default": false
     }
   ]
 }
