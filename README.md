@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Abenezer-Fekadu/Hoshi/releases/latest"><b>Download for Android</b></a> ·
+  <a href="https://github.com/Abenezer-Fekadu/Hoshi/releases/latest"><b>Download</b></a> ·
   <a href="https://lumen-hoshi-web.vercel.app/hoshi/"><b>Website</b></a> ·
   <a href="https://lumen-hoshi-web.vercel.app/hoshi/guide/"><b>Guide</b></a> ·
   <a href="CHANGELOG.md"><b>What is new</b></a>
@@ -97,17 +97,38 @@ by David Revoy, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The p
 Built with Flutter as a project for learning how such apps work. Anime plays in
 [Lumen Player](https://github.com/Abenezer-Fekadu/lumen-player).
 
-| Platform | State |
-| --- | --- |
-| Linux | Built and used during development |
-| Android | Tried in an emulator, not yet on a phone |
-| iOS, macOS, Windows | Set up, never built |
+## Download
+
+All files are under [Releases](https://github.com/Abenezer-Fekadu/Hoshi/releases/latest). Those for
+computers come with version 0.22.0 and later.
+
+| For | File | Then |
+| --- | --- | --- |
+| Android 7 or newer | `hoshi-….apk`, or the small `hoshi-arm64-v8a-….apk` | Open it on the phone |
+| Windows 10 or 11 | `…-windows-setup.exe` | Open it. No administrator needed |
+| Windows, without installing | `…-windows-portable.zip` | Unpack it and open `hoshi.exe` |
+| Mac, Apple or Intel | `…-macos.dmg` | Drag Hoshi to Applications |
+| Arch, Manjaro | `…-linux-x86_64.pkg.tar.zst` | `sudo pacman -U <file>` |
+| Debian 12, Ubuntu 24.04, Mint 22 or newer | `…-linux-x86_64.deb` | `sudo apt install ./<file>` |
+| Fedora | `…-linux-x86_64.rpm` | `sudo dnf install ./<file>` |
+| openSUSE | the same | `sudo zypper install --allow-unsigned-rpm ./<file>` |
+| Any other Linux | `…-linux-x86_64.AppImage` | `chmod +x <file>`, then open it |
+
+Windows and macOS do not know the maker of these files, because their certificates cost money. On
+Windows, choose **More info → Run anyway**. On a Mac, open Hoshi once, then allow it under **System
+Settings → Privacy & Security → Open Anyway**. On Fedora, mpv may come from
+[RPM Fusion](https://rpmfusion.org).
+
+GitHub installs each of these on its system and lets Hoshi run an extension, keep a sign-in and
+play a video before a version is published. On Android it was tried in an emulator. iPhones and
+iPads have no file: Apple only allows it through a paid account.
 
 ## Try it
 
 You need [Flutter](https://docs.flutter.dev/get-started/install) with Dart 3.13 or
 newer.
-On Linux, also run `sudo apt install libmpv-dev mpv libsecret-1-dev`.
+On Linux, also run `sudo apt install libmpv-dev mpv libsecret-1-dev`. To build the files for
+computers, run `tools/build_linux.sh`, `tools/build_windows.ps1` or `tools/build_macos.sh` on that system.
 
 ```bash
 flutter pub get
@@ -256,11 +277,12 @@ version are under **Settings → Release notes**.
 3. Push both to `main`.
 4. Open [the Release page under Actions](https://github.com/Abenezer-Fekadu/Hoshi/actions/workflows/release.yml),
    choose **Run workflow** and confirm. Pushing a tag such as `v0.2.0` does the
-   same. To try it first, switch off **Publish it for everyone**: the APKs are then
+   same. To try it first, switch off **Publish it for everyone**: the files are then
    only attached to the run.
 
-GitHub then runs the tests, builds the signed APKs and publishes them with the
-notes. It needs these once, under **Settings → Secrets and variables →
+GitHub then runs the tests, builds the signed APKs and the files for computers, tries those, and
+publishes everything with the notes. [Desktop](.github/workflows/desktop.yml) builds and tries only
+the files for computers. It needs these once, under **Settings → Secrets and variables →
 Actions**:
 
 | Name | Kind | Value |

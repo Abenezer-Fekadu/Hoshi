@@ -3,7 +3,8 @@
 # packages for Debian and Ubuntu, Fedora and openSUSE, and Arch and Manjaro.
 #
 # Run it on Debian 12: what is built there also runs on everything newer.
-# Besides Flutter it needs clang, cmake, ninja-build, pkg-config, libgtk-3-dev,
+# Besides Flutter it needs build-essential, clang, lld, llvm, cmake,
+# ninja-build, pkg-config, libgtk-3-dev,
 # libmpv-dev, libsecret-1-dev, patchelf, squashfs-tools, imagemagick, curl and
 # nfpm. ANILIST_CLIENT_ID and MAL_CLIENT_ID are optional, as in build_apk.sh.
 set -euo pipefail
