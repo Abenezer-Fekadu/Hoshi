@@ -47,7 +47,7 @@ offers four of its own.
 
 ## Read
 
-<img src="docs/screenshots/two.webp" width="62%" alt="Two pages of a comic side by side, on a tablet"> <img src="docs/screenshots/reader-bars.webp" width="33%" alt="A comic as a long strip, with the controls">
+<img src="docs/screenshots/two.webp" width="74%" alt="Two pages of a comic side by side, on a tablet"> <img src="docs/screenshots/reader-bars.webp" width="24%" alt="A comic as a long strip, with the controls">
 
 - **Right to left, left to right, two pages or one long strip**, for all titles or for one.
 - **Auto scroll, zoom, tints and dark pages**, and the next chapter follows by itself.
