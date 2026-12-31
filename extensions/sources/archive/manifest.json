@@ -1,8 +1,9 @@
 {
   "id": "archive",
   "name": "Internet Archive",
-  "version": 4,
+  "version": 5,
   "changes": {
+    "5": "Filters: author or studio, subject, decade and order.",
     "4": "Says who its titles are for.",
     "3": "Has a picture of its own.",
     "2": "Choose the language of comics with the new language button."

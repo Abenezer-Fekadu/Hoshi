@@ -141,6 +141,45 @@ class Caches {
     }
   }
 
+  /// The pictures from the sites that [isFrom] says yes to.
+  Future<Map<CacheKind, List<CacheObject>>> _from(
+    bool Function(Uri address) isFrom,
+  ) async => {
+    for (final MapEntry(key: kind, value: (store, _)) in _stores.entries)
+      kind: [
+        for (final object in await _objects(store))
+          if (Uri.tryParse(object.url) case final address? when isFrom(address))
+            object,
+      ],
+  };
+
+  Future<CacheUse> measureFrom(bool Function(Uri address) isFrom) async {
+    var bytes = 0, count = 0;
+    for (final MapEntry(key: kind, value: objects) in (await _from(
+      isFrom,
+    )).entries) {
+      final folder = (await _folder(kind)).path;
+      for (final object in objects) {
+        final size = (await File('$folder/${object.relativePath}').stat()).size;
+        if (size < 0) continue;
+        bytes += size;
+        count++;
+      }
+    }
+    return CacheUse(bytes, count);
+  }
+
+  Future<void> clearFrom(bool Function(Uri address) isFrom) async {
+    PaintingBinding.instance.imageCache.clear();
+    for (final MapEntry(key: kind, value: objects) in (await _from(
+      isFrom,
+    )).entries) {
+      for (final object in objects) {
+        await _stores[kind]!.$1.store.removeCachedFile(object);
+      }
+    }
+  }
+
   static final _open = <CacheManager, Future<bool>>{};
 
   static Future<List<CacheObject>> _objects(CacheManager store) async {

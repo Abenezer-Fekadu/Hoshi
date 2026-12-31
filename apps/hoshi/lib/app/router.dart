@@ -115,6 +115,10 @@ abstract final class Routes {
   static String findInside([String words = '']) =>
       Uri(path: sources, queryParameters: {'find': words}).toString();
 
+  /// Browses the extension [id] alone. Others are a tap away.
+  static String findIn(String id) =>
+      Uri(path: sources, queryParameters: {'in': id}).toString();
+
   /// Titles in the catalogue, by words and filters.
   static String search({String? genre, bool filters = false}) => Uri(
     path: '/search',
@@ -427,8 +431,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: Routes.sources,
-        pageBuilder: (context, state) =>
-            _page(state, BrowsePage(query: state.uri.queryParameters['find'])),
+        pageBuilder: (context, state) => _page(
+          state,
+          BrowsePage(
+            query: state.uri.queryParameters['find'],
+            sourceId: state.uri.queryParameters['in'],
+          ),
+        ),
       ),
       GoRoute(
         path: '/web',

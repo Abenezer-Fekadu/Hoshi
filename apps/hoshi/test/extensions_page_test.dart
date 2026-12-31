@@ -4,10 +4,12 @@ import 'package:drift/native.dart';
 import 'package:extension_engine/extension_engine.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hoshi/core/cache/caches.dart';
 import 'package:hoshi/core/database/database.dart';
 import 'package:hoshi/core/preferences/preferences.dart';
 import 'package:hoshi/core/providers.dart';
 import 'package:hoshi/core/sources/extension_service.dart';
+import 'package:hoshi/core/sources/picture_sites.dart';
 import 'package:hoshi/core/sources/source_providers.dart';
 import 'package:hoshi/features/extensions/extension_providers.dart';
 import 'package:hoshi/features/extensions/extension_widgets.dart';
@@ -80,6 +82,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         databaseProvider.overrideWithValue(database),
+        extensionCacheUseProvider.overrideWith((ref, id) => CacheUse.none),
         installedExtensionsProvider.overrideWith(
           (ref) => Stream.value([
             installed(manifest('one')),
@@ -104,6 +107,9 @@ void main() {
       ],
     );
     addTearDown(container.dispose);
+    await container
+        .read(preferencesProvider.notifier)
+        .set(Settings.mediaType, MediaType.manga);
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
@@ -119,14 +125,14 @@ void main() {
 
     await tester.tap(find.text('Needs update 1'));
     await tester.pumpAndSettle();
-    expect(find.text('ONE'), findsOneWidget);
-    expect(find.text('TWO'), findsNothing);
+    expect(find.widgetWithText(ExtensionTile, 'ONE'), findsOneWidget);
+    expect(find.widgetWithText(ExtensionTile, 'TWO'), findsNothing);
     expect(find.text('ENGLISH'), findsNothing);
 
     // Two at once.
     await tester.tap(find.text('Not installed 2'));
     await tester.pumpAndSettle();
-    expect(find.text('ONE'), findsOneWidget);
+    expect(find.widgetWithText(ExtensionTile, 'ONE'), findsOneWidget);
     expect(find.text('ENGLISH'), findsOneWidget);
     expect(find.text('FRENCH'), findsOneWidget);
 
@@ -140,6 +146,20 @@ void main() {
     expect(find.byIcon(Icons.visibility_off_rounded), findsOneWidget);
     expect(container.read(preferencesProvider).isPrivate('one'), isTrue);
     expect(container.read(preferencesProvider).isPrivate('two'), isFalse);
+
+    // Pinned from its menu.
+    expect(find.text('v1 → v2'), findsOneWidget);
+    await tester.tap(find.byTooltip('More for ONE'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pin to the top'));
+    await tester.pumpAndSettle();
+    expect(
+      container.read(preferencesProvider).get(Settings.pinnedExtensions),
+      'one',
+    );
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel(RegExp('Pinned')), findsWidgets);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
@@ -169,6 +189,70 @@ void main() {
     ];
     expect(inOrder(all, ['c', 'gone', 'a']).map((e) => e.id), ['c', 'a', 'b']);
     expect(inOrder(all, const []).map((e) => e.id), ['a', 'b', 'c']);
+  });
+
+  test('anime and manga each have an order, with the pinned first', () async {
+    InstalledExtension extension(String id, List<String> types) =>
+        InstalledExtension(
+          Extension(
+            id: id,
+            manifest: jsonEncode({
+              'id': id,
+              'name': id,
+              'version': 1,
+              'apiVersion': 1,
+              'language': 'en',
+              'types': types,
+              'hosts': <String>[],
+            }),
+            script: '',
+            repositoryUrl: 'r',
+            enabled: true,
+            settings: '{}',
+          ),
+        );
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final container = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(database),
+        installedExtensionsProvider.overrideWith(
+          (ref) => Stream.value([
+            extension('a', ['anime', 'manga']),
+            extension('b', ['anime', 'manga']),
+            extension('c', ['manga']),
+          ]),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    for (final type in MediaType.values) {
+      container.listen(orderedExtensionsProvider(type), (_, _) {});
+    }
+    Future<List<String>> order(MediaType type) async => [
+      for (final e in await container.read(
+        orderedExtensionsProvider(type).future,
+      ))
+        e.id,
+    ];
+    final preferences = container.read(preferencesProvider.notifier);
+    await preferences.set(Settings.extensionOrder(MediaType.manga), 'c,b,a');
+    expect(await order(MediaType.manga), ['c', 'b', 'a']);
+    expect(await order(MediaType.anime), ['a', 'b']);
+    await preferences.set(Settings.pinnedExtensions, 'b');
+    expect(await order(MediaType.manga), ['b', 'c', 'a']);
+    expect(await order(MediaType.anime), ['b', 'a']);
+  });
+
+  test('remembers where the pictures of each came from', () {
+    var text = withSites('', 'a', {'one.example', 'two.example'});
+    text = withSites(text, 'ab', {'three.example'});
+    expect(sitesIn(text, 'a'), {'one.example', 'two.example'});
+    expect(sitesIn(text, 'ab'), {'three.example'});
+    expect(sitesIn(text, 'b'), isEmpty);
+    text = withSites(text, 'a', {'four.example'});
+    expect(sitesIn(text, 'a'), {'four.example'});
+    expect(sitesIn(text, 'ab'), {'three.example'});
   });
 
   test('knows the page of a repository', () {
@@ -235,17 +319,22 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Not installed 6000'), findsOneWidget);
+    // Those for manga are on the other side.
+    expect(find.text('Not installed 3000'), findsOneWidget);
+    expect(find.text('Number 0'), findsNothing);
     expect(
       find.byType(ExtensionTile, skipOffstage: false).evaluate().length,
       lessThan(20),
     );
 
-    await tester.tap(find.text('Anime'));
+    expect(find.byTooltip('Back to top'), findsNothing);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -2500));
     await tester.pumpAndSettle();
-    expect(find.text('Not installed 3000'), findsOneWidget);
-    expect(find.text('Number 0'), findsNothing);
+    expect(find.text('Local sources'), findsNothing);
+    await tester.tap(find.byTooltip('Back to top'));
+    await tester.pumpAndSettle();
     expect(find.text('Local sources'), findsOneWidget);
+    expect(find.byTooltip('Back to top'), findsNothing);
 
     await tester.enterText(find.byType(TextField), 'number 2999');
     await tester.pumpAndSettle();

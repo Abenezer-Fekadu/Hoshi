@@ -138,7 +138,7 @@ class LocalTitle {
 }
 
 final _archive = RegExp(
-  r'\.(cbz|zip|cbr|rar|cb7|7z|cbt|tar)$',
+  r'\.(cbz|zip|cbr|rar|cb7|7z|cbt|tar|epub)$',
   caseSensitive: false,
 );
 final _picture = RegExp(

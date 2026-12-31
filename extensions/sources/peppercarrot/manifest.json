@@ -1,8 +1,9 @@
 {
   "id": "peppercarrot",
   "name": "Pepper&Carrot",
-  "version": 5,
+  "version": 6,
   "changes": {
+    "6": "Choose how sharp the pages are.",
     "5": "Each episode knows its own page, to open or share.",
     "4": "Says who its titles are for.",
     "3": "Has a picture of its own.",
@@ -18,5 +19,17 @@
   "icon": "P",
   "hosts": ["www.peppercarrot.com"],
   "minRequestIntervalMs": 300,
-  "settings": []
+  "settings": [
+    {
+      "key": "quality",
+      "type": "select",
+      "title": "Image quality",
+      "description": "Sharp pages are about five times as large.",
+      "default": "low-res",
+      "options": [
+        { "value": "low-res", "label": "Normal" },
+        { "value": "hi-res", "label": "Sharp" }
+      ]
+    }
+  ]
 }

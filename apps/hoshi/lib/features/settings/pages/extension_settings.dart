@@ -75,12 +75,14 @@ class ExtensionSettingsPage extends ConsumerWidget {
                 : '${installed.length} on this device',
             onTap: () => context.go(Routes.extensions),
           ),
-          if (installed.length > 1)
-            LinkRow(
-              'Order',
-              subtitle: installed.map((e) => e.manifest.name).join(', '),
-              onTap: () => arrangeExtensions(context),
-            ),
+          for (final type in MediaType.values)
+            if (ref.watch(orderedExtensionsProvider(type)).value case final all?
+                when all.length > 1)
+              LinkRow(
+                'Order for ${type.name}',
+                subtitle: all.map((e) => e.manifest.name).join(', '),
+                onTap: () => arrangeExtensions(context, type),
+              ),
           LinkRow(
             'Repositories',
             subtitle: repositories.isEmpty

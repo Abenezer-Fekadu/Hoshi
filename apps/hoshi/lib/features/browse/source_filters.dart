@@ -43,6 +43,7 @@ class _SourceFilterSheet extends StatefulWidget {
 class _SourceFilterSheetState extends State<_SourceFilterSheet> {
   /// Some sites have hundreds of tags.
   static const _few = 18;
+  static const _short = 6;
 
   late var _choices = widget.choices;
   final _opened = <String>{};
@@ -105,8 +106,30 @@ class _SourceFilterSheetState extends State<_SourceFilterSheet> {
       onChanged: (text) =>
           _put(filter.key, [if (text.trim().isNotEmpty) text.trim()]),
     ),
+    // A long list would push the other filters far down.
+    FilterKind.one when filter.options.length > _short => _menu(filter),
     FilterKind.one || FilterKind.many => _options(filter),
   };
+
+  Widget _menu(SourceFilter filter) {
+    final chosen = _choices[filter.key].firstOrNull;
+    return DropdownButtonFormField<String>(
+      key: ValueKey((filter.key, _round)),
+      initialValue: chosen ?? '',
+      isExpanded: true,
+      decoration: InputDecoration(labelText: filter.title),
+      items: [
+        const DropdownMenuItem(value: '', child: Text('Any')),
+        for (final option in filter.options)
+          DropdownMenuItem(
+            value: option.value,
+            child: Text(option.label, overflow: TextOverflow.ellipsis),
+          ),
+      ],
+      onChanged: (value) =>
+          _put(filter.key, [if (value != null && value.isNotEmpty) value]),
+    );
+  }
 
   Widget _options(SourceFilter filter) {
     final theme = Theme.of(context);

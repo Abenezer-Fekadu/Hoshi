@@ -155,6 +155,42 @@ void main() {
       expect(await get(pages.single.url), (200, 'first page'));
     });
 
+    test('offers filters for what the titles have', () async {
+      final filters = await source.filters(MediaType.manga);
+      expect(
+        [for (final filter in filters) filter.key],
+        // No title says whether it is complete.
+        ['author', 'genre', 'order'],
+      );
+      Future<List<String>> having(Map<String, List<String>> chosen) async => [
+        for (final entry in (await source.search(
+          '',
+          MediaType.manga,
+          1,
+          filters: FilterChoices(chosen),
+        )).entries)
+          entry.title,
+      ];
+      expect(
+        await having({
+          'genre': ['Drama'],
+        }),
+        ['Café Lune #1'],
+      );
+      expect(
+        await having({
+          'not:genre': ['Drama'],
+        }),
+        ['Sun'],
+      );
+      expect(
+        await having({
+          'author': ['zoe'],
+        }),
+        ['Café Lune #1'],
+      );
+    });
+
     test('plays an episode, from any place in it', () async {
       final streams = await source.streams('Show/Episode 1.mp4');
       final VideoStream(:file, :subtitles) = streams.single;

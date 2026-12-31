@@ -3,6 +3,21 @@
 Each version's part of this file becomes its release notes, in the app and on
 GitHub. Write for the people who use the app.
 
+## 0.19.0
+
+- **A new Extensions page.** Anime and manga are apart, each with an order of its own. Your own
+  files stand at the top, and a button brings you back up after scrolling down.
+- **Look in all extensions, or in one.** Both begin in the same place now: search everything, or
+  tap the picture of an extension. There is also a magnifier next to each one, and on the page of
+  titles you switch between them with a tap.
+- **More for each extension**, behind its three dots: pin it to the top, switch it off, keep it
+  incognito, or clear its cache. The version is easy to see, and so is the one an update brings.
+- **Settings of extensions** open from the same menu and next to its titles, and count at once.
+  Only extensions that have some show them. New: how sharp the pages of Pepper&Carrot are.
+- **Filters** stand next to Popular and Latest for extensions that have them. Internet Archive
+  has them now, and My server offers what your own titles say about themselves.
+- **EPUB** files made of pictures open in the reader, in the order of the book.
+
 ## 0.18.1
 
 - **"Not finished" reaches your list.** Taking back a chapter or an episode now sets AniList and

@@ -18,11 +18,10 @@ final _localSource = InstalledExtension.builtIn(localManifest);
 /// person's own files, if there are any.
 final sourcesForProvider = FutureProvider.autoDispose
     .family<List<InstalledExtension>, MediaType>((ref, type) async {
-      final installed = await ref.watch(installedExtensionsProvider.future);
+      final installed = await ref.watch(orderedExtensionsProvider(type).future);
       return [
         for (final extension in installed)
-          if (extension.enabled && extension.manifest.types.contains(type))
-            extension,
+          if (extension.enabled) extension,
         if (await ref.watch(
           localLibraryProvider.selectAsync((l) => l.of(type).isNotEmpty),
         ))

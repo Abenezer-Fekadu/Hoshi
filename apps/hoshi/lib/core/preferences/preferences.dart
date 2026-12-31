@@ -36,7 +36,7 @@ class AppPreferences {
       idsIn(get(Settings.privateExtensions)).contains(sourceId);
 }
 
-/// What is in a setting that holds several, such as [Settings.extensionOrder].
+/// What is in a setting that holds several, such as [Settings.privateExtensions].
 List<String> idsIn(String text) => [
   for (final id in text.split(','))
     if (id.isNotEmpty) id,

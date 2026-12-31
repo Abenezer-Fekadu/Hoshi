@@ -78,9 +78,10 @@ class _LocalFilesPageState extends ConsumerState<LocalFilesPage> {
                         title: 'Watch and read what you already have',
                         message:
                             'Choose the folder you keep it in. Each folder in '
-                            'it is one title. Videos make it an anime. CBZ, '
-                            'ZIP, CBR, RAR, CB7, 7Z, CBT and TAR files or '
-                            'folders with pictures make it a manga.',
+                            'it is one title. Videos make it an anime. Folders '
+                            'with pictures (JPG, PNG, WebP and others) or CBZ, '
+                            'ZIP, CBR, RAR, EPUB, CB7, 7Z, CBT and TAR files '
+                            'make it a manga.',
                         action: FilledButton(
                           onPressed: add,
                           child: const Text('Choose folder'),

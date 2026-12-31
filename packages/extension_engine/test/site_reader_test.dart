@@ -53,6 +53,44 @@ void main() {
     return source;
   }
 
+  test('titles without what the person wants gone', () async {
+    Future<String> titleWith(Map<String, String> settings) async {
+      final source = read(
+        {
+          'read': 'json',
+          'cleanTitles': [
+            {'setting': 'clean', 'pattern': r'\((Official|Color)\)'},
+            {'pattern': '{settings.own}'},
+          ],
+          'browse': {'url': '/list', 'id': 'id', 'title': 'name'},
+          'details': <String, Object?>{},
+        },
+        {
+          '/list': [
+            {'id': '1', 'name': 'Moon (Official) [New]'},
+          ],
+        },
+        settings: settings,
+      );
+      final page = await source.browse(
+        SourceListing.popular,
+        MediaType.manga,
+        1,
+      );
+      return page.entries.single.title;
+    }
+
+    expect(await titleWith({}), 'Moon (Official) [New]');
+    expect(await titleWith({'clean': 'true'}), 'Moon [New]');
+    expect(
+      await titleWith({'clean': 'false', 'own': r'\[\w{3}\]'}),
+      'Moon (Official)',
+    );
+    // Neither a broken one nor one that takes everything does harm.
+    expect(await titleWith({'own': '('}), 'Moon (Official) [New]');
+    expect(await titleWith({'own': '.*'}), 'Moon (Official) [New]');
+  });
+
   test('a page of HTML', () async {
     final source = read(
       {

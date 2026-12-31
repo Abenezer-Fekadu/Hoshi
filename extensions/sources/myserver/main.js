@@ -36,9 +36,19 @@ const entry = ({ id, type, title, cover }) => ({ id, type, title, cover: cover ?
 const newest = ({ units }) => units.reduce((last, { added = '' }) => (added > last ? added : last), '');
 const plain = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-async function list(type, page, { words = '', latest = false } = {}) {
-  let titles = (await catalog()).filter((title) => title.type === type && plain(title.title).includes(plain(words.trim())));
-  if (latest) {
+function fits({ genres = [], status, author = '' }, chosen) {
+  const wanted = chosen.genre ?? [];
+  const unwanted = chosen['not:genre'] ?? [];
+  return wanted.every((genre) => genres.includes(genre)) &&
+    !unwanted.some((genre) => genres.includes(genre)) &&
+    (!chosen.status?.length || chosen.status[0] === status) &&
+    plain(author ?? '').includes(plain(chosen.author?.[0] ?? ''));
+}
+
+async function list(type, page, { words = '', latest = false, chosen = {} } = {}) {
+  let titles = (await catalog()).filter((title) => title.type === type && plain(title.title).includes(plain(words.trim())) && fits(title, chosen));
+  if (chosen.order?.[0] === 'title') titles.sort((a, b) => a.title.localeCompare(b.title));
+  if (latest || chosen.order?.[0] === 'new') {
     titles = titles.map((title) => [newest(title), title])
       .sort(([a], [b]) => (a < b ? 1 : a > b ? -1 : 0))
       .map(([, title]) => title);
@@ -59,7 +69,20 @@ async function unit(id, part) {
 
 registerSource({
   browse: ({ listing, type, page }) => list(type, page, { latest: listing === 'latest' }),
-  search: ({ query, type, page }) => list(type, page, { words: query }),
+  search: ({ query, type, page, filters }) => list(type, page, { words: query, chosen: filters }),
+
+  /** Only what the titles say something about. */
+  async filters({ type }) {
+    const titles = (await catalog()).filter((title) => title.type === type);
+    const all = (values) => [...new Set(values.filter(Boolean))].sort();
+    const statuses = all(titles.map(({ status }) => status));
+    return [
+      ...(titles.some(({ author }) => author) ? [{ key: 'author', title: 'Author', kind: 'text' }] : []),
+      { key: 'genre', title: 'Genres', kind: 'many', exclude: true, options: all(titles.flatMap(({ genres }) => genres ?? [])) },
+      { key: 'status', title: 'Status', kind: 'one', options: statuses.map((value) => ({ value, label: value[0].toUpperCase() + value.slice(1) })) },
+      { key: 'order', title: 'Order by', kind: 'one', options: [{ value: 'title', label: 'Title' }, { value: 'new', label: 'Newest chapter' }] },
+    ];
+  },
 
   async details({ id, type }) {
     const title = (await catalog()).find((one) => one.id === id && one.type === type);

@@ -11,13 +11,16 @@ import '../../core/local/local_source.dart';
 import '../../core/preferences/preferences.dart';
 import '../../core/sources/extension_service.dart';
 import '../../core/sources/source_providers.dart';
+import '../../core/widgets/back_to_top.dart';
 import '../../core/widgets/floating.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/page_header.dart';
 import 'arrange_extensions.dart';
+import 'extension_actions.dart';
 import 'extension_providers.dart';
 import 'extension_updates.dart';
 import 'extension_widgets.dart';
+import 'find_titles.dart';
 import 'language_sheet.dart';
 import 'repositories_sheet.dart';
 import 'repository_actions.dart';
@@ -35,9 +38,6 @@ class _ExtensionsPageState extends ConsumerState<ExtensionsPage> {
 
   final _search = TextEditingController();
 
-  /// Only extensions for these. Null is for both.
-  MediaType? _type;
-
   @override
   void dispose() {
     _search.dispose();
@@ -48,6 +48,7 @@ class _ExtensionsPageState extends ConsumerState<ExtensionsPage> {
   Widget build(BuildContext context) {
     final installed = ref.watch(installedExtensionsProvider);
     final repositories = ref.watch(repositoriesProvider);
+    final type = ref.setting(Settings.mediaType);
     void manage() => showRepositories(context);
 
     return PageColumn(
@@ -88,8 +89,27 @@ class _ExtensionsPageState extends ConsumerState<ExtensionsPage> {
                       )
                     : Column(
                         children: [
-                          _finder(),
-                          Expanded(child: _content(installed, repositories)),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                              gutter,
+                              0,
+                              gutter,
+                              12,
+                            ),
+                            child: MediaTypeSwitch(optionWidth: 170),
+                          ),
+                          Expanded(
+                            // From the top for each.
+                            child: BackToTop(
+                              key: ValueKey(type),
+                              builder: (controller) => _content(
+                                controller,
+                                type,
+                                installed,
+                                repositories,
+                              ),
+                            ),
+                          ),
                         ],
                       ),
               ),
@@ -100,41 +120,29 @@ class _ExtensionsPageState extends ConsumerState<ExtensionsPage> {
     );
   }
 
-  /// The search and the choice between anime and manga. They stay in place, as
-  /// the list below can be very long.
-  Widget _finder() => Padding(
-    padding: const EdgeInsets.fromLTRB(gutter, 0, gutter, 12),
-    child: Column(
-      spacing: 10,
-      children: [
-        TextField(
-          controller: _search,
-          autocorrect: false,
-          textInputAction: TextInputAction.search,
-          onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(
-            hintText: 'Find an extension',
-            prefixIcon: const Icon(Icons.extension_outlined),
-            suffixIcon: _search.text.isEmpty
-                ? null
-                : IconButton(
-                    tooltip: 'Clear search',
-                    icon: const Icon(Icons.close_rounded),
-                    onPressed: () => setState(_search.clear),
-                  ),
-          ),
+  /// The search for extensions. It stays in view, as the list below can be
+  /// very long.
+  Widget _finder() => ColoredBox(
+    color: Theme.of(context).scaffoldBackgroundColor,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(gutter, 14, gutter, 10),
+      child: TextField(
+        controller: _search,
+        autocorrect: false,
+        textInputAction: TextInputAction.search,
+        onChanged: (_) => setState(() {}),
+        decoration: InputDecoration(
+          hintText: 'Find an extension',
+          prefixIcon: const Icon(Icons.extension_outlined),
+          suffixIcon: _search.text.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Clear search',
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: () => setState(_search.clear),
+                ),
         ),
-        PillSwitch<MediaType?>(
-          options: const {
-            null: 'All',
-            MediaType.anime: 'Anime',
-            MediaType.manga: 'Manga',
-          },
-          optionWidth: 100,
-          value: _type,
-          onChanged: (type) => setState(() => _type = type),
-        ),
-      ],
+      ),
     ),
   );
 
@@ -159,11 +167,18 @@ class _ExtensionsPageState extends ConsumerState<ExtensionsPage> {
   }
 
   Widget _content(
-    List<InstalledExtension> installed,
+    ScrollController controller,
+    MediaType type,
+    List<InstalledExtension> everything,
     List<Repository> repositories,
   ) {
-    final updates = ref.watch(newUpdatesProvider);
-    final available = _available(installed, repositories);
+    final installed =
+        ref.watch(orderedExtensionsProvider(type)).value ?? const [];
+    final waiting = ref.watch(newUpdatesProvider);
+    final updates = {
+      for (final extension in installed) extension.id: ?waiting[extension.id],
+    };
+    final available = _available(everything, repositories);
     final chosen = idsIn(ref.setting(Settings.extensionLanguages));
     // Counted only when it is asked for.
     Map<String, int> count() {
@@ -187,7 +202,7 @@ class _ExtensionsPageState extends ConsumerState<ExtensionsPage> {
 
     final words = _search.text.trim().toLowerCase();
     bool matches(SourceManifest manifest) =>
-        (_type == null || manifest.types.contains(_type)) &&
+        manifest.types.contains(type) &&
         (words.isEmpty ||
             manifest.name.toLowerCase().contains(words) ||
             manifest.id.contains(words) ||
@@ -207,11 +222,11 @@ class _ExtensionsPageState extends ConsumerState<ExtensionsPage> {
           .length,
       _Group.others: fitting.values.fold(0, (sum, list) => sum + list.length),
     };
-    final everything = _groups.isEmpty;
+    final unfiltered = _groups.isEmpty;
     final shown = [
       for (final extension in installed)
         if (matches(extension.manifest) &&
-            (everything ||
+            (unfiltered ||
                 _groups.contains(_Group.installed) ||
                 (_groups.contains(_Group.updates) &&
                     updates.containsKey(extension.id))))
@@ -221,15 +236,26 @@ class _ExtensionsPageState extends ConsumerState<ExtensionsPage> {
       onRefresh: () async => ref.invalidate(repositoryIndexProvider),
       // Built as it is scrolled to: repositories can have thousands.
       child: CustomScrollView(
+        controller: controller,
         physics: const AlwaysScrollableScrollPhysics(),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         slivers: [
+          // Always there, so that typing goes on in the search below.
+          SliverToBoxAdapter(
+            child: words.isEmpty
+                ? Column(
+                    spacing: 10,
+                    children: [const _LocalSources(), FindTitles(type)],
+                  )
+                : installed.isEmpty
+                ? null
+                : FindWords(_search.text.trim()),
+          ),
+          PinnedHeaderSliver(child: _finder()),
           SliverList.list(
             children: [
-              if (installed.isNotEmpty) _FindInside(_search.text.trim(), _type),
-              if (words.isEmpty) const _LocalSources(),
               Padding(
-                padding: const EdgeInsets.fromLTRB(gutter, 14, gutter, 0),
+                padding: const EdgeInsets.fromLTRB(gutter, 2, gutter, 0),
                 child: Wrap(
                   spacing: 8,
                   runSpacing: 8,
@@ -262,15 +288,17 @@ class _ExtensionsPageState extends ConsumerState<ExtensionsPage> {
                     children: [
                       if (installed.length > 1)
                         IconButton(
-                          tooltip: 'Change the order',
+                          tooltip: 'Change the order for ${type.name}',
                           icon: const Icon(Icons.swap_vert_rounded),
-                          onPressed: () => arrangeExtensions(context),
+                          onPressed: () => arrangeExtensions(context, type),
                         ),
                     ],
                   ),
                 ),
               if (shown.isNotEmpty && updates.length > 1)
                 _UpdateAll(installed, updates),
+              if (words.isEmpty && waiting.length > updates.length)
+                _OtherUpdates(type, waiting.length - updates.length),
             ],
           ),
           SliverList.builder(
@@ -281,7 +309,7 @@ class _ExtensionsPageState extends ConsumerState<ExtensionsPage> {
           if (shown.isEmpty &&
               words.isEmpty &&
               !_groups.contains(_Group.others) &&
-              !everything)
+              !unfiltered)
             SliverToBoxAdapter(
               child: MessageView(
                 icon: Icons.done_all_rounded,
@@ -290,13 +318,14 @@ class _ExtensionsPageState extends ConsumerState<ExtensionsPage> {
                     : 'Everything is up to date',
               ),
             ),
-          if (everything || _groups.contains(_Group.others))
+          if (unfiltered || _groups.contains(_Group.others))
             for (final repository in repositories)
               _RepositorySection(
                 repository,
                 available: available[repository.url] ?? const [],
                 fitting: fitting[repository.url] ?? const [],
-                searching: words.isNotEmpty || _type != null,
+                type: type,
+                searching: words.isNotEmpty,
               ),
           const SliverToBoxAdapter(child: BottomClearance()),
         ],
@@ -326,44 +355,6 @@ bool _speaks(SourceManifest manifest, List<String> languages) =>
     _languagesOf(manifest).isEmpty ||
     _languagesOf(manifest).any(languages.contains);
 
-/// The way to the other search: for titles, inside all that is installed.
-class _FindInside extends ConsumerWidget {
-  const _FindInside(this.words, this.type);
-
-  final String words;
-  final MediaType? type;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final colors = Theme.of(context).colorScheme;
-    return Card(
-      margin: const EdgeInsets.fromLTRB(gutter, 0, gutter, 10),
-      color: colors.primaryContainer,
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        textColor: colors.onPrimaryContainer,
-        iconColor: colors.onPrimaryContainer,
-        leading: const SizedBox.square(
-          dimension: 44,
-          child: Icon(Icons.travel_explore_rounded, size: 28),
-        ),
-        title: Text(
-          words.isEmpty ? 'Find a title' : 'Find the title “$words”',
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-        ),
-        titleTextStyle: Theme.of(context).textTheme.titleMedium,
-        subtitle: const Text('Inside all your extensions'),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () {
-          if (type case final type?) ref.change(Settings.mediaType, type);
-          context.push(Routes.findInside(words));
-        },
-      ),
-    );
-  }
-}
-
 /// The way to what needs no extension.
 class _LocalSources extends StatelessWidget {
   const _LocalSources();
@@ -381,6 +372,33 @@ class _LocalSources extends StatelessWidget {
       onTap: () => context.push(Routes.files),
     ),
   );
+}
+
+/// Says that extensions wait on the other side of the switch.
+class _OtherUpdates extends ConsumerWidget {
+  const _OtherUpdates(this.type, this.count);
+
+  final MediaType type;
+  final int count;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final other = MediaType.values.firstWhere((one) => one != type);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: () => ref.change(Settings.mediaType, other),
+          icon: const Icon(Icons.system_update_alt_rounded, size: 18),
+          label: Text(
+            '$count ${count == 1 ? 'needs' : 'need'} an update '
+            'under ${other.name}',
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _UpdateAll extends ConsumerStatefulWidget {
@@ -450,12 +468,31 @@ class _InstalledRow extends ConsumerWidget {
       isPrivate: idsIn(ref.setting(Settings.privateExtensions))
           .contains(extension.id),
       onTap: () => context.go(Routes.extension(extension.id)),
-      trailing: update == null
-          ? const Icon(Icons.chevron_right)
-          : FilledButton.tonal(
+      isPinned: idsIn(ref.setting(Settings.pinnedExtensions))
+          .contains(extension.id),
+      newVersion: update?.manifest.version,
+      onLongPress: () => showExtensionActions(context, extension),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (update != null)
+            FilledButton.tonal(
               onPressed: () => showExtensionUpdate(context, extension, update),
               child: const Text('Update'),
+            )
+          else if (extension.enabled)
+            IconButton(
+              tooltip: 'Look in ${extension.manifest.name}',
+              icon: const Icon(Icons.search_rounded),
+              onPressed: () => context.push(Routes.findIn(extension.id)),
             ),
+          IconButton(
+            tooltip: 'More for ${extension.manifest.name}',
+            icon: const Icon(Icons.more_vert_rounded),
+            onPressed: () => showExtensionActions(context, extension),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -466,12 +503,15 @@ class _RepositorySection extends ConsumerWidget {
     this.repository, {
     required this.available,
     required this.fitting,
+    required this.type,
     required this.searching,
   });
 
   final Repository repository;
 
-  /// Whether [fitting] is narrowed down to some words or a kind.
+  final MediaType type;
+
+  /// Whether [fitting] is narrowed down to some words.
   final bool searching;
 
   /// What is not installed, and those of it in the person's languages.
@@ -512,6 +552,10 @@ class _RepositorySection extends ConsumerWidget {
             : note(
                 searching
                     ? 'Nothing here fits what you are looking for.'
+                    : !available.any(
+                        (listing) => listing.manifest.types.contains(type),
+                      )
+                    ? 'Nothing else here for ${type.name}.'
                     : 'Nothing else here in the languages you chose.',
               ),
       _ => const Padding(

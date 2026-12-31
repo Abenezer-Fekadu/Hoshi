@@ -170,10 +170,21 @@ abstract final class Settings {
 
   /// Ids of extensions in the order to list and ask them. The rest follows by
   /// name.
-  static const extensionOrder = TextSetting('extensions.order');
+  static TextSetting extensionOrder(MediaType type) =>
+      TextSetting('extensions.order.${type.name}');
+
+  /// The order for both, which Hoshi had until 0.18. Holds until there is a new
+  /// one.
+  static const sharedExtensionOrder = TextSetting('extensions.order');
 
   /// Ids of those that leave no trace. See `AppPreferences.isPrivate`.
   static const privateExtensions = TextSetting('extensions.private');
+
+  /// Ids of those that come before the others.
+  static const pinnedExtensions = TextSetting('extensions.pinned');
+
+  /// Where the pictures of each extension came from. See `ExtensionCache`.
+  static const pictureSites = TextSetting('extensions.pictureSites');
 
   /// Codes of the languages to offer extensions in, or nothing for all.
   static const extensionLanguages = TextSetting('extensions.languages');
@@ -530,7 +541,7 @@ abstract final class Settings {
 
   /// What going back to the first settings leaves alone: it is no setting, or
   /// something that belongs to the person.
-  static const keptOnReset = <Setting>[
+  static final keptOnReset = <Setting>[
     lastVersion,
     announcedVersion,
     announcedUpdates,
@@ -548,7 +559,10 @@ abstract final class Settings {
     seenStories,
     // Nobody expects these to begin to leave a trace.
     privateExtensions,
-    extensionOrder,
+    pinnedExtensions,
+    pictureSites,
+    sharedExtensionOrder,
+    for (final type in MediaType.values) extensionOrder(type),
   ];
 
   /// About this device, so not part of a backup.
@@ -576,6 +590,7 @@ abstract final class Settings {
       lastCheck,
       chapterRhythm,
       localUnmatched,
+      pictureSites,
       keepLog,
       logRequests,
       performanceOverlay,

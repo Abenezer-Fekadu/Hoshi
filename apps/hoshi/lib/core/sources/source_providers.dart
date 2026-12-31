@@ -11,19 +11,49 @@ import '../net/names.dart';
 import '../net/offline.dart';
 import '../preferences/preferences.dart';
 import 'extension_service.dart';
+import 'picture_sites.dart';
 
-/// Everything that is installed, in the person's order.
+/// Everything that is installed. See [orderedExtensionsProvider] for the
+/// person's order.
 final installedExtensionsProvider = StreamProvider<List<InstalledExtension>>((
   ref,
 ) {
   final order = ref.watch(
-    preferencesProvider.select((p) => p.get(Settings.extensionOrder)),
+    preferencesProvider.select((p) => p.get(Settings.sharedExtensionOrder)),
   );
   return ref
       .watch(extensionServiceProvider)
       .watchInstalled()
       .map((installed) => inOrder(installed, idsIn(order)));
 });
+
+/// What is installed for anime or manga, in the person's order for those.
+/// The pinned ones come first.
+final orderedExtensionsProvider =
+    FutureProvider.family<List<InstalledExtension>, MediaType>((
+      ref,
+      type,
+    ) async {
+      final order = ref.watch(
+        preferencesProvider.select((p) => p.get(Settings.extensionOrder(type))),
+      );
+      final pinned = idsIn(
+        ref.watch(
+          preferencesProvider.select((p) => p.get(Settings.pinnedExtensions)),
+        ),
+      );
+      final installed = await ref.watch(installedExtensionsProvider.future);
+      final all = inOrder([
+        for (final extension in installed)
+          if (extension.manifest.types.contains(type)) extension,
+      ], idsIn(order));
+      return [
+        for (final extension in all)
+          if (pinned.contains(extension.id)) extension,
+        for (final extension in all)
+          if (!pinned.contains(extension.id)) extension,
+      ];
+    });
 
 /// [installed] as [ids] has them. New ones come last.
 List<InstalledExtension> inOrder(
@@ -70,6 +100,7 @@ final sourceProvider = FutureProvider.family<MediaSource, String>((
       'The extension for this title is not installed.',
     );
   }
+  final cache = ref.read(extensionCacheProvider);
   final client = LoggingClient(newClient(), name: id);
   final source = JsMediaSource.load(
     manifest: extension.manifest,
@@ -77,6 +108,7 @@ final sourceProvider = FutureProvider.family<MediaSource, String>((
     settings: extension.settings,
     client: client,
     onLog: (message) => debugPrint('[$id] $message'),
+    onPictures: (addresses) => cache.remember(id, addresses),
   );
   ref
     ..onDispose(source.dispose)

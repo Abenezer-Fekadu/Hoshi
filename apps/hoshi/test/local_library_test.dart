@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hoshi/core/database/database.dart';
 import 'package:hoshi/core/local/arriving_files.dart';
+import 'package:hoshi/core/local/epub.dart';
 import 'package:hoshi/core/local/folders.dart';
 import 'package:hoshi/core/local/local_library.dart';
 import 'package:hoshi/core/local/local_source.dart';
@@ -86,6 +87,86 @@ void main() {
     }
     return pages.length;
   }
+
+  test('reads an EPUB in the order of the book', () async {
+    Future<void> book(String path, Map<String, String> files) async {
+      final file = File('${manga.path}/$path');
+      await file.parent.create(recursive: true);
+      final writer = await createArchiveFile(
+        file.path,
+        format: const ZipWriteFormat(),
+      );
+      for (final MapEntry(key: path, value: text) in files.entries) {
+        await writer.addBytes(
+          ArchiveEntrySpec(path: path),
+          path.endsWith('.png') ? _pixel : utf8.encode(text),
+        );
+      }
+      await writer.close();
+    }
+
+    const container =
+        '<container><rootfiles><rootfile media-type="x" '
+        'full-path="OEBPS/book.opf"/></rootfiles></container>';
+    await book('A/A c1.epub', {
+      'mimetype': 'application/epub+zip',
+      'META-INF/container.xml': container,
+      'OEBPS/book.opf': '''
+<opf:package><opf:manifest>
+<opf:item id="a" href="text/a.xhtml"/><opf:item href='text/b%20b.xhtml' id='b'/>
+<opf:item id="c" href="img/cover.png" properties="cover-image"/>
+</opf:manifest><opf:spine><opf:itemref idref="b"/><opf:itemref idref="a"/>
+</opf:spine></opf:package>''',
+      'OEBPS/text/a.xhtml':
+          '<body><img alt="1 > 0" src="../img/1.png"/></body>',
+      'OEBPS/text/b b.xhtml':
+          '<body><svg><image xlink:href="../img/2.png"/></svg></body>',
+      'OEBPS/img/1.png': '',
+      'OEBPS/img/2.png': '',
+      'OEBPS/img/cover.png': '',
+      'OEBPS/img/unused.png': '',
+    });
+    await book('A/A c2.epub', {
+      'META-INF/container.xml': container,
+      'OEBPS/book.opf': '<item id="a" href="a.xhtml"/><itemref idref="a"/>',
+      'OEBPS/a.xhtml': '<body>${'Words. ' * 900}<img src="1.png"/></body>',
+      'OEBPS/1.png': '',
+    });
+    expect(
+      await epubPages(
+        ['OEBPS/img/1.png', 'OEBPS/img/2.png', 'OEBPS/img/cover.png'],
+        (path) async => {
+          'META-INF/container.xml': container,
+          'OEBPS/book.opf':
+              '<item id="a" href="a.html"/><item id="b" href="img/2.png"/>'
+              '<itemref idref="b"/><itemref idref="a"/>'
+              '<item id="z" href="img/cover.png"/>'
+              '<meta name="cover" content="z"/>',
+          'OEBPS/a.html': '<IMG SRC="img/1.png">',
+        }[path],
+      ),
+      ['OEBPS/img/cover.png', 'OEBPS/img/2.png', 'OEBPS/img/1.png'],
+    );
+    expect(await epubPages(['1.png'], (_) async => null), isEmpty);
+
+    final hoshi = open();
+    await hoshi.read(localLibraryProvider.future);
+    await hoshi.read(localLibraryProvider.notifier).addFolder();
+    final source = await hoshi.read(sourceProvider(localSourceId).future);
+    final entry = (await source.search('a', MediaType.manga, 1)).entries.single;
+    final units = (await source.details(entry.id, MediaType.manga)).units;
+    expect(await arrive(await source.pages(units[0].id)), 3);
+    await expectLater(
+      source.pages(units[1].id),
+      throwsA(
+        isA<SourceException>().having(
+          (e) => e.message,
+          'message',
+          contains('book of text'),
+        ),
+      ),
+    );
+  });
 
   test('finds, opens and forgets files', () async {
     await pack('A/A c1.cbz', const ZipWriteFormat(), 12);

@@ -2,7 +2,10 @@
   "$schema": "../../schema/manifest.schema.json",
   "id": "myserver",
   "name": "My server",
-  "version": 1,
+  "version": 2,
+  "changes": {
+    "2": "Filters: genres, status, author and order, for what your titles have."
+  },
   "apiVersion": 1,
   "language": "all",
   "types": ["anime", "manga"],

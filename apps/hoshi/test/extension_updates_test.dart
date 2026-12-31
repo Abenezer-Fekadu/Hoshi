@@ -22,7 +22,7 @@ Map<String, Object?> _manifest(int version, {List<String>? languages}) => {
   'apiVersion': 1,
   'language': 'all',
   'languages': ?languages,
-  'types': ['manga'],
+  'types': ['anime'],
   'hosts': ['moon.test'],
   'changes': {'2': 'Search works again.', '3': 'Faster pages.'},
 };
@@ -49,7 +49,7 @@ void main() {
           );
     }
     tester.view
-      ..physicalSize = const Size(420, 900)
+      ..physicalSize = const Size(420, 1300)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(

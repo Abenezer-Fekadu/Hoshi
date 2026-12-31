@@ -110,7 +110,7 @@ const defineSite = (() => {
       return value.replace(new RegExp(pattern, 'g'), text);
     },
     /** format:/watch/{value} */
-    format: (value, pattern) => pattern.replaceAll('{value}', value),
+    format: (value, pattern, { vars }) => fill(pattern, { ...vars, value }),
     default: (value, text) => value || text,
     number: (value) => readNumber(value),
     date: (value, format) => readDate(value, format),
@@ -289,6 +289,22 @@ const defineSite = (() => {
       const url = read(node, field, context);
       return url ? withHeaders(resolveUrl(context.url, url)) : undefined;
     };
+    /** Without what the person wants gone, such as "(Official)". */
+    const cleaners = [].concat(config.cleanTitles ?? []).flatMap(({ pattern, setting }) => {
+      if (setting && settings[setting] !== 'true') return [];
+      // One that the person typed stands alone, as braces mean something in it.
+      const own = pattern.match(/^\{settings\.(\w+)\}$/);
+      const wanted = own ? settings[own[1]] : pattern;
+      try { return wanted ? [new RegExp(wanted, 'gi')] : []; } catch { return []; }
+    });
+    const titleOf = (value) => {
+      const title = text(value);
+      if (!title) return title;
+      const clean = cleaners.reduce((left, pattern) => left.replace(pattern, ''), title);
+      // A name is better than none.
+      return clean.replace(/\s+/g, ' ').trim() || title;
+    };
+
     const anyImage = ['img@data-src', 'img@data-lazy-src', 'img@data-original', 'img@src'];
 
     async function listing(section, vars) {
@@ -303,7 +319,7 @@ const defineSite = (() => {
         .map((node) => ({
           id: idFrom(read(node, section.id ?? 'a@href', context)),
           type: vars.type,
-          title: text(read(node, section.title ?? ['a@title', 'a'], context)),
+          title: titleOf(read(node, section.title ?? ['a@title', 'a'], context)),
           cover: cover(node, section.cover ?? (isElement(node) ? anyImage : undefined), context),
         }))
         // Advertisements between the titles have neither.
@@ -410,7 +426,7 @@ const defineSite = (() => {
         return {
           id,
           type,
-          title: field('title'),
+          title: titleOf(field('title')),
           cover: cover(root, section.cover, context),
           description: field('description'),
           author: field('author'),

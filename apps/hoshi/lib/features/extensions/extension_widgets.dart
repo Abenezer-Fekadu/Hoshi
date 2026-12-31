@@ -22,7 +22,7 @@ String typesLabel(SourceManifest manifest) {
 /// "Français" or "6 languages"
 String languagesLabel(SourceManifest manifest) =>
     switch (manifest.languages.length) {
-      0 when manifest.language == 'all' => 'many languages',
+      0 when manifest.language == 'all' => 'Many languages',
       0 => languageName(manifest.language),
       1 => languageName(manifest.languages.single),
       final count => '$count languages',
@@ -31,10 +31,18 @@ String languagesLabel(SourceManifest manifest) =>
 /// What an extension looks like: its picture, or a letter on a colour of its
 /// own, with a mark for whether it has anime, manga or both.
 class ExtensionBadge extends StatelessWidget {
-  const ExtensionBadge(this.manifest, {super.key, this.size = 44});
+  const ExtensionBadge(
+    this.manifest, {
+    super.key,
+    this.size = 44,
+    this.marked = true,
+  });
 
   final SourceManifest manifest;
   final double size;
+
+  /// Whether to say what it has, which is clear among others for the same.
+  final bool marked;
 
   @override
   Widget build(BuildContext context) {
@@ -86,34 +94,35 @@ class ExtensionBadge extends StatelessWidget {
                 null => letter,
               },
             ),
-            Positioned(
-              right: -size * .14,
-              bottom: -size * .14,
-              child: Container(
-                height: mark,
-                padding: EdgeInsets.symmetric(horizontal: mark * .16),
-                decoration: BoxDecoration(
-                  color: colors.surface,
-                  borderRadius: BorderRadius.circular(mark / 2),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (final type in MediaType.values)
-                      if (manifest.types.contains(type))
-                        Icon(
-                          type == MediaType.anime
-                              ? Icons.play_circle_rounded
-                              : Icons.menu_book_rounded,
-                          size: mark * .72,
-                          color: type == MediaType.anime
-                              ? colors.primary
-                              : colors.onSurface,
-                        ),
-                  ],
+            if (marked)
+              Positioned(
+                right: -size * .14,
+                bottom: -size * .14,
+                child: Container(
+                  height: mark,
+                  padding: EdgeInsets.symmetric(horizontal: mark * .16),
+                  decoration: BoxDecoration(
+                    color: colors.surface,
+                    borderRadius: BorderRadius.circular(mark / 2),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final type in MediaType.values)
+                        if (manifest.types.contains(type))
+                          Icon(
+                            type == MediaType.anime
+                                ? Icons.play_circle_rounded
+                                : Icons.menu_book_rounded,
+                            size: mark * .72,
+                            color: type == MediaType.anime
+                                ? colors.primary
+                                : colors.onSurface,
+                          ),
+                    ],
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),
@@ -139,6 +148,9 @@ class ExtensionTile extends StatelessWidget {
     this.onTap,
     this.dimmed = false,
     this.isPrivate = false,
+    this.isPinned = false,
+    this.newVersion,
+    this.onLongPress,
     this.language,
   });
 
@@ -152,6 +164,11 @@ class ExtensionTile extends StatelessWidget {
 
   /// Whether it leaves no trace.
   final bool isPrivate;
+  final bool isPinned;
+
+  /// The version of an update that waits.
+  final int? newVersion;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) => Opacity(
@@ -159,7 +176,7 @@ class ExtensionTile extends StatelessWidget {
     child: Card(
       margin: const EdgeInsets.fromLTRB(gutter, 0, gutter, 10),
       child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        contentPadding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
         leading: ExtensionBadge(manifest),
         title: Row(
           spacing: 8,
@@ -174,6 +191,13 @@ class ExtensionTile extends StatelessWidget {
             if (manifest.rating case final rating?
                 when rating != ContentRating.everyone)
               RatingMark(rating),
+            if (isPinned)
+              Icon(
+                Icons.push_pin_rounded,
+                size: 16,
+                color: Theme.of(context).colorScheme.primary,
+                semanticLabel: 'Pinned',
+              ),
             if (isPrivate)
               Icon(
                 Icons.visibility_off_rounded,
@@ -184,16 +208,64 @@ class ExtensionTile extends StatelessWidget {
           ],
         ),
         titleTextStyle: Theme.of(context).textTheme.titleMedium,
-        subtitle: Text(
-          '${typesLabel(manifest)}, '
-          '${language == null ? languagesLabel(manifest) : languageName(language!)}, '
-          'version ${manifest.version}',
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Row(
+            spacing: 8,
+            children: [
+              VersionMark(manifest.version, next: newVersion),
+              Flexible(
+                child: Text(
+                  [
+                    if (dimmed) 'Switched off',
+                    language == null
+                        ? languagesLabel(manifest)
+                        : languageName(language!),
+                  ].join(', '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
         ),
         trailing: trailing,
         onTap: onTap,
+        onLongPress: onLongPress,
       ),
     ),
   );
+}
+
+/// The version of an extension, and the [next] one if it is there.
+class VersionMark extends StatelessWidget {
+  const VersionMark(this.version, {super.key, this.next});
+
+  final int version;
+  final int? next;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final isOld = next != null;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: isOld ? colors.primaryContainer : colors.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(
+        isOld ? 'v$version → v$next' : 'v$version',
+        semanticsLabel: isOld
+            ? 'Version $version, version $next is here'
+            : 'Version $version',
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: isOld ? colors.onPrimaryContainer : colors.onSurfaceVariant,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
 }
 
 /// Says that an extension has titles for adults.

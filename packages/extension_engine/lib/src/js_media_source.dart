@@ -17,7 +17,13 @@ import 'prelude.dart';
 /// can call the functions in `prelude.dart`; it has no file system, no network
 /// of its own, and cannot see other extensions.
 class JsMediaSource implements MediaSource {
-  JsMediaSource._(this.manifest, this._runtime, this._html, this._http);
+  JsMediaSource._(
+    this.manifest,
+    this._runtime,
+    this._html,
+    this._http,
+    this._onPictures,
+  );
 
   /// Loads [script]. Throws [SourceException] when it cannot be used.
   factory JsMediaSource.load({
@@ -26,6 +32,7 @@ class JsMediaSource implements MediaSource {
     Map<String, String> settings = const {},
     http.Client? client,
     void Function(String message)? onLog,
+    void Function(Iterable<Uri> addresses)? onPictures,
   }) {
     if (!manifest.isSupported) {
       throw SourceException(
@@ -49,6 +56,7 @@ class JsMediaSource implements MediaSource {
         policy: HostPolicy.forManifest(manifest, values),
         minInterval: Duration(milliseconds: manifest.minRequestIntervalMs),
       ),
+      onPictures,
     );
     try {
       source._start(script, values, onLog);
@@ -67,6 +75,9 @@ class JsMediaSource implements MediaSource {
   final JsRuntime _runtime;
   final HtmlBridge _html;
   final HttpBridge _http;
+
+  /// Told where covers and pages are, whenever some are found.
+  final void Function(Iterable<Uri> addresses)? _onPictures;
 
   final _disposed = Completer<Never>();
   var _callsInFlight = 0;
@@ -196,6 +207,7 @@ class JsMediaSource implements MediaSource {
 
   MediaPage _page(Object? value) {
     final page = MediaPage.fromJson(value);
+    _onPictures?.call([for (final entry in page.entries) ?entry.cover?.url]);
     return MediaPage(
       entries: page.entries.map(_withReferer).toList(),
       hasNextPage: page.hasNextPage,
@@ -226,8 +238,13 @@ class JsMediaSource implements MediaSource {
   }
 
   @override
-  Future<List<RemoteFile>> pages(String unitId) =>
-      _call('pages', {'id': unitId}, _listOf(RemoteFile.fromJson));
+  Future<List<RemoteFile>> pages(String unitId) async {
+    final pages = await _call('pages', {
+      'id': unitId,
+    }, _listOf(RemoteFile.fromJson));
+    _onPictures?.call([for (final page in pages) page.url]);
+    return pages;
+  }
 
   @override
   Future<List<VideoServer>> servers(String unitId) =>

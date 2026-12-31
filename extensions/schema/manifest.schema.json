@@ -134,6 +134,10 @@
               ]
             }
           },
+          "format": {
+            "const": "regex",
+            "description": "With type \"text\": it has to be a regular expression."
+          },
           "secret": {
             "type": "boolean",
             "description": "A key or password, with type \"text\": hidden while it is typed, and never in a backup."

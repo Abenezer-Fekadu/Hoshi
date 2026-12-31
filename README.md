@@ -10,7 +10,7 @@ and Saikou.
 - **Extensions** supply the episodes and chapters. Each one is a small
   JavaScript file for one website, installed from inside the app. Hoshi comes
   with none, and offers three.
-- **Local sources**, your own files: CBZ, ZIP, CBR, RAR, CB7, 7Z, CBT, TAR and folders of pictures
+- **Local sources**, your own files: CBZ, ZIP, CBR, RAR, EPUB, CB7, 7Z, CBT, TAR and folders of pictures
   for manga, and videos with their subtitles for anime. What your list says you finished is greyed out.
 - **Servers in your order**, switched on and off, with languages and DNS over HTTPS.
 - **Updates**: what came out lately, a calendar of the week or month, and the news.

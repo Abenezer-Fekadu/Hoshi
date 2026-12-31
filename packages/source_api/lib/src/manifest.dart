@@ -27,6 +27,7 @@ class SourceSetting {
     required this.title,
     required this.defaultValue,
     this.isSecret = false,
+    this.isPattern = false,
     this.description,
     this.options = const [],
   });
@@ -43,6 +44,7 @@ class SourceSetting {
       description: json.stringOrNull('description'),
       defaultValue: '${json['default'] ?? ''}',
       isSecret: json['secret'] == true,
+      isPattern: json['format'] == 'regex',
       options: [
         for (final option
             in json.list('options').map((o) => asJson(o, 'option')))
@@ -66,6 +68,9 @@ class SourceSetting {
   /// the whole repository.
   final bool isSecret;
 
+  /// A text that has to be a regular expression.
+  final bool isPattern;
+
   /// Returns why [value] is not acceptable, or null when it is.
   String? validate(String value) => switch (type) {
     SettingType.url =>
@@ -76,8 +81,20 @@ class SourceSetting {
       value == 'true' || value == 'false' ? null : 'Must be on or off',
     SettingType.select =>
       options.any((o) => o.value == value) ? null : 'Choose one of the options',
-    SettingType.text => null,
+    SettingType.text =>
+      isPattern && !_isRegExp(value)
+          ? 'This is not a regular expression'
+          : null,
   };
+
+  static bool _isRegExp(String value) {
+    try {
+      RegExp(value);
+      return true;
+    } on FormatException {
+      return false;
+    }
+  }
 
   static bool _isHttpUrl(String value) {
     try {

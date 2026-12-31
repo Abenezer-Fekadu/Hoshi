@@ -11,6 +11,7 @@ import '../../core/sources/extension_service.dart';
 import '../../core/sources/link_finder.dart';
 import '../../core/sources/source_providers.dart';
 import '../../core/tracking/source_match.dart';
+import '../../core/widgets/back_to_top.dart';
 import '../../core/widgets/cover_flight.dart';
 import '../../core/widgets/floating.dart';
 import '../../core/widgets/load_more.dart';
@@ -18,19 +19,24 @@ import '../../core/widgets/message_view.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/page_header.dart';
 import '../../core/widgets/title_tile.dart';
+import '../extensions/extension_settings_list.dart';
 import '../extensions/language_sheet.dart';
 import '../extensions/open_link.dart';
 import '../lists/list_picker.dart';
 import 'everywhere_view.dart';
 import 'feed.dart';
+import 'source_chips.dart';
 import 'source_filters.dart';
 
 /// Popular, latest and search, for one source or for all of them at once.
 class BrowsePage extends ConsumerStatefulWidget {
-  const BrowsePage({super.key, this.query});
+  const BrowsePage({super.key, this.query, this.sourceId});
 
   /// Words to begin with. Empty begins in the search field.
   final String? query;
+
+  /// The extension to begin with. Null is for all of them.
+  final String? sourceId;
 
   @override
   ConsumerState<BrowsePage> createState() => _BrowsePageState();
@@ -42,7 +48,7 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
   var _listing = SourceListing.popular;
 
   /// Null means all sources.
-  String? _sourceId;
+  late String? _sourceId = widget.sourceId;
 
   /// What was chosen for each source, whose filters are its own.
   final _filters = <(String, MediaType), FilterChoices>{};
@@ -154,6 +160,8 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
     );
     final onChosen = Theme.of(context).chipTheme.checkmarkColor;
     final searching = _query.isNotEmpty || !choices.isEmpty;
+    final one = sources.where((s) => s.id == selected).firstOrNull;
+    final isSettable = one != null && hasSettings(one.manifest);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -187,93 +195,77 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
             ),
           ),
         ),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: gutter, vertical: 10),
-          child: Row(
-            spacing: 8,
-            children: [
-              if (filters.isNotEmpty)
-                InputChip(
-                  avatar: Icon(
-                    Icons.tune_rounded,
-                    size: 18,
-                    color: choices.isEmpty ? null : onChosen,
-                  ),
-                  deleteIcon: const Icon(Icons.close_rounded, size: 18),
-                  deleteIconColor: onChosen,
-                  label: Text(
-                    choices.isEmpty ? 'Filters' : 'Filters ${choices.count}',
-                  ),
-                  showCheckmark: false,
-                  selected: !choices.isEmpty,
-                  onPressed: () async {
-                    final chosen = await chooseSourceFilters(
-                      context,
-                      name: sources
-                          .firstWhere((s) => s.id == selected)
-                          .manifest
-                          .name,
-                      filters: filters,
-                      choices: choices,
-                    );
-                    if (chosen != null && mounted) {
-                      setState(() => _filters[(selected!, type)] = chosen);
-                    }
-                  },
-                  deleteButtonTooltipMessage: 'Clear filters',
-                  onDeleted: choices.isEmpty
-                      ? null
-                      : () =>
-                            setState(() => _filters.remove((selected!, type))),
-                ),
-              if (!searching)
-                for (final (listing, label) in [
-                  (SourceListing.popular, 'Popular'),
-                  (SourceListing.latest, 'Latest'),
-                ])
-                  ChoiceChip(
-                    label: Text(label),
-                    showCheckmark: false,
-                    selected: _listing == listing,
-                    onSelected: (_) => setState(() => _listing = listing),
-                  ),
-              if (sources.length > 1) ...[
-                if (!searching || filters.isNotEmpty)
-                  const SizedBox(height: 24, child: VerticalDivider(width: 9)),
-                // A button for each would be a long way to scroll.
-                if (sources.length > 5)
-                  ActionChip(
-                    avatar: const Icon(Icons.expand_more_rounded, size: 18),
-                    label: Text(
-                      sources
-                              .where((s) => s.id == selected)
-                              .firstOrNull
-                              ?.manifest
-                              .name ??
-                          'All ${sources.length} extensions',
-                    ),
-                    onPressed: () => _chooseSource(sources, selected),
-                  )
-                else ...[
-                  ChoiceChip(
-                    label: const Text('All extensions'),
-                    showCheckmark: false,
-                    selected: selected == null,
-                    onSelected: (_) => setState(() => _sourceId = null),
-                  ),
-                  for (final source in sources)
-                    ChoiceChip(
-                      label: Text(source.manifest.name),
-                      showCheckmark: false,
-                      selected: selected == source.id,
-                      onSelected: (_) => setState(() => _sourceId = source.id),
-                    ),
-                ],
-              ],
-            ],
+        if (sources.length > 1)
+          SourceChips(
+            sources,
+            selected: selected,
+            onSelected: (id) => setState(() => _sourceId = id),
+            onMore: () => _chooseSource(sources, selected),
           ),
-        ),
+        if (!searching || filters.isNotEmpty || isSettable)
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(gutter, 10, gutter, 10),
+            child: Row(
+              spacing: 8,
+              children: [
+                if (!searching)
+                  for (final (listing, label) in [
+                    (SourceListing.popular, 'Popular'),
+                    (SourceListing.latest, 'Latest'),
+                  ])
+                    ChoiceChip(
+                      label: Text(label),
+                      showCheckmark: false,
+                      selected: _listing == listing,
+                      onSelected: (_) => setState(() => _listing = listing),
+                    ),
+                if (filters.isNotEmpty)
+                  InputChip(
+                    avatar: Icon(
+                      Icons.tune_rounded,
+                      size: 18,
+                      color: choices.isEmpty ? null : onChosen,
+                    ),
+                    deleteIcon: const Icon(Icons.close_rounded, size: 18),
+                    deleteIconColor: onChosen,
+                    label: Text(
+                      choices.isEmpty ? 'Filters' : 'Filters ${choices.count}',
+                    ),
+                    showCheckmark: false,
+                    selected: !choices.isEmpty,
+                    onPressed: () async {
+                      final chosen = await chooseSourceFilters(
+                        context,
+                        name: sources
+                            .firstWhere((s) => s.id == selected)
+                            .manifest
+                            .name,
+                        filters: filters,
+                        choices: choices,
+                      );
+                      if (chosen != null && mounted) {
+                        setState(() => _filters[(selected!, type)] = chosen);
+                      }
+                    },
+                    deleteButtonTooltipMessage: 'Clear filters',
+                    onDeleted: choices.isEmpty
+                        ? null
+                        : () => setState(
+                            () => _filters.remove((selected!, type)),
+                          ),
+                  ),
+                if (isSettable)
+                  ActionChip(
+                    avatar: const Icon(Icons.settings_rounded, size: 18),
+                    label: const Text('Settings'),
+                    onPressed: () => showExtensionSettings(context, one),
+                  ),
+              ],
+            ),
+          ),
+        if (searching && filters.isEmpty && !isSettable)
+          const SizedBox(height: 10),
         Expanded(
           child: FadeSwitcher(
             child: selected != null
@@ -357,28 +349,34 @@ class _FeedGrid extends ConsumerWidget {
             filtered: !feedKey.filters.isEmpty,
           );
         }
-        return RefreshIndicator(
-          onRefresh: () => ref.refresh(provider.future),
-          child: CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            slivers: [
-              TitleGrid(
-                count: feed.entries.length,
-                itemBuilder: (index) =>
-                    sourceTile(context, feedKey.sourceId, feed.entries[index]),
-              ),
-              if (feed.nextPage != null)
-                SliverToBoxAdapter(
-                  child: LoadMore(
-                    // Rebuilt for each page, so it asks again if it is still
-                    // on screen after the last page arrived.
-                    key: ValueKey(feed.nextPage),
-                    error: feed.moreError,
-                    onLoad: () => ref.read(provider.notifier).loadMore(),
+        return BackToTop(
+          builder: (controller) => RefreshIndicator(
+            onRefresh: () => ref.refresh(provider.future),
+            child: CustomScrollView(
+              controller: controller,
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                TitleGrid(
+                  count: feed.entries.length,
+                  itemBuilder: (index) => sourceTile(
+                    context,
+                    feedKey.sourceId,
+                    feed.entries[index],
                   ),
                 ),
-              const SliverToBoxAdapter(child: BottomClearance()),
-            ],
+                if (feed.nextPage != null)
+                  SliverToBoxAdapter(
+                    child: LoadMore(
+                      // Rebuilt for each page, so it asks again if it is still
+                      // on screen after the last page arrived.
+                      key: ValueKey(feed.nextPage),
+                      error: feed.moreError,
+                      onLoad: () => ref.read(provider.notifier).loadMore(),
+                    ),
+                  ),
+                const SliverToBoxAdapter(child: BottomClearance()),
+              ],
+            ),
           ),
         );
       },

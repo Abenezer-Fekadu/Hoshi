@@ -79,11 +79,14 @@ class PageColumn extends StatelessWidget {
 
 /// Switches every screen between anime and manga together.
 class MediaTypeSwitch extends ConsumerWidget {
-  const MediaTypeSwitch({super.key});
+  const MediaTypeSwitch({super.key, this.optionWidth = 76});
+
+  final double optionWidth;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => PillSwitch(
     options: const {MediaType.anime: 'Anime', MediaType.manga: 'Manga'},
+    optionWidth: optionWidth,
     value: ref.setting(Settings.mediaType),
     onChanged: (type) => ref.change(Settings.mediaType, type),
   );

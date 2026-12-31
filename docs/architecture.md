@@ -462,8 +462,9 @@ A new kind of setting must not be a new `SettingType`: apps before 0.12.0 refuse
 whole repository over one. That is why a key is a `text` that is marked `secret`.
 `BackupService` leaves those out, along with covers that need them.
 
-`installedExtensionsProvider` has the extensions in the person's order, which decides who is
-asked first. `ContentRating` is what an extension says about its titles: those for adults
+`orderedExtensionsProvider` has the extensions for anime or for manga in the person's order for
+those, the pinned ones first. It decides who is asked first. `ExtensionCache` remembers which
+sites each has its pictures from, to clear only those. `ContentRating` is what an extension says about its titles: those for adults
 are listed only for whoever wants them, and mixed ones carry a mark.
 
 An update is never forced. `newUpdatesProvider` leaves out versions the person

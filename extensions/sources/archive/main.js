@@ -10,7 +10,7 @@ const site = 'https://archive.org';
 const perPage = 30;
 const newestFreeYear = 1930;
 
-const filters = {
+const kinds = {
   anime:
     `mediatype:movies AND (collection:classic_cartoons OR (subject:(anime OR animation) ` +
     // Whole series with a wrong year on them.
@@ -29,15 +29,23 @@ const filters = {
 const list = (value) => (value == null ? [] : [].concat(value));
 const first = (value) => list(value)[0];
 
-async function find({ type, page, words = '', sort }) {
-  let query = filters[type];
+/** Letters and numbers only, as the rest means something in a query. */
+const plainWords = (text) => text.replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+async function find({ type, page, words = '', sort, chosen = {} }) {
+  let query = kinds[type];
   if (type === 'manga' && settings.language !== 'all') {
     query += ' AND language:(eng OR English)';
   }
-  // Leave out everything that means something in a query.
-  const plain = words.replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const plain = plainWords(words);
   if (words && !plain) return { entries: [], hasNextPage: false };
   if (plain) query += ` AND title:(${plain.split(' ').join(' AND ')})`;
+  for (const field of ['creator', 'subject']) {
+    const wanted = plainWords(chosen[field]?.[0] ?? '');
+    if (wanted) query += ` AND ${field}:(${wanted.split(' ').join(' AND ')})`;
+  }
+  const decade = Number(chosen.decade?.[0]);
+  if (decade) query += ` AND year:[${decade} TO ${decade + 9}]`;
 
   const response = await http.get(site + '/advancedsearch.php', {
     query: {
@@ -96,8 +104,36 @@ registerSource({
   browse: ({ listing, type, page }) =>
     find({ type, page, sort: listing === 'latest' ? 'publicdate desc' : 'downloads desc' }),
 
-  search: ({ query, type, page }) =>
-    find({ type, page, words: query, sort: 'downloads desc' }),
+  search: ({ query, type, page, filters }) =>
+    find({
+      type,
+      page,
+      words: query,
+      sort: filters?.order?.[0] ?? 'downloads desc',
+      chosen: filters,
+    }),
+
+  filters: ({ type }) => [
+    { key: 'creator', title: 'Author or studio', kind: 'text' },
+    { key: 'subject', title: 'About', kind: 'text' },
+    {
+      key: 'decade',
+      title: 'Decade',
+      kind: 'one',
+      options: (type === 'anime' ? [1940, 1930, 1920, 1910] : [1920, 1910, 1900, 1890]).map((year) => ({ value: `${year}`, label: `${year}s` })),
+    },
+    {
+      key: 'order',
+      title: 'Order by',
+      kind: 'one',
+      options: [
+        { value: 'downloads desc', label: 'Most opened' },
+        { value: 'publicdate desc', label: 'Newest here' },
+        { value: 'date asc', label: 'Oldest work' },
+        { value: 'titleSorter asc', label: 'Title' },
+      ],
+    },
+  ],
 
   async details({ id, type }) {
     const { metadata, files } = await read(id);

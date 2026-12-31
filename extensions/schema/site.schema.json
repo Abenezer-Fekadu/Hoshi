@@ -1694,6 +1694,25 @@
         }
       }
     },
+    "cleanTitles": {
+      "type": "array",
+      "description": "What to take out of the names of titles, such as \"(Official)\". For sites that add such things.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["pattern"],
+        "properties": {
+          "pattern": {
+            "type": "string",
+            "description": "A regular expression, or {settings.name} for one that people type themselves."
+          },
+          "setting": {
+            "type": "string",
+            "description": "The key of a toggle in the manifest. Only counts while that is on."
+          }
+        }
+      }
+    },
     "links": {
       "type": "object",
       "additionalProperties": false,

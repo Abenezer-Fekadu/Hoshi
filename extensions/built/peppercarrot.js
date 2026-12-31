@@ -59,7 +59,7 @@ registerSource({
     // Page 0 is the title, and it is not counted.
     return Array.from({ length: episode.total_pages + 1 }, (_, page) => ({
       url:
-        `${files}/${id}/low-res/${language}_Pepper-and-Carrot_by-David-Revoy_` +
+        `${files}/${id}/${settings.quality || 'low-res'}/${language}_Pepper-and-Carrot_by-David-Revoy_` +
         `E${number}P${String(page).padStart(2, '0')}.jpg`,
     }));
   },

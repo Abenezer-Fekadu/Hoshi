@@ -13,7 +13,7 @@ import '../../core/tracking/links.dart';
 import '../../core/tracking/source_match.dart';
 import '../../core/widgets/floating_sheet.dart';
 import '../../core/widgets/message_view.dart';
-import '../extensions/extension_page.dart';
+import '../extensions/extension_settings_list.dart';
 import '../extensions/extension_widgets.dart';
 import 'pick_title_sheet.dart';
 

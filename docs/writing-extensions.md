@@ -242,13 +242,43 @@ read it. There is no `fetch`, `document` or `window`.
 - `hosts` lists the only sites the extension may contact. People see it before
   they install.
 - `types` can hold `"anime"`, `"manga"` or both.
-- `settings` declares options that the app shows as a form: `text`, `url`,
-  `toggle` and `select`. Languages and qualities do not belong there. With
+- `settings` declares what people can set, and only the extensions that declare
+  something have settings: `text`, `url`, `toggle` and `select`. Declare only what
+  the site supports and your extension uses. Languages belong in `languages`, and
+  the quality of a video is chosen in the player. With
   `"secret": true`, a `text` is hidden while it is typed and left out of backups.
   Use that for keys and passwords.
 - `content` says who the titles are for: `"everyone"`, `"mixed"` when some are 18+, or
   `"adult"`. Only people who ask for the last kind see it. Add `"adult": true` to it for
   versions of Hoshi before 0.14.
+
+### Settings that many sites need
+
+In `manifest.json`:
+
+```json
+"settings": [
+  { "key": "cleanTitles", "type": "toggle", "title": "Remove versions from titles",
+    "description": "Such as (Official)", "default": false },
+  { "key": "titlePattern", "type": "text", "format": "regex", "title": "Also remove from titles",
+    "description": "A regular expression" },
+  { "key": "quality", "type": "select", "title": "Image quality", "default": "high",
+    "options": [{ "value": "high", "label": "Sharp" }, { "value": "low", "label": "Saves data" }] }
+]
+```
+
+And what they do, in `site.json`:
+
+```json
+"cleanTitles": [
+  { "setting": "cleanTitles", "pattern": "\\((Official|Doujinshi)\\)" },
+  { "pattern": "{settings.titlePattern}" }
+],
+"pages": { "url": "{id}?quality={settings.quality}", "items": ".page img" }
+```
+
+`{settings.name}` works in every address, and in a field after `format:`. In a
+script, use `settings.name`. A toggle is the text `"true"` or `"false"`.
 
 ## Publish it
 

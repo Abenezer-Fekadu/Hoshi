@@ -10,6 +10,7 @@ import 'package:koni_archive/io.dart';
 import 'package:source_api/source_api.dart';
 
 import 'arriving_files.dart';
+import 'epub.dart';
 import 'file_index.dart';
 import 'folders.dart';
 
@@ -298,10 +299,18 @@ class _Pictures {
       await source.close();
       rethrow;
     }
-    final entries = [
+    var entries = [
       for (final entry in archive.files)
         if (isPictureName(entry.path)) entry,
     ]..sort((a, b) => compareNatural(a.path, b.path));
+    if (unit.files.single.path.toLowerCase().endsWith('.epub')) {
+      try {
+        entries = await _inBook(archive, entries);
+      } on Object {
+        await archive.close();
+        rethrow;
+      }
+    }
     if (entries.isEmpty) {
       await archive.close();
       throw const SourceException('There are no pictures in this file.');
@@ -318,6 +327,26 @@ class _Pictures {
       (index) => archive.readBytes(entries[index], maxSize: _mostBytes),
       archive.close,
     );
+  }
+
+  /// [pictures] as the EPUB in [archive] has them, or as they are when it does
+  /// not say.
+  static Future<List<ArchiveEntry>> _inBook(
+    Archive archive,
+    List<ArchiveEntry> pictures,
+  ) async {
+    final files = {for (final entry in archive.files) entry.path: entry};
+    final pages = await epubPages(
+      [for (final picture in pictures) picture.path],
+      (path) async => switch (files[path]) {
+        final file? => utf8.decode(
+          await archive.readBytes(file, maxSize: 8 << 20),
+          allowMalformed: true,
+        ),
+        null => null,
+      },
+    );
+    return pages.isEmpty ? pictures : [for (final page in pages) files[page]!];
   }
 
   final List<String> paths;
