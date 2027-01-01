@@ -3,7 +3,7 @@ import 'package:drift_flutter/drift_flutter.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:source_api/source_api.dart' show MediaType;
 import 'package:sqlite3/common.dart' show CommonDatabase;
-import 'package:tracker_api/tracker_api.dart' show FavouriteKind;
+import 'package:tracker_api/tracker_api.dart' show FavouriteKind, ListStatus;
 
 part 'database.g.dart';
 
@@ -309,6 +309,29 @@ class Notes extends Table {
   Set<Column> get primaryKey => {sourceId, entryId};
 }
 
+/// The list of somebody without an account, in numbers of the catalogue.
+@DataClassName('ListedTitle')
+class ListedTitles extends Table {
+  TextColumn get type => textEnum<MediaType>()();
+  IntColumn get anilistId => integer()();
+  TextColumn get status => textEnum<ListStatus>()();
+  IntColumn get progress => integer()();
+  IntColumn get volumes => integer()();
+  IntColumn get score => integer()();
+  IntColumn get repeats => integer()();
+  DateTimeColumn get startedOn => dateTime().nullable()();
+  DateTimeColumn get finishedOn => dateTime().nullable()();
+  TextColumn get notes => text()();
+
+  /// JSON of what the catalogue said about the title, and when.
+  TextColumn get media => text().nullable()();
+  DateTimeColumn get mediaAt => dateTime().nullable()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {type, anilistId};
+}
+
 class Preferences extends Table {
   TextColumn get key => text()();
   TextColumn get value => text()();
@@ -335,6 +358,7 @@ class Preferences extends Table {
     Notices,
     Favourites,
     Notes,
+    ListedTitles,
     Preferences,
   ],
 )
@@ -343,7 +367,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// When a table changes, raise this and add a step to [migration].
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -396,6 +420,7 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(pendingUpdates, pendingUpdates.backTo);
         await m.addColumn(pendingUpdates, pendingUpdates.backFrom);
       }
+      if (from < 12) await m.createTable(listedTitles);
     },
     beforeOpen: (_) async {
       // Off by default in SQLite. Deleting a category empties it.

@@ -77,7 +77,6 @@ class TitleTile extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final framed = style.poster == PosterStyle.framed;
     final ink = style.poster == PosterStyle.ink;
-    final cornerOfCover = framed ? 14.0 : 20.0;
     return Pressable(
       onTap: onTap,
       onLongPress: onLongPress,
@@ -96,7 +95,8 @@ class TitleTile extends StatelessWidget {
                     cover: flight.cover,
                     title: flight.title,
                     heroTag: flight.tag,
-                    radius: cornerOfCover,
+                    // The card cuts it at the top.
+                    radius: framed ? 0 : 20,
                   ),
                   if (over)
                     Positioned.fill(
@@ -157,8 +157,12 @@ class TitleTile extends StatelessWidget {
             ),
             if (style.poster.hasLabel)
               Expanded(
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(4, ink ? 12 : 10, 4, 0),
+                child: Container(
+                  // In the middle of its strip, whether one line or two.
+                  alignment: framed ? AlignmentDirectional.centerStart : null,
+                  padding: framed
+                      ? const EdgeInsets.symmetric(horizontal: 10)
+                      : EdgeInsets.fromLTRB(4, ink ? 12 : 10, 4, 0),
                   child: Text(
                     flight.title,
                     maxLines: 2,
@@ -194,7 +198,8 @@ class _Frame extends StatelessWidget {
               color: Theme.of(context).colorScheme.outlineVariant,
             ),
           ),
-          child: Padding(padding: const EdgeInsets.all(6), child: child),
+          clipBehavior: Clip.antiAlias,
+          child: child,
         );
 }
 

@@ -31,6 +31,7 @@ enum BackupPart {
     'categoryEntries',
     'favourites',
     'notes',
+    'listedTitles',
   }),
   history('History and progress', {'progress'}),
   extensions('Extensions', {'repositories', 'extensions'}),
@@ -74,7 +75,8 @@ class Backup {
   });
 
   int get titles =>
-      _rows('titles').where((title) => title['savedAt'] != null).length;
+      _rows('titles').where((title) => title['savedAt'] != null).length +
+      _rows('listedTitles').length;
   int get units => _rows('progress').length;
   int get extensions => _rows('extensions').length;
   int get categories => _rows('categories').length;
@@ -138,6 +140,7 @@ class BackupService {
         'categoryEntries': await all(_db.categoryEntries),
         'favourites': await all(_db.favourites),
         'notes': await all(_db.notes),
+        'listedTitles': await all(_db.listedTitles),
         'preferences': preferences,
       };
     },
@@ -256,6 +259,19 @@ class BackupService {
           .insert(
             row,
             onConflict: DoUpdate<$NotesTable, TitleNote>(
+              (_) => row.toCompanion(false),
+              where: (old) => old.updatedAt.isSmallerThanValue(row.updatedAt),
+            ),
+          );
+    }
+
+    for (final json in backup._rows('listedTitles')) {
+      final row = ListedTitle.fromJson(json);
+      await _db
+          .into(_db.listedTitles)
+          .insert(
+            row,
+            onConflict: DoUpdate<$ListedTitlesTable, ListedTitle>(
               (_) => row.toCompanion(false),
               where: (old) => old.updatedAt.isSmallerThanValue(row.updatedAt),
             ),

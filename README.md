@@ -168,7 +168,8 @@ adb reverse tcp:8080 tcp:8080
 
 ## Connect AniList
 
-Browsing, categories and notes work without an account. To connect one, people tap
+Everything but profiles and stories works without an account: the list is then kept on the device, and can be
+taken along later. To connect one, people tap
 **Connect AniList**, say yes on AniList's page and are back in the app.
 
 For that, the app has to be registered with AniList. Whoever publishes it does

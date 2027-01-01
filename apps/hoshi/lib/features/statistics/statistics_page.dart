@@ -13,12 +13,12 @@ import '../../core/library_repository.dart';
 import '../../core/preferences/preferences.dart';
 import '../../core/statistics.dart';
 import '../../core/tracking/accounts.dart';
+import '../../core/tracking/device_list.dart';
 import '../../core/tracking/my_list.dart';
 import '../../core/widgets/floating.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/page_header.dart';
-import '../accounts/sign_in_sheet.dart';
 import 'charts.dart';
 
 /// What the person's list and this device say about them.
@@ -72,28 +72,17 @@ class _Statistics extends ConsumerWidget {
       padding: EdgeInsets.only(bottom: BottomClearance.of(context)),
       children: [
         if (numbers != null)
-          Entrance(child: _Headline(numbers, type, name: account?.name))
+          Entrance(
+            child: _Headline(
+              numbers,
+              type,
+              name: tracker is DeviceList ? null : account?.name,
+            ),
+          )
         else if (list.hasError)
           MessageView.error(
             list.error!,
             onRetry: () => ref.invalidate(myListProvider(type)),
-          )
-        else if (account == null && !list.isLoading)
-          _Block(
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 14,
-              children: [
-                Text(
-                  'Connect ${tracker.name} to see what your lists say about '
-                  'you.',
-                ),
-                FilledButton(
-                  onPressed: () => showSignIn(context, tracker),
-                  child: const Text('Connect'),
-                ),
-              ],
-            ),
           )
         else
           const Skeleton(height: 210),

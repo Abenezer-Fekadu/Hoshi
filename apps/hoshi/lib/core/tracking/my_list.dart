@@ -4,10 +4,11 @@ import 'package:source_api/source_api.dart' show MediaType;
 import 'package:tracker_api/tracker_api.dart';
 
 import 'accounts.dart';
+import 'device_list.dart';
 import 'other_lists.dart';
 
-/// The person's anime or manga list, last changed first. Null while nobody is
-/// signed in.
+/// The person's anime or manga list, last changed first. Without an account it is
+/// the one of this device. Null only while that changes.
 final myListProvider =
     AsyncNotifierProvider.family<MyListNotifier, List<ListItem>?, MediaType>(
       MyListNotifier.new,
@@ -63,6 +64,11 @@ class MyListNotifier extends AsyncNotifier<List<ListItem>?> {
 
   @override
   Future<List<ListItem>?> build() async {
+    // Once it is known who is signed in, or this would begin with one list and
+    // go on with another.
+    for (final tracker in ref.watch(trackersProvider)) {
+      await ref.watch(signInProvider(tracker.id).selectAsync((_) => null));
+    }
     final tracker = ref.watch(mainTrackerProvider);
     final provider = signInProvider(tracker.id);
     // Not again when only the token is renewed.
@@ -84,7 +90,11 @@ class MyListNotifier extends AsyncNotifier<List<ListItem>?> {
     final before = _entryOf(media.ids.anilist);
     final entry = await ref
         .read(signInProvider(tracker.id).notifier)
-        .withToken((s) => tracker.save(s.token, type, id, change));
+        .withToken(
+          (s) => tracker is DeviceList
+              ? tracker.save(s.token, type, id, change, media: media)
+              : tracker.save(s.token, type, id, change),
+        );
     show(media.ids.anilist, entry, media: media);
     ref
         .read(otherListsProvider)

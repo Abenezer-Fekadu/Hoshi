@@ -11,6 +11,7 @@ import 'package:tracker_api/tracker_api.dart';
 
 import '../preferences/preferences.dart';
 import '../providers.dart';
+import 'device_list.dart';
 import 'favourites.dart';
 import 'linux_secrets.dart';
 import 'progress_sync.dart';
@@ -65,8 +66,19 @@ final connectedTrackersProvider = Provider<List<Tracker>>(
   ],
 );
 
+/// Everywhere a list can be, with and without an account.
+final listKeepersProvider = Provider<List<Tracker>>(
+  (ref) => [...ref.watch(trackersProvider), ref.watch(deviceListProvider)],
+);
+
+/// The one to connect first, for somebody without an account.
+final offeredTrackerProvider = Provider<Tracker>(
+  (ref) => ref.watch(trackersProvider).first,
+);
+
 /// The one whose lists are shown: the one the person chose, or else the first
-/// they are signed in to. Others are kept up to date with it.
+/// they are signed in to. Others are kept up to date with it. Without an
+/// account it is the list of this device.
 final mainTrackerProvider = Provider<Tracker>((ref) {
   final all = ref.watch(trackersProvider);
   final chosen = ref.watch(
@@ -85,7 +97,7 @@ final mainTrackerProvider = Provider<Tracker>((ref) {
             ),
           )
           .firstOrNull ??
-      all.first;
+      ref.watch(deviceListProvider);
 });
 
 /// A tracker's ID for this app, or empty when there is none yet.
@@ -198,6 +210,9 @@ class SignInNotifier extends AsyncNotifier<SignIn?> {
 
   @override
   Future<SignIn?> build() async {
+    if (trackerId == DeviceList.trackerId) {
+      return const SignIn(Credentials(''), Account(id: 0, name: ''));
+    }
     try {
       final saved = await ref.watch(secretStoreProvider).read(_key);
       return saved == null

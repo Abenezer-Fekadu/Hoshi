@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:source_api/source_api.dart' show MediaType;
 
 import '../../../app/router.dart';
 import '../../../core/backup/backup_service.dart';
@@ -12,6 +13,7 @@ import '../../../core/cache/caches.dart';
 import '../../../core/downloads/downloads.dart';
 import '../../../core/format.dart';
 import '../../../core/preferences/preferences.dart';
+import '../../../core/tracking/my_list.dart';
 import '../../../core/widgets/floating_sheet.dart';
 import '../../../core/widgets/message_view.dart';
 import '../../about/help.dart';
@@ -99,6 +101,8 @@ class _DataPageState extends ConsumerState<DataPage> {
     await ref.read(keptBackupsProvider.notifier).make(beforeRestore: true);
     await service.restore(backup.only(parts));
     await ref.read(preferencesProvider.notifier).reload();
+    // The list of this device is part of it.
+    MediaType.values.map(myListProvider.call).forEach(ref.invalidate);
     return 'Backup restored. What was here before is under Kept backups';
   }
 

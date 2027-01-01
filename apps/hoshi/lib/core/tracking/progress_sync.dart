@@ -12,6 +12,7 @@ import '../preferences/preferences.dart';
 import '../providers.dart';
 import '../sources/source_providers.dart';
 import 'accounts.dart';
+import 'device_list.dart';
 import 'finished_titles.dart';
 import 'links.dart';
 import 'my_list.dart';
@@ -117,7 +118,7 @@ class ProgressSync {
     if (link == null || number < 1) return;
     _ref.read(updateQuestionProvider.notifier).withdraw(link.anilistId, number);
     if (!mayTakeBack(link)) return;
-    for (final (tracker, id) in await _signedIn(link)) {
+    for (final (tracker, id) in await _keepers(link)) {
       await _noteBack(
         tracker,
         link.type,
@@ -142,19 +143,25 @@ class ProgressSync {
   }
 
   Future<void> _noteEverywhere(TitleLink link, int progress) async {
-    for (final (tracker, id) in await _signedIn(link)) {
+    for (final (tracker, id) in await _keepers(link)) {
       await note(tracker, link.type, id, progress);
     }
     await send();
   }
 
-  /// The trackers in use that have the title, with its number there.
-  Future<List<(Tracker, int)>> _signedIn(TitleLink link) async => [
-    for (final tracker in _ref.read(trackersProvider))
-      if (tracker.idOf(link.ids) case final id?)
-        if (await _ref.read(signInProvider(tracker.id).future) != null)
-          (tracker, id),
-  ];
+  /// The trackers in use that have the title, with its number there. Without
+  /// an account, that is the list of this device.
+  Future<List<(Tracker, int)>> _keepers(TitleLink link) async {
+    final connected = [
+      for (final tracker in _ref.read(trackersProvider))
+        if (await _ref.read(signInProvider(tracker.id).future) != null) tracker,
+    ];
+    return [
+      for (final tracker
+          in connected.isEmpty ? [_ref.read(deviceListProvider)] : connected)
+        if (tracker.idOf(link.ids) case final id?) (tracker, id),
+    ];
+  }
 
   /// Writes down that somebody got to [progress], to be sent by [send].
   Future<void> note(
@@ -229,7 +236,7 @@ class ProgressSync {
   Future<void> _sendAll() async {
     while (_again) {
       _again = false;
-      for (final tracker in _ref.read(trackersProvider)) {
+      for (final tracker in _ref.read(listKeepersProvider)) {
         final waiting = await (_db.select(
           _db.pendingUpdates,
         )..where((t) => t.trackerId.equals(tracker.id))).get();
@@ -338,10 +345,10 @@ class ProgressSync {
         .read(trackingNoticeProvider.notifier)
         .say(
           entry == null
-              ? 'Taken off your ${tracker.name} list'
+              ? 'Taken off ${tracker.listName}'
               : entry.progress == 0
-              ? 'Nothing finished on your ${tracker.name} list'
-              : 'Your ${tracker.name} list is at $word ${entry.progress}',
+              ? 'Nothing finished on ${tracker.listName}'
+              : '${tracker.listTitle} is at $word ${entry.progress}',
         );
   }
 

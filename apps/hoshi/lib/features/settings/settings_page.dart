@@ -10,6 +10,7 @@ import '../../core/downloads/downloads.dart';
 import '../../core/net/offline.dart';
 import '../../core/preferences/preferences.dart';
 import '../../core/tracking/accounts.dart';
+import '../../core/tracking/device_list.dart';
 import '../../core/widgets/floating.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/motion.dart';
@@ -45,7 +46,10 @@ class SettingsPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final tracker = ref.watch(mainTrackerProvider);
+    final main = ref.watch(mainTrackerProvider);
+    final tracker = main is DeviceList
+        ? ref.watch(offeredTrackerProvider)
+        : main;
     var index = 0;
     return PageColumn(
       child: SingleChildScrollView(
@@ -373,7 +377,7 @@ class _AccountCard extends ConsumerWidget {
           titleTextStyle: Theme.of(context).textTheme.titleMedium,
           subtitle: Text(
             account == null
-                ? 'See and update your lists here'
+                ? 'If you like. Your list is on this device'
                 : 'Your profile at ${tracker.name}',
           ),
           trailing: account == null

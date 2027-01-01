@@ -130,7 +130,7 @@ const privacyPolicy = <Part>[
     title: 'What stays on this device',
     text:
         'Your history, saved titles, categories, notes, settings, downloads, '
-        'backups and the log. Sign-ins and the PIN are in the keychain or '
+        'backups and the log, and your list while you connect no account. Sign-ins and the PIN are in the keychain or '
         'keystore of the device; of the PIN only something that it cannot be '
         'read back from. On a Linux without a keyring, they are in a file that '
         'only you can open. On a phone, removing Hoshi deletes all this, '

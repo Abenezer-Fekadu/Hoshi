@@ -44,6 +44,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     final connected = ref.watch(connectedTrackersProvider);
     final mine = widget.id == null;
     final main = ref.watch(mainTrackerProvider);
+    final offered = ref.watch(offeredTrackerProvider);
     final community = ref.watch(communityProvider)?.tracker;
     final tracker = !mine
         ? community
@@ -60,11 +61,11 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                   icon: Icons.person_rounded,
                   title: 'Nobody is signed in',
                   message:
-                      'Connect ${main.name} to see your profile, and what the '
+                      'Connect ${offered.name} to see your profile, and what the '
                       'people you follow are watching.',
                   action: FilledButton(
-                    onPressed: () => showSignIn(context, main),
-                    child: Text('Connect ${main.name}'),
+                    onPressed: () => showSignIn(context, offered),
+                    child: Text('Connect ${offered.name}'),
                   ),
                 ),
               ),

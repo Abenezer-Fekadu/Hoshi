@@ -17,7 +17,8 @@ can change without touching the contract.
 - `Tracker` keeps somebody's list: status, progress and score.
 
 `AniList` is both; `MyAnimeList` is only a `Tracker`. The app reaches them through `catalogueProvider` and
-`trackersProvider`, in `core/tracking`.
+`trackersProvider`, in `core/tracking`. For somebody without an account, `DeviceList` is a
+`Tracker` as well: it keeps the list in the `ListedTitles` table.
 
 An extension has never heard of AniList, so opening a title goes like this:
 
@@ -234,7 +235,7 @@ restart. On iPhones, files go into Hoshi's folder in the Files app.
 
 `core/releases` looks for them:
 
-1. While there is an account at hand, `ReleaseKeeper` copies what the person follows
+1. While the app is open, `ReleaseKeeper` copies what the person follows
    from their list to the `Follows` table.
 2. `ReleaseCheck` asks the catalogue about broadcasts, 50 titles at a time, and
    extensions about chapters, those that waited longest first. It compares with

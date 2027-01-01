@@ -7,6 +7,7 @@ import 'package:tracker_api/tracker_api.dart';
 import '../../core/haptics.dart';
 import '../../core/tracking/accounts.dart';
 import '../../core/tracking/catalogue_providers.dart';
+import '../../core/tracking/device_list.dart';
 import '../../core/tracking/favourites.dart';
 import '../../core/tracking/my_list.dart';
 import '../../core/widgets/floating_sheet.dart';
@@ -29,8 +30,7 @@ IconData statusIcon(ListStatus? status) => switch (status) {
 String movedTo(ListStatus status, MediaType type) =>
     'Moved to ${status.label(type)}';
 
-/// Changes a title's place on the person's list, after asking them to sign in
-/// if they have not yet.
+/// Changes a title's place on the person's list.
 Future<void> editListEntry(
   BuildContext context,
   WidgetRef ref,
@@ -39,17 +39,12 @@ Future<void> editListEntry(
 ) async {
   final tracker = ref.read(mainTrackerProvider);
   final (key, kept) = keptMedia(media, title);
-  if (await ref.read(signInProvider(tracker.id).future) == null) {
-    if (context.mounted) {
-      await showListPicker(context, key, kept, connect: tracker);
-    }
-    return;
-  }
-  if (!context.mounted) return;
   final message = await showFloatingSheet<String>(
     context,
     title: title,
-    subtitle: 'Your ${tracker.name} list',
+    subtitle: tracker is DeviceList
+        ? 'Your list on this device'
+        : tracker.listTitle,
     icon: Icons.stars_rounded,
     cover: media.cover,
     builder: (_) =>

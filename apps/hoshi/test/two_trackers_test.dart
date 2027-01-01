@@ -5,6 +5,7 @@ import 'package:hoshi/core/database/database.dart';
 import 'package:hoshi/core/preferences/preferences.dart';
 import 'package:hoshi/core/providers.dart';
 import 'package:hoshi/core/tracking/accounts.dart';
+import 'package:hoshi/core/tracking/device_list.dart';
 import 'package:hoshi/core/tracking/links.dart';
 import 'package:hoshi/core/tracking/my_list.dart';
 import 'package:hoshi/core/tracking/other_lists.dart';
@@ -61,7 +62,7 @@ void main() {
   test('shows the list of whoever is connected, or the one chosen', () async {
     await container.read(signInProvider('first').future);
     await container.read(signInProvider('second').future);
-    expect(container.read(mainTrackerProvider), first);
+    expect(container.read(mainTrackerProvider), isA<DeviceList>());
     await connect(second);
     expect(container.read(mainTrackerProvider), second);
     await connect(first);

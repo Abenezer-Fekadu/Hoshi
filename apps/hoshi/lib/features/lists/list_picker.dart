@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart';
-import 'package:tracker_api/tracker_api.dart' show CatalogMedia, Tracker;
+import 'package:tracker_api/tracker_api.dart' show CatalogMedia;
 
 import '../../core/category_repository.dart';
 import '../../core/database/database.dart' show catalogueId;
@@ -12,7 +12,6 @@ import '../../core/tracking/favourites.dart';
 import '../../core/tracking/links.dart';
 import '../../core/widgets/floating_sheet.dart';
 import '../../core/widgets/motion.dart';
-import '../accounts/sign_in_sheet.dart';
 import '../favourites/favourite_button.dart';
 
 /// How a title of the catalogue is kept on this device.
@@ -26,28 +25,25 @@ import '../favourites/favourite_button.dart';
   ),
 );
 
-/// Lets the person put a title in lists of their own. [connect] is offered as
-/// well, for a title that could be tracked there.
+/// Lets the person put a title in lists of their own.
 Future<void> showListPicker(
   BuildContext context,
   TitleKey key,
-  MediaEntry entry, {
-  Tracker? connect,
-}) => showFloatingSheet<void>(
+  MediaEntry entry,
+) => showFloatingSheet<void>(
   context,
   title: 'Categories',
   subtitle: entry.title,
   icon: Icons.folder_rounded,
   cover: entry.cover,
-  builder: (_) => _Picker(key, entry, connect),
+  builder: (_) => _Picker(key, entry),
 );
 
 class _Picker extends ConsumerWidget {
-  const _Picker(this.titleKey, this.entry, this.connect);
+  const _Picker(this.titleKey, this.entry);
 
   final TitleKey titleKey;
   final MediaEntry entry;
-  final Tracker? connect;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -104,14 +100,6 @@ class _Picker extends ConsumerWidget {
           if (name != null) await put(await repository.create(name), true);
         },
       ),
-      if (connect case final tracker?)
-        ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-          leading: const Icon(Icons.stars_rounded),
-          title: Text('Track it on ${tracker.name}'),
-          subtitle: const Text('Counts what you watch and read'),
-          onTap: () => showSignIn(context, tracker),
-        ),
       Padding(
         padding: const EdgeInsets.fromLTRB(24, 10, 24, 20),
         child: Text(

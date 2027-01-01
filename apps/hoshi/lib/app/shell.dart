@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart' show MediaType;
+import 'package:tracker_api/tracker_api.dart';
 
 import '../core/backup/kept_backups.dart';
 import '../core/cache/caches.dart';
@@ -21,9 +22,11 @@ import '../core/releases/notifications.dart';
 import '../core/releases/releases.dart';
 import '../core/tracking/accounts.dart';
 import '../core/tracking/catalogue_providers.dart';
+import '../core/tracking/device_list.dart';
 import '../core/tracking/favourites.dart';
 import '../core/tracking/finished_titles.dart';
 import '../core/tracking/links.dart';
+import '../core/tracking/list_transfer.dart';
 import '../core/tracking/my_list.dart';
 import '../core/tracking/other_lists.dart';
 import '../core/tracking/progress_sync.dart';
@@ -39,6 +42,7 @@ import '../features/extensions/extension_updates.dart';
 import '../features/media/rate_finished.dart';
 import '../features/news/new_units_page.dart';
 import '../features/settings/settings_news.dart';
+import '../features/settings/transfer_sheet.dart';
 import '../features/updates/update_sheet.dart';
 import 'dock.dart';
 import 'router.dart';
@@ -389,17 +393,64 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 
   /// Greets somebody who has just connected, however they did it.
-  void _greet(AsyncValue<SignIn?>? before, AsyncValue<SignIn?> now) {
+  void _greet(
+    Tracker tracker,
+    AsyncValue<SignIn?>? before,
+    AsyncValue<SignIn?> now,
+  ) {
     final name = now.value?.account.name;
     if (name != null && (before?.hasValue ?? false) && before!.value == null) {
       showMessage(context, 'Welcome, $name');
+      _takeAlong(tracker).ignore();
     }
+  }
+
+  /// Offers to bring the list from before the account to [tracker].
+  Future<void> _takeAlong(Tracker tracker) async {
+    final device = ref.read(deviceListProvider);
+    if (await device.isEmpty) return;
+    final transfer = ref.read(listTransferProvider.notifier);
+    final TransferPlan plan;
+    try {
+      plan = await transfer.planCopy(device, tracker);
+    } on TrackerException catch (error) {
+      // It can still be done in the settings.
+      debugPrint('The list of this device was not compared: $error');
+      return;
+    }
+    final count = plan.items.length;
+    if (count == 0 || !mounted) return;
+    final titles = count == 1 ? '1 title' : '$count titles';
+    if (!await confirm(
+          context,
+          title: 'Take your list along?',
+          message:
+              '$titles from this device can go to ${tracker.name}. You can '
+              'also do that later in the settings, under Tracking.',
+          action: 'Choose titles',
+          icon: Icons.move_down_rounded,
+        ) ||
+        !mounted) {
+      return;
+    }
+    final chosen = await chooseTransfer(context, plan);
+    if (chosen == null) return;
+    await transfer.run(chosen);
+    if (!mounted) return;
+    final ended = ref.read(listTransferProvider);
+    showMessage(
+      context,
+      ended?.problem ?? 'Your list is at ${tracker.name} as well',
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     for (final tracker in ref.watch(trackersProvider)) {
-      ref.listen(signInProvider(tracker.id), _greet);
+      ref.listen(
+        signInProvider(tracker.id),
+        (before, now) => _greet(tracker, before, now),
+      );
     }
     ref
       ..listen(favouriteKeeperProvider, (before, now) {

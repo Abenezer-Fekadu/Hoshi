@@ -5,6 +5,10 @@ GitHub. Write for the people who use the app.
 
 ## 0.23.0
 
+- **No account needed.** Without AniList or MyAnimeList, Hoshi now keeps your list on this device: with
+  episodes and chapters counted as you go, scores, dates, notes, statistics and your own calendar. It
+  is part of backups, lists can be imported from files, and it can come along when you connect an
+  account later.
 - **Settings at a glance.** Every row has an icon, and there are twelve pages in two groups. What
   belongs together is on one page with a switch at the top, such as *Theme*, *Cards*, *Bar*
   and *Movement* under *Appearance*.

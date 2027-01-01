@@ -89,8 +89,8 @@ class CalendarPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final lists = ref.watch(myListProvider(MediaType.anime));
     // Without a list there is nothing to choose from.
-    final signedIn = !lists.hasValue || lists.value != null;
-    final mine = ref.setting(Settings.calendarMine) && signedIn;
+    final hasList = !lists.hasValue || (lists.value?.isNotEmpty ?? false);
+    final mine = ref.setting(Settings.calendarMine) && hasList;
     return Scaffold(
       body: PageColumn(
         child: CalendarView(
@@ -100,7 +100,7 @@ class CalendarPage extends ConsumerWidget {
           header: PageHeader(
             title: 'Calendar',
             back: true,
-            trailing: signedIn
+            trailing: hasList
                 ? PillSwitch(
                     options: const {true: 'My list', false: 'All'},
                     optionWidth: 68,

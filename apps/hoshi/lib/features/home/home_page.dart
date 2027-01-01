@@ -14,6 +14,7 @@ import '../../core/local/local_source.dart' show localSourceId;
 import '../../core/net/offline.dart';
 import '../../core/preferences/preferences.dart';
 import '../../core/tracking/accounts.dart';
+import '../../core/tracking/device_list.dart';
 import '../../core/tracking/my_list.dart';
 import '../../core/tracking/stories.dart';
 import '../../core/widgets/floating.dart';
@@ -68,6 +69,7 @@ class _HomeState extends ConsumerState<_Home> {
     final wide = isWide(context);
     final tracker = ref.watch(mainTrackerProvider);
     final signIn = ref.watch(signInProvider(tracker.id));
+    final onDevice = tracker is DeviceList;
     final list = ref.watch(myListProvider(type));
     final all = list.value ?? const <ListItem>[];
     final parts = [
@@ -151,7 +153,7 @@ class _HomeState extends ConsumerState<_Home> {
                 SliverToBoxAdapter(
                   child: PageHeader(
                     title: 'Home',
-                    leading: signIn.value == null
+                    leading: onDevice || signIn.value == null
                         ? null
                         : Pressable(
                             label: 'Your profile',
@@ -226,9 +228,7 @@ class _HomeState extends ConsumerState<_Home> {
                       ),
                     ),
                   ),
-                ] else if (signIn.hasValue && signIn.value == null)
-                  SliverToBoxAdapter(child: _ConnectCard(tracker))
-                else if (list.hasError && !list.isLoading)
+                ] else if (list.hasError && !list.isLoading)
                   SliverToBoxAdapter(
                     child: MessageView.error(
                       list.error!,
@@ -238,7 +238,11 @@ class _HomeState extends ConsumerState<_Home> {
                 else if (!list.hasValue)
                   const SliverToBoxAdapter(child: _ListSkeleton())
                 else if (all.isEmpty)
-                  SliverToBoxAdapter(child: _emptyList(context, type)),
+                  SliverToBoxAdapter(
+                    child: onDevice
+                        ? _Welcome(type)
+                        : _emptyList(context, type),
+                  ),
                 const SliverToBoxAdapter(child: _Filters()),
                 if (ref.setting(Settings.homeLayout) == HomeLayout.tabs)
                   ..._tabs(sections)
@@ -350,14 +354,15 @@ class _Filters extends ConsumerWidget {
   }
 }
 
-/// Invites somebody without an account, who can also carry on without.
-class _ConnectCard extends StatelessWidget {
-  const _ConnectCard(this.tracker);
+/// For somebody without an account who has nothing on their list yet.
+class _Welcome extends ConsumerWidget {
+  const _Welcome(this.type);
 
-  final Tracker tracker;
+  final MediaType type;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tracker = ref.watch(offeredTrackerProvider);
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(gutter, 20, gutter, 0),
@@ -370,13 +375,13 @@ class _ConnectCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Bring your ${tracker.name} list',
+                  'Your ${type.name} list starts here',
                   style: theme.textTheme.titleLarge,
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'See your lists here, and have them updated as you watch '
-                  'and read.',
+                  'Find something you like and add it. Hoshi keeps your list on '
+                  'this device, and you need no account.',
                   style: theme.textTheme.bodyLarge?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -387,12 +392,12 @@ class _ConnectCard extends StatelessWidget {
                   runSpacing: 10,
                   children: [
                     FilledButton(
-                      onPressed: () => showSignIn(context, tracker),
-                      child: Text('Connect ${tracker.name}'),
+                      onPressed: () => context.go(Routes.discover),
+                      child: Text('Discover ${type.name}'),
                     ),
                     OutlinedButton(
-                      onPressed: () => context.go(Routes.discover),
-                      child: const Text('Look around first'),
+                      onPressed: () => showSignIn(context, tracker),
+                      child: Text('Connect ${tracker.name}'),
                     ),
                   ],
                 ),

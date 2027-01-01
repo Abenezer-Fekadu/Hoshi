@@ -6,10 +6,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tracker_api/tracker_api.dart';
 
 import '../../core/tracking/accounts.dart';
+import '../../core/tracking/device_list.dart';
 import '../../core/tracking/list_transfer.dart';
 import '../../core/widgets/message_view.dart';
 import 'settings_widgets.dart';
 import 'transfer_sheet.dart';
+
+/// Whether there is a list on this device, perhaps from before an account.
+final _onDeviceProvider = FutureProvider.autoDispose<bool>(
+  (ref) async => !await ref.watch(deviceListProvider).isEmpty,
+);
 
 /// Lists to and from files, and from one tracker to another.
 class ListTransferSection extends ConsumerStatefulWidget {
@@ -101,7 +107,7 @@ class _ListTransferSectionState extends ConsumerState<ListTransferSection> {
     final connected = ref.watch(connectedTrackersProvider);
     final transfer = ref.watch(listTransferProvider);
     final main = ref.watch(mainTrackerProvider);
-    if (connected.isEmpty) return const SizedBox();
+    final device = ref.watch(deviceListProvider);
     VoidCallback? on(String what, Future<String?> Function() action) =>
         _busy != null || (transfer?.running ?? false)
         ? null
@@ -123,11 +129,15 @@ class _ListTransferSectionState extends ConsumerState<ListTransferSection> {
       'Move your lists',
       [
         if (transfer != null) _Progress(transfer),
-        for (final from in connected)
+        for (final from in [...connected, device])
           for (final to in connected)
-            if (from != to)
+            if (from != to &&
+                (from != device ||
+                    (ref.watch(_onDeviceProvider).value ?? false)))
               row(
-                'Copy ${from.name} to ${to.name}',
+                from == device
+                    ? 'Copy the list of this device to ${to.name}'
+                    : 'Copy ${from.name} to ${to.name}',
                 'You choose what to take along',
                 Icons.move_down_rounded,
                 () => _copy(from, to),
@@ -167,9 +177,9 @@ class _Progress extends ConsumerWidget {
       contentPadding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
       title: Text(
         running
-            ? 'Filling your ${target.name} list'
+            ? 'Filling ${target.listName}'
             : problem == null
-            ? 'Your ${target.name} list is filled'
+            ? '${target.listTitle} is filled'
             : 'Not finished',
       ),
       subtitle: Column(

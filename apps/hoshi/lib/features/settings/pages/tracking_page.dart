@@ -39,6 +39,9 @@ class TrackingPage extends ConsumerWidget {
               ? 'What you change in Hoshi goes to '
                     '${connected.map((t) => t.name).join(' and ')}. A list '
                     'that is further along is never set back.'
+              : connected.isEmpty
+              ? 'You need none. Your list is on this device until you connect '
+                    'one, and you can take it along then.'
               : 'You can connect both. Hoshi then keeps them up to date '
                     'together.',
           icon: Icons.person_rounded,
@@ -135,15 +138,14 @@ class TrackingPage extends ConsumerWidget {
               'on a poster that names the next episode, by holding a poster, or on the page of a title. '
               'That needs no extension.',
         ),
-        if (connected.isNotEmpty)
-          SettingsSection('Your lists in Hoshi', [
-            LinkRow(
-              'Lists on Home',
-              icon: Icons.dashboard_customize_rounded,
-              subtitle: 'Which ones, and in which order',
-              onTap: () => showArrangeHome(context),
-            ),
-          ]),
+        SettingsSection('Your lists in Hoshi', [
+          LinkRow(
+            'Lists on Home',
+            icon: Icons.dashboard_customize_rounded,
+            subtitle: 'Which ones, and in which order',
+            onTap: () => showArrangeHome(context),
+          ),
+        ]),
         const ListTransferSection(),
         if (canOpenLinks)
           SettingsSection(
@@ -248,7 +250,9 @@ class _Account extends ConsumerWidget {
                 if (await confirm(
                   context,
                   title: 'Sign out of ${tracker.name}?',
-                  message: 'Your list stays at ${tracker.name}.',
+                  message:
+                      'Your list stays at ${tracker.name}. Without any '
+                      'account, Hoshi shows the one on this device.',
                   action: 'Sign out',
                   icon: Icons.logout_rounded,
                 )) {

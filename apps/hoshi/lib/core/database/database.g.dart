@@ -6782,6 +6782,774 @@ class NotesCompanion extends UpdateCompanion<TitleNote> {
   }
 }
 
+class $ListedTitlesTable extends ListedTitles
+    with TableInfo<$ListedTitlesTable, ListedTitle> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ListedTitlesTable(this.attachedDatabase, [this._alias]);
+  @override
+  late final GeneratedColumnWithTypeConverter<MediaType, String> type =
+      GeneratedColumn<String>(
+        'type',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<MediaType>($ListedTitlesTable.$convertertype);
+  static const VerificationMeta _anilistIdMeta = const VerificationMeta(
+    'anilistId',
+  );
+  @override
+  late final GeneratedColumn<int> anilistId = GeneratedColumn<int>(
+    'anilist_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<ListStatus, String> status =
+      GeneratedColumn<String>(
+        'status',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<ListStatus>($ListedTitlesTable.$converterstatus);
+  static const VerificationMeta _progressMeta = const VerificationMeta(
+    'progress',
+  );
+  @override
+  late final GeneratedColumn<int> progress = GeneratedColumn<int>(
+    'progress',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _volumesMeta = const VerificationMeta(
+    'volumes',
+  );
+  @override
+  late final GeneratedColumn<int> volumes = GeneratedColumn<int>(
+    'volumes',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _scoreMeta = const VerificationMeta('score');
+  @override
+  late final GeneratedColumn<int> score = GeneratedColumn<int>(
+    'score',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _repeatsMeta = const VerificationMeta(
+    'repeats',
+  );
+  @override
+  late final GeneratedColumn<int> repeats = GeneratedColumn<int>(
+    'repeats',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _startedOnMeta = const VerificationMeta(
+    'startedOn',
+  );
+  @override
+  late final GeneratedColumn<DateTime> startedOn = GeneratedColumn<DateTime>(
+    'started_on',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _finishedOnMeta = const VerificationMeta(
+    'finishedOn',
+  );
+  @override
+  late final GeneratedColumn<DateTime> finishedOn = GeneratedColumn<DateTime>(
+    'finished_on',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _notesMeta = const VerificationMeta('notes');
+  @override
+  late final GeneratedColumn<String> notes = GeneratedColumn<String>(
+    'notes',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _mediaMeta = const VerificationMeta('media');
+  @override
+  late final GeneratedColumn<String> media = GeneratedColumn<String>(
+    'media',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _mediaAtMeta = const VerificationMeta(
+    'mediaAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> mediaAt = GeneratedColumn<DateTime>(
+    'media_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    type,
+    anilistId,
+    status,
+    progress,
+    volumes,
+    score,
+    repeats,
+    startedOn,
+    finishedOn,
+    notes,
+    media,
+    mediaAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'listed_titles';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ListedTitle> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('anilist_id')) {
+      context.handle(
+        _anilistIdMeta,
+        anilistId.isAcceptableOrUnknown(data['anilist_id']!, _anilistIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_anilistIdMeta);
+    }
+    if (data.containsKey('progress')) {
+      context.handle(
+        _progressMeta,
+        progress.isAcceptableOrUnknown(data['progress']!, _progressMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_progressMeta);
+    }
+    if (data.containsKey('volumes')) {
+      context.handle(
+        _volumesMeta,
+        volumes.isAcceptableOrUnknown(data['volumes']!, _volumesMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_volumesMeta);
+    }
+    if (data.containsKey('score')) {
+      context.handle(
+        _scoreMeta,
+        score.isAcceptableOrUnknown(data['score']!, _scoreMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_scoreMeta);
+    }
+    if (data.containsKey('repeats')) {
+      context.handle(
+        _repeatsMeta,
+        repeats.isAcceptableOrUnknown(data['repeats']!, _repeatsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_repeatsMeta);
+    }
+    if (data.containsKey('started_on')) {
+      context.handle(
+        _startedOnMeta,
+        startedOn.isAcceptableOrUnknown(data['started_on']!, _startedOnMeta),
+      );
+    }
+    if (data.containsKey('finished_on')) {
+      context.handle(
+        _finishedOnMeta,
+        finishedOn.isAcceptableOrUnknown(data['finished_on']!, _finishedOnMeta),
+      );
+    }
+    if (data.containsKey('notes')) {
+      context.handle(
+        _notesMeta,
+        notes.isAcceptableOrUnknown(data['notes']!, _notesMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_notesMeta);
+    }
+    if (data.containsKey('media')) {
+      context.handle(
+        _mediaMeta,
+        media.isAcceptableOrUnknown(data['media']!, _mediaMeta),
+      );
+    }
+    if (data.containsKey('media_at')) {
+      context.handle(
+        _mediaAtMeta,
+        mediaAt.isAcceptableOrUnknown(data['media_at']!, _mediaAtMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {type, anilistId};
+  @override
+  ListedTitle map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ListedTitle(
+      type: $ListedTitlesTable.$convertertype.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}type'],
+        )!,
+      ),
+      anilistId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}anilist_id'],
+      )!,
+      status: $ListedTitlesTable.$converterstatus.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}status'],
+        )!,
+      ),
+      progress: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}progress'],
+      )!,
+      volumes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}volumes'],
+      )!,
+      score: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}score'],
+      )!,
+      repeats: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}repeats'],
+      )!,
+      startedOn: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}started_on'],
+      ),
+      finishedOn: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}finished_on'],
+      ),
+      notes: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}notes'],
+      )!,
+      media: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}media'],
+      ),
+      mediaAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}media_at'],
+      ),
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $ListedTitlesTable createAlias(String alias) {
+    return $ListedTitlesTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<MediaType, String, String> $convertertype =
+      const EnumNameConverter<MediaType>(MediaType.values);
+  static JsonTypeConverter2<ListStatus, String, String> $converterstatus =
+      const EnumNameConverter<ListStatus>(ListStatus.values);
+}
+
+class ListedTitle extends DataClass implements Insertable<ListedTitle> {
+  final MediaType type;
+  final int anilistId;
+  final ListStatus status;
+  final int progress;
+  final int volumes;
+  final int score;
+  final int repeats;
+  final DateTime? startedOn;
+  final DateTime? finishedOn;
+  final String notes;
+
+  /// JSON of what the catalogue said about the title, and when.
+  final String? media;
+  final DateTime? mediaAt;
+  final DateTime updatedAt;
+  const ListedTitle({
+    required this.type,
+    required this.anilistId,
+    required this.status,
+    required this.progress,
+    required this.volumes,
+    required this.score,
+    required this.repeats,
+    this.startedOn,
+    this.finishedOn,
+    required this.notes,
+    this.media,
+    this.mediaAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    {
+      map['type'] = Variable<String>(
+        $ListedTitlesTable.$convertertype.toSql(type),
+      );
+    }
+    map['anilist_id'] = Variable<int>(anilistId);
+    {
+      map['status'] = Variable<String>(
+        $ListedTitlesTable.$converterstatus.toSql(status),
+      );
+    }
+    map['progress'] = Variable<int>(progress);
+    map['volumes'] = Variable<int>(volumes);
+    map['score'] = Variable<int>(score);
+    map['repeats'] = Variable<int>(repeats);
+    if (!nullToAbsent || startedOn != null) {
+      map['started_on'] = Variable<DateTime>(startedOn);
+    }
+    if (!nullToAbsent || finishedOn != null) {
+      map['finished_on'] = Variable<DateTime>(finishedOn);
+    }
+    map['notes'] = Variable<String>(notes);
+    if (!nullToAbsent || media != null) {
+      map['media'] = Variable<String>(media);
+    }
+    if (!nullToAbsent || mediaAt != null) {
+      map['media_at'] = Variable<DateTime>(mediaAt);
+    }
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  ListedTitlesCompanion toCompanion(bool nullToAbsent) {
+    return ListedTitlesCompanion(
+      type: Value(type),
+      anilistId: Value(anilistId),
+      status: Value(status),
+      progress: Value(progress),
+      volumes: Value(volumes),
+      score: Value(score),
+      repeats: Value(repeats),
+      startedOn: startedOn == null && nullToAbsent
+          ? const Value.absent()
+          : Value(startedOn),
+      finishedOn: finishedOn == null && nullToAbsent
+          ? const Value.absent()
+          : Value(finishedOn),
+      notes: Value(notes),
+      media: media == null && nullToAbsent
+          ? const Value.absent()
+          : Value(media),
+      mediaAt: mediaAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(mediaAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory ListedTitle.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ListedTitle(
+      type: $ListedTitlesTable.$convertertype.fromJson(
+        serializer.fromJson<String>(json['type']),
+      ),
+      anilistId: serializer.fromJson<int>(json['anilistId']),
+      status: $ListedTitlesTable.$converterstatus.fromJson(
+        serializer.fromJson<String>(json['status']),
+      ),
+      progress: serializer.fromJson<int>(json['progress']),
+      volumes: serializer.fromJson<int>(json['volumes']),
+      score: serializer.fromJson<int>(json['score']),
+      repeats: serializer.fromJson<int>(json['repeats']),
+      startedOn: serializer.fromJson<DateTime?>(json['startedOn']),
+      finishedOn: serializer.fromJson<DateTime?>(json['finishedOn']),
+      notes: serializer.fromJson<String>(json['notes']),
+      media: serializer.fromJson<String?>(json['media']),
+      mediaAt: serializer.fromJson<DateTime?>(json['mediaAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'type': serializer.toJson<String>(
+        $ListedTitlesTable.$convertertype.toJson(type),
+      ),
+      'anilistId': serializer.toJson<int>(anilistId),
+      'status': serializer.toJson<String>(
+        $ListedTitlesTable.$converterstatus.toJson(status),
+      ),
+      'progress': serializer.toJson<int>(progress),
+      'volumes': serializer.toJson<int>(volumes),
+      'score': serializer.toJson<int>(score),
+      'repeats': serializer.toJson<int>(repeats),
+      'startedOn': serializer.toJson<DateTime?>(startedOn),
+      'finishedOn': serializer.toJson<DateTime?>(finishedOn),
+      'notes': serializer.toJson<String>(notes),
+      'media': serializer.toJson<String?>(media),
+      'mediaAt': serializer.toJson<DateTime?>(mediaAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  ListedTitle copyWith({
+    MediaType? type,
+    int? anilistId,
+    ListStatus? status,
+    int? progress,
+    int? volumes,
+    int? score,
+    int? repeats,
+    Value<DateTime?> startedOn = const Value.absent(),
+    Value<DateTime?> finishedOn = const Value.absent(),
+    String? notes,
+    Value<String?> media = const Value.absent(),
+    Value<DateTime?> mediaAt = const Value.absent(),
+    DateTime? updatedAt,
+  }) => ListedTitle(
+    type: type ?? this.type,
+    anilistId: anilistId ?? this.anilistId,
+    status: status ?? this.status,
+    progress: progress ?? this.progress,
+    volumes: volumes ?? this.volumes,
+    score: score ?? this.score,
+    repeats: repeats ?? this.repeats,
+    startedOn: startedOn.present ? startedOn.value : this.startedOn,
+    finishedOn: finishedOn.present ? finishedOn.value : this.finishedOn,
+    notes: notes ?? this.notes,
+    media: media.present ? media.value : this.media,
+    mediaAt: mediaAt.present ? mediaAt.value : this.mediaAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  ListedTitle copyWithCompanion(ListedTitlesCompanion data) {
+    return ListedTitle(
+      type: data.type.present ? data.type.value : this.type,
+      anilistId: data.anilistId.present ? data.anilistId.value : this.anilistId,
+      status: data.status.present ? data.status.value : this.status,
+      progress: data.progress.present ? data.progress.value : this.progress,
+      volumes: data.volumes.present ? data.volumes.value : this.volumes,
+      score: data.score.present ? data.score.value : this.score,
+      repeats: data.repeats.present ? data.repeats.value : this.repeats,
+      startedOn: data.startedOn.present ? data.startedOn.value : this.startedOn,
+      finishedOn: data.finishedOn.present
+          ? data.finishedOn.value
+          : this.finishedOn,
+      notes: data.notes.present ? data.notes.value : this.notes,
+      media: data.media.present ? data.media.value : this.media,
+      mediaAt: data.mediaAt.present ? data.mediaAt.value : this.mediaAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ListedTitle(')
+          ..write('type: $type, ')
+          ..write('anilistId: $anilistId, ')
+          ..write('status: $status, ')
+          ..write('progress: $progress, ')
+          ..write('volumes: $volumes, ')
+          ..write('score: $score, ')
+          ..write('repeats: $repeats, ')
+          ..write('startedOn: $startedOn, ')
+          ..write('finishedOn: $finishedOn, ')
+          ..write('notes: $notes, ')
+          ..write('media: $media, ')
+          ..write('mediaAt: $mediaAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    type,
+    anilistId,
+    status,
+    progress,
+    volumes,
+    score,
+    repeats,
+    startedOn,
+    finishedOn,
+    notes,
+    media,
+    mediaAt,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ListedTitle &&
+          other.type == this.type &&
+          other.anilistId == this.anilistId &&
+          other.status == this.status &&
+          other.progress == this.progress &&
+          other.volumes == this.volumes &&
+          other.score == this.score &&
+          other.repeats == this.repeats &&
+          other.startedOn == this.startedOn &&
+          other.finishedOn == this.finishedOn &&
+          other.notes == this.notes &&
+          other.media == this.media &&
+          other.mediaAt == this.mediaAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class ListedTitlesCompanion extends UpdateCompanion<ListedTitle> {
+  final Value<MediaType> type;
+  final Value<int> anilistId;
+  final Value<ListStatus> status;
+  final Value<int> progress;
+  final Value<int> volumes;
+  final Value<int> score;
+  final Value<int> repeats;
+  final Value<DateTime?> startedOn;
+  final Value<DateTime?> finishedOn;
+  final Value<String> notes;
+  final Value<String?> media;
+  final Value<DateTime?> mediaAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const ListedTitlesCompanion({
+    this.type = const Value.absent(),
+    this.anilistId = const Value.absent(),
+    this.status = const Value.absent(),
+    this.progress = const Value.absent(),
+    this.volumes = const Value.absent(),
+    this.score = const Value.absent(),
+    this.repeats = const Value.absent(),
+    this.startedOn = const Value.absent(),
+    this.finishedOn = const Value.absent(),
+    this.notes = const Value.absent(),
+    this.media = const Value.absent(),
+    this.mediaAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ListedTitlesCompanion.insert({
+    required MediaType type,
+    required int anilistId,
+    required ListStatus status,
+    required int progress,
+    required int volumes,
+    required int score,
+    required int repeats,
+    this.startedOn = const Value.absent(),
+    this.finishedOn = const Value.absent(),
+    required String notes,
+    this.media = const Value.absent(),
+    this.mediaAt = const Value.absent(),
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : type = Value(type),
+       anilistId = Value(anilistId),
+       status = Value(status),
+       progress = Value(progress),
+       volumes = Value(volumes),
+       score = Value(score),
+       repeats = Value(repeats),
+       notes = Value(notes),
+       updatedAt = Value(updatedAt);
+  static Insertable<ListedTitle> custom({
+    Expression<String>? type,
+    Expression<int>? anilistId,
+    Expression<String>? status,
+    Expression<int>? progress,
+    Expression<int>? volumes,
+    Expression<int>? score,
+    Expression<int>? repeats,
+    Expression<DateTime>? startedOn,
+    Expression<DateTime>? finishedOn,
+    Expression<String>? notes,
+    Expression<String>? media,
+    Expression<DateTime>? mediaAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (type != null) 'type': type,
+      if (anilistId != null) 'anilist_id': anilistId,
+      if (status != null) 'status': status,
+      if (progress != null) 'progress': progress,
+      if (volumes != null) 'volumes': volumes,
+      if (score != null) 'score': score,
+      if (repeats != null) 'repeats': repeats,
+      if (startedOn != null) 'started_on': startedOn,
+      if (finishedOn != null) 'finished_on': finishedOn,
+      if (notes != null) 'notes': notes,
+      if (media != null) 'media': media,
+      if (mediaAt != null) 'media_at': mediaAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ListedTitlesCompanion copyWith({
+    Value<MediaType>? type,
+    Value<int>? anilistId,
+    Value<ListStatus>? status,
+    Value<int>? progress,
+    Value<int>? volumes,
+    Value<int>? score,
+    Value<int>? repeats,
+    Value<DateTime?>? startedOn,
+    Value<DateTime?>? finishedOn,
+    Value<String>? notes,
+    Value<String?>? media,
+    Value<DateTime?>? mediaAt,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return ListedTitlesCompanion(
+      type: type ?? this.type,
+      anilistId: anilistId ?? this.anilistId,
+      status: status ?? this.status,
+      progress: progress ?? this.progress,
+      volumes: volumes ?? this.volumes,
+      score: score ?? this.score,
+      repeats: repeats ?? this.repeats,
+      startedOn: startedOn ?? this.startedOn,
+      finishedOn: finishedOn ?? this.finishedOn,
+      notes: notes ?? this.notes,
+      media: media ?? this.media,
+      mediaAt: mediaAt ?? this.mediaAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (type.present) {
+      map['type'] = Variable<String>(
+        $ListedTitlesTable.$convertertype.toSql(type.value),
+      );
+    }
+    if (anilistId.present) {
+      map['anilist_id'] = Variable<int>(anilistId.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(
+        $ListedTitlesTable.$converterstatus.toSql(status.value),
+      );
+    }
+    if (progress.present) {
+      map['progress'] = Variable<int>(progress.value);
+    }
+    if (volumes.present) {
+      map['volumes'] = Variable<int>(volumes.value);
+    }
+    if (score.present) {
+      map['score'] = Variable<int>(score.value);
+    }
+    if (repeats.present) {
+      map['repeats'] = Variable<int>(repeats.value);
+    }
+    if (startedOn.present) {
+      map['started_on'] = Variable<DateTime>(startedOn.value);
+    }
+    if (finishedOn.present) {
+      map['finished_on'] = Variable<DateTime>(finishedOn.value);
+    }
+    if (notes.present) {
+      map['notes'] = Variable<String>(notes.value);
+    }
+    if (media.present) {
+      map['media'] = Variable<String>(media.value);
+    }
+    if (mediaAt.present) {
+      map['media_at'] = Variable<DateTime>(mediaAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ListedTitlesCompanion(')
+          ..write('type: $type, ')
+          ..write('anilistId: $anilistId, ')
+          ..write('status: $status, ')
+          ..write('progress: $progress, ')
+          ..write('volumes: $volumes, ')
+          ..write('score: $score, ')
+          ..write('repeats: $repeats, ')
+          ..write('startedOn: $startedOn, ')
+          ..write('finishedOn: $finishedOn, ')
+          ..write('notes: $notes, ')
+          ..write('media: $media, ')
+          ..write('mediaAt: $mediaAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $PreferencesTable extends Preferences
     with TableInfo<$PreferencesTable, Preference> {
   @override
@@ -7011,6 +7779,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $NoticesTable notices = $NoticesTable(this);
   late final $FavouritesTable favourites = $FavouritesTable(this);
   late final $NotesTable notes = $NotesTable(this);
+  late final $ListedTitlesTable listedTitles = $ListedTitlesTable(this);
   late final $PreferencesTable preferences = $PreferencesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -7033,6 +7802,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     notices,
     favourites,
     notes,
+    listedTitles,
     preferences,
   ];
   @override
@@ -10887,6 +11657,371 @@ typedef $$NotesTableProcessedTableManager =
       TitleNote,
       PrefetchHooks Function()
     >;
+typedef $$ListedTitlesTableCreateCompanionBuilder =
+    ListedTitlesCompanion Function({
+      required MediaType type,
+      required int anilistId,
+      required ListStatus status,
+      required int progress,
+      required int volumes,
+      required int score,
+      required int repeats,
+      Value<DateTime?> startedOn,
+      Value<DateTime?> finishedOn,
+      required String notes,
+      Value<String?> media,
+      Value<DateTime?> mediaAt,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$ListedTitlesTableUpdateCompanionBuilder =
+    ListedTitlesCompanion Function({
+      Value<MediaType> type,
+      Value<int> anilistId,
+      Value<ListStatus> status,
+      Value<int> progress,
+      Value<int> volumes,
+      Value<int> score,
+      Value<int> repeats,
+      Value<DateTime?> startedOn,
+      Value<DateTime?> finishedOn,
+      Value<String> notes,
+      Value<String?> media,
+      Value<DateTime?> mediaAt,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$ListedTitlesTableFilterComposer
+    extends Composer<_$AppDatabase, $ListedTitlesTable> {
+  $$ListedTitlesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnWithTypeConverterFilters<MediaType, MediaType, String> get type =>
+      $composableBuilder(
+        column: $table.type,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<int> get anilistId => $composableBuilder(
+    column: $table.anilistId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<ListStatus, ListStatus, String> get status =>
+      $composableBuilder(
+        column: $table.status,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<int> get progress => $composableBuilder(
+    column: $table.progress,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get volumes => $composableBuilder(
+    column: $table.volumes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get score => $composableBuilder(
+    column: $table.score,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get repeats => $composableBuilder(
+    column: $table.repeats,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get startedOn => $composableBuilder(
+    column: $table.startedOn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get finishedOn => $composableBuilder(
+    column: $table.finishedOn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get notes => $composableBuilder(
+    column: $table.notes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get media => $composableBuilder(
+    column: $table.media,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get mediaAt => $composableBuilder(
+    column: $table.mediaAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ListedTitlesTableOrderingComposer
+    extends Composer<_$AppDatabase, $ListedTitlesTable> {
+  $$ListedTitlesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get anilistId => $composableBuilder(
+    column: $table.anilistId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get progress => $composableBuilder(
+    column: $table.progress,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get volumes => $composableBuilder(
+    column: $table.volumes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get score => $composableBuilder(
+    column: $table.score,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get repeats => $composableBuilder(
+    column: $table.repeats,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get startedOn => $composableBuilder(
+    column: $table.startedOn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get finishedOn => $composableBuilder(
+    column: $table.finishedOn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get notes => $composableBuilder(
+    column: $table.notes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get media => $composableBuilder(
+    column: $table.media,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get mediaAt => $composableBuilder(
+    column: $table.mediaAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ListedTitlesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ListedTitlesTable> {
+  $$ListedTitlesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumnWithTypeConverter<MediaType, String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumn<int> get anilistId =>
+      $composableBuilder(column: $table.anilistId, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<ListStatus, String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<int> get progress =>
+      $composableBuilder(column: $table.progress, builder: (column) => column);
+
+  GeneratedColumn<int> get volumes =>
+      $composableBuilder(column: $table.volumes, builder: (column) => column);
+
+  GeneratedColumn<int> get score =>
+      $composableBuilder(column: $table.score, builder: (column) => column);
+
+  GeneratedColumn<int> get repeats =>
+      $composableBuilder(column: $table.repeats, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get startedOn =>
+      $composableBuilder(column: $table.startedOn, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get finishedOn => $composableBuilder(
+    column: $table.finishedOn,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get notes =>
+      $composableBuilder(column: $table.notes, builder: (column) => column);
+
+  GeneratedColumn<String> get media =>
+      $composableBuilder(column: $table.media, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get mediaAt =>
+      $composableBuilder(column: $table.mediaAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$ListedTitlesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ListedTitlesTable,
+          ListedTitle,
+          $$ListedTitlesTableFilterComposer,
+          $$ListedTitlesTableOrderingComposer,
+          $$ListedTitlesTableAnnotationComposer,
+          $$ListedTitlesTableCreateCompanionBuilder,
+          $$ListedTitlesTableUpdateCompanionBuilder,
+          (
+            ListedTitle,
+            BaseReferences<_$AppDatabase, $ListedTitlesTable, ListedTitle>,
+          ),
+          ListedTitle,
+          PrefetchHooks Function()
+        > {
+  $$ListedTitlesTableTableManager(_$AppDatabase db, $ListedTitlesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ListedTitlesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ListedTitlesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ListedTitlesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<MediaType> type = const Value.absent(),
+                Value<int> anilistId = const Value.absent(),
+                Value<ListStatus> status = const Value.absent(),
+                Value<int> progress = const Value.absent(),
+                Value<int> volumes = const Value.absent(),
+                Value<int> score = const Value.absent(),
+                Value<int> repeats = const Value.absent(),
+                Value<DateTime?> startedOn = const Value.absent(),
+                Value<DateTime?> finishedOn = const Value.absent(),
+                Value<String> notes = const Value.absent(),
+                Value<String?> media = const Value.absent(),
+                Value<DateTime?> mediaAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ListedTitlesCompanion(
+                type: type,
+                anilistId: anilistId,
+                status: status,
+                progress: progress,
+                volumes: volumes,
+                score: score,
+                repeats: repeats,
+                startedOn: startedOn,
+                finishedOn: finishedOn,
+                notes: notes,
+                media: media,
+                mediaAt: mediaAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required MediaType type,
+                required int anilistId,
+                required ListStatus status,
+                required int progress,
+                required int volumes,
+                required int score,
+                required int repeats,
+                Value<DateTime?> startedOn = const Value.absent(),
+                Value<DateTime?> finishedOn = const Value.absent(),
+                required String notes,
+                Value<String?> media = const Value.absent(),
+                Value<DateTime?> mediaAt = const Value.absent(),
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => ListedTitlesCompanion.insert(
+                type: type,
+                anilistId: anilistId,
+                status: status,
+                progress: progress,
+                volumes: volumes,
+                score: score,
+                repeats: repeats,
+                startedOn: startedOn,
+                finishedOn: finishedOn,
+                notes: notes,
+                media: media,
+                mediaAt: mediaAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ListedTitlesTable, ListedTitle>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $ListedTitlesTable,
+                    ListedTitle
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ListedTitlesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ListedTitlesTable,
+      ListedTitle,
+      $$ListedTitlesTableFilterComposer,
+      $$ListedTitlesTableOrderingComposer,
+      $$ListedTitlesTableAnnotationComposer,
+      $$ListedTitlesTableCreateCompanionBuilder,
+      $$ListedTitlesTableUpdateCompanionBuilder,
+      (
+        ListedTitle,
+        BaseReferences<_$AppDatabase, $ListedTitlesTable, ListedTitle>,
+      ),
+      ListedTitle,
+      PrefetchHooks Function()
+    >;
 typedef $$PreferencesTableCreateCompanionBuilder =
     PreferencesCompanion Function({
       required String key,
@@ -11070,6 +12205,8 @@ class $AppDatabaseManager {
       $$FavouritesTableTableManager(_db, _db.favourites);
   $$NotesTableTableManager get notes =>
       $$NotesTableTableManager(_db, _db.notes);
+  $$ListedTitlesTableTableManager get listedTitles =>
+      $$ListedTitlesTableTableManager(_db, _db.listedTitles);
   $$PreferencesTableTableManager get preferences =>
       $$PreferencesTableTableManager(_db, _db.preferences);
 }
