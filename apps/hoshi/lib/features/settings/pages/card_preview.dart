@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart' show RemoteFile;
 
+import '../../../app/card_style.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/card_carousel.dart';
 import '../../../core/widgets/cover_flight.dart';
@@ -29,7 +30,7 @@ class CardPreview extends StatelessWidget {
 
   /// Enough for any style.
   static double heightIn(BuildContext context) =>
-      _widthIn(context) * 1.5 +
+      _widthIn(context) * CardStyle.of(context).shape.height +
       MediaQuery.textScalerOf(context).scale(TitleTile.labelHeight) +
       4;
 
@@ -47,7 +48,9 @@ class CardPreview extends StatelessWidget {
               Flexible(
                 child: SizedBox(
                   width: width,
-                  height: width * 1.5 + titleTileLabel(context),
+                  height:
+                      width * CardStyle.of(context).shape.height +
+                      titleTileLabel(context),
                   child: TitleTile(
                     flight: CoverFlight(
                       from: 'preview',

@@ -9,6 +9,7 @@ import 'package:hoshi/app/router.dart';
 import 'package:hoshi/app/theme.dart';
 import 'package:hoshi/core/haptics.dart';
 import 'package:hoshi/core/widgets/cover_flight.dart';
+import 'package:hoshi/core/widgets/remote_image.dart';
 import 'package:hoshi/core/widgets/title_tile.dart';
 import 'package:hoshi/features/media/surprise.dart';
 import 'package:material_ui/material_ui.dart';
@@ -24,14 +25,26 @@ void main() {
       ..physicalSize = const Size(360, 740);
     addTearDown(tester.view.reset);
     for (final poster in PosterStyle.values) {
-      for (final scale in [1.0, 2.0]) {
+      for (final (scale, shape, place) in [
+        (1.0, PosterShape.tall, BadgePlace.bottom),
+        (2.0, PosterShape.tall, BadgePlace.top),
+        (1.0, PosterShape.square, BadgePlace.top),
+        (2.0, PosterShape.square, BadgePlace.bottom),
+      ]) {
         await tester.pumpWidget(
           ProviderScope(
             child: MaterialApp(
               theme: buildTheme(
                 Brightness.dark,
                 Accent.own,
-                style: CardStyle(poster: poster, corners: Corners.sharp),
+                style: CardStyle(
+                  poster: poster,
+                  shape: shape,
+                  badgePlace: place,
+                  outline: PosterOutline.accent,
+                  titles: PosterTitle.centre,
+                  corners: Corners.sharp,
+                ),
               ),
               builder: (context, child) => MediaQuery(
                 data: MediaQuery.of(context)
@@ -64,6 +77,8 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: '$poster $scale');
+        final cover = tester.getSize(find.byType(CoverImage).first);
+        expect(cover.height, closeTo(cover.width * shape.height, .1));
         expect(
           find.byIcon(Icons.favorite_rounded),
           findsOneWidget,

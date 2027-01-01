@@ -182,6 +182,9 @@ void main() {
     await tester.fling(find.byType(PageView).first, const Offset(-300, 0), 900);
     await tester.pumpAndSettle();
     expect(now(Settings.posterStyle), PosterStyle.over);
+    await tester.tap(find.text('Square'));
+    await tester.pumpAndSettle();
+    expect(now(Settings.posterShape), PosterShape.square);
     await tester.tap(find.bySemanticsLabel(FeatureStyle.ink.label).last);
     await tester.pumpAndSettle();
     expect(now(Settings.featureStyle), FeatureStyle.ink);

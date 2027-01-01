@@ -21,17 +21,39 @@ class CardSettings extends ConsumerWidget {
       PillRow(Settings.posterSize, 'Size', {
         for (final size in PosterSize.values) size: size.label,
       }, icon: Icons.photo_size_select_large_rounded),
+      PillRow(Settings.posterShape, 'Shape', {
+        for (final shape in PosterShape.values) shape: shape.label,
+      }, icon: Icons.crop_portrait_rounded),
+      PillRow(Settings.posterOutline, 'Outline', {
+        for (final outline in PosterOutline.values) outline: outline.label,
+      }, icon: Icons.border_style_rounded),
+      if (ref.setting(Settings.posterStyle) != PosterStyle.bare)
+        PillRow(Settings.posterTitle, 'Title', {
+          for (final title in PosterTitle.values) title: title.label,
+        }, icon: Icons.format_align_center_rounded),
+    ]),
+    SettingsSection('On the posters', [
       const ToggleRow(
         Settings.posterBadges,
-        'Progress',
+        'How far you are',
         icon: Icons.donut_large_rounded,
-        subtitle: 'How far you are, and how much is out',
+        subtitle: 'In numbers, with how much is out',
+      ),
+      const ToggleRow(
+        Settings.posterBars,
+        'A progress bar',
+        icon: Icons.linear_scale_rounded,
       ),
       const ToggleRow(
         Settings.posterHearts,
         'A heart on favourites',
         icon: Icons.favorite_rounded,
       ),
+      if (ref.setting(Settings.posterBadges) ||
+          ref.setting(Settings.posterHearts))
+        PillRow(Settings.badgePlace, 'Numbers and heart', {
+          for (final place in BadgePlace.values) place: place.label,
+        }, icon: Icons.picture_in_picture_rounded),
       const ToggleRow(
         Settings.showCountUp,
         'A button for the next one',

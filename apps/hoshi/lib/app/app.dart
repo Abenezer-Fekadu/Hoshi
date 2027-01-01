@@ -19,6 +19,11 @@ CardStyle cardStyleOf(WidgetRef ref) => ref.watch(
   preferencesProvider.select(
     (p) => CardStyle(
       poster: p.get(Settings.posterStyle),
+      shape: p.get(Settings.posterShape),
+      outline: p.get(Settings.posterOutline),
+      titles: p.get(Settings.posterTitle),
+      badgePlace: p.get(Settings.badgePlace),
+      bars: p.get(Settings.posterBars),
       feature: p.get(Settings.featureStyle),
       solid: p.get(Settings.solid),
       corners: p.get(Settings.corners),

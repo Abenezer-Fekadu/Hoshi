@@ -4,9 +4,7 @@ import 'package:material_ui/material_ui.dart';
 enum PosterStyle {
   below('Below', 'The title stands under the cover'),
   over('On the cover', 'Larger covers with the title at their foot'),
-  bare('Cover only', 'Nothing but covers, as close as they can be'),
-  framed('Framed', 'Cover and title together on a small card'),
-  ink('Ink', 'A drawn outline and a coloured shadow');
+  bare('Cover only', 'Nothing but covers, as close as they can be');
 
   const PosterStyle(this.label, this.description);
 
@@ -14,7 +12,53 @@ enum PosterStyle {
   final String description;
 
   /// Whether the title stands under the cover.
-  bool get hasLabel => this == below || this == framed || this == ink;
+  bool get hasLabel => this == below;
+}
+
+/// How high a cover is.
+enum PosterShape {
+  tall('Tall', 1.5),
+  short('Short', 1.25),
+  square('Square', 1);
+
+  const PosterShape(this.label, this.height);
+
+  final String label;
+
+  /// For its width.
+  final double height;
+}
+
+/// What is drawn around a cover.
+enum PosterOutline {
+  none('None'),
+  thin('Thin'),
+  accent('Accent');
+
+  const PosterOutline(this.label);
+
+  final String label;
+}
+
+/// How a title is aligned with its cover.
+enum PosterTitle {
+  left('Left', TextAlign.start),
+  centre('Centre', TextAlign.center);
+
+  const PosterTitle(this.label, this.align);
+
+  final String label;
+  final TextAlign align;
+}
+
+/// The corner of a cover that has the words on it.
+enum BadgePlace {
+  bottom('Bottom'),
+  top('Top');
+
+  const BadgePlace(this.label);
+
+  final String label;
 }
 
 /// What the large cards on Home and Discover look like.
@@ -85,6 +129,11 @@ enum CardSurface {
 class CardStyle extends ThemeExtension<CardStyle> {
   const CardStyle({
     this.poster = PosterStyle.below,
+    this.shape = PosterShape.tall,
+    this.outline = PosterOutline.none,
+    this.titles = PosterTitle.left,
+    this.badgePlace = BadgePlace.bottom,
+    this.bars = true,
     this.feature = FeatureStyle.beside,
     this.solid = 1,
     this.corners = Corners.round,
@@ -98,6 +147,13 @@ class CardStyle extends ThemeExtension<CardStyle> {
   });
 
   final PosterStyle poster;
+  final PosterShape shape;
+  final PosterOutline outline;
+  final PosterTitle titles;
+  final BadgePlace badgePlace;
+
+  /// The line on a poster that fills as somebody goes on.
+  final bool bars;
   final FeatureStyle feature;
 
   /// Of what floats over a page. Below 1 it is glass.
@@ -134,6 +190,11 @@ class CardStyle extends ThemeExtension<CardStyle> {
     CardSurface? surface,
   }) => CardStyle(
     poster: poster ?? this.poster,
+    shape: shape,
+    outline: outline,
+    titles: titles,
+    badgePlace: badgePlace,
+    bars: bars,
     feature: feature ?? this.feature,
     solid: solid,
     corners: corners ?? this.corners,
@@ -155,6 +216,11 @@ class CardStyle extends ThemeExtension<CardStyle> {
   bool operator ==(Object other) =>
       other is CardStyle &&
       other.poster == poster &&
+      other.shape == shape &&
+      other.outline == outline &&
+      other.titles == titles &&
+      other.badgePlace == badgePlace &&
+      other.bars == bars &&
       other.feature == feature &&
       other.solid == solid &&
       other.corners == corners &&
@@ -169,6 +235,11 @@ class CardStyle extends ThemeExtension<CardStyle> {
   @override
   int get hashCode => Object.hash(
     poster,
+    shape,
+    outline,
+    titles,
+    badgePlace,
+    bars,
     feature,
     solid,
     corners,

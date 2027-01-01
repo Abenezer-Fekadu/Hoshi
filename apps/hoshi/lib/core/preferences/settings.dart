@@ -46,6 +46,27 @@ abstract final class Settings {
     FeatureStyle.beside,
     FeatureStyle.values,
   );
+  static const posterShape = Choice(
+    'card.shape',
+    PosterShape.tall,
+    PosterShape.values,
+  );
+  static const posterOutline = Choice(
+    'card.outline',
+    PosterOutline.none,
+    PosterOutline.values,
+  );
+  static const posterTitle = Choice(
+    'card.title',
+    PosterTitle.left,
+    PosterTitle.values,
+  );
+  static const badgePlace = Choice(
+    'card.badgePlace',
+    BadgePlace.bottom,
+    BadgePlace.values,
+  );
+  static const posterBars = Toggle('card.bars', true);
   static const posterBadges = Toggle('card.badges', true);
   static const posterHearts = Toggle('card.hearts', true);
   static const corners = Choice('card.corners', Corners.round, Corners.values);

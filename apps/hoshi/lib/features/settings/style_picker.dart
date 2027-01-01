@@ -5,8 +5,8 @@ import '../../app/theme.dart';
 import '../../core/haptics.dart';
 import '../../core/widgets/motion.dart';
 
-/// Styles to swipe through or to choose by name, each shown as it will look. The
-/// one in view is the one that is used.
+/// Styles to swipe through, each shown as it will look. The one in view is the
+/// one that is used.
 class StylePicker<T extends Enum> extends StatefulWidget {
   const StylePicker({
     super.key,
@@ -94,7 +94,9 @@ class _StylePickerState<T extends Enum> extends State<StylePicker<T>> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final index = _index;
+    final last = widget.options.length - 1;
     return Column(
       children: [
         SizedBox(
@@ -120,31 +122,69 @@ class _StylePickerState<T extends Enum> extends State<StylePicker<T>> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(gutter, 12, gutter, 0),
-          child: Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 8,
-            runSpacing: 8,
+          padding: const EdgeInsets.fromLTRB(gutter - 8, 8, gutter - 8, 0),
+          child: Row(
             children: [
-              for (final (page, option) in widget.options.indexed)
-                ChoiceChip(
-                  label: Text(widget.label(option)),
-                  showCheckmark: false,
-                  selected: page == index,
-                  onSelected: (_) => _go(page),
+              IconButton(
+                tooltip: 'The style before',
+                onPressed: index == 0 ? null : () => _go(index - 1),
+                icon: const Icon(Icons.chevron_left_rounded),
+              ),
+              Expanded(
+                child: Semantics(
+                  liveRegion: true,
+                  child: Column(
+                    children: [
+                      Text(
+                        widget.label(widget.value),
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      Text(
+                        widget.description(widget.value),
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
+              ),
+              IconButton(
+                tooltip: 'The next style',
+                onPressed: index == last ? null : () => _go(index + 1),
+                icon: const Icon(Icons.chevron_right_rounded),
+              ),
             ],
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(gutter, 4, gutter, 12),
-          child: Text(
-            widget.description(widget.value),
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (final (page, option) in widget.options.indexed)
+              Pressable(
+                label: widget.label(option),
+                selected: page == index,
+                radius: 12,
+                onTap: () => _go(page),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 12,
+                  ),
+                  child: AnimatedContainer(
+                    duration: Motion.of(context, Motion.standard),
+                    curve: Motion.settle,
+                    width: page == index ? 22 : 8,
+                    height: 8,
+                    decoration: ShapeDecoration(
+                      shape: const StadiumBorder(),
+                      color: page == index ? colors.primary : colors.outline,
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
       ],
     );

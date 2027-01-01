@@ -74,169 +74,138 @@ class TitleTile extends StatelessWidget {
     final over = style.poster == PosterStyle.over;
     final hasBadge = badge != null && style.badges;
     final hasHeart = isFavourite && style.hearts;
-    final colors = Theme.of(context).colorScheme;
-    final framed = style.poster == PosterStyle.framed;
-    final ink = style.poster == PosterStyle.ink;
+    final onTop = style.badgePlace == BadgePlace.top;
+    final mark = !hasBadge && !hasHeart
+        ? null
+        : Transform.translate(
+            // Closer to the corner than the text and the bar.
+            offset: const Offset(-2, 0),
+            child: _Badge(
+              hasBadge ? badgeText ?? TextSpan(text: badge) : null,
+              heart: hasHeart,
+            ),
+          );
     return Pressable(
       onTap: onTap,
       onLongPress: onLongPress,
       label: [flight.title, ?badge, if (isFavourite) 'favourite'].join(', '),
       radius: 20,
-      child: _Frame(
-        style.poster,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _Ink(
-              on: ink,
-              child: Stack(
-                children: [
-                  CoverImage(
-                    cover: flight.cover,
-                    title: flight.title,
-                    heroTag: flight.tag,
-                    // The card cuts it at the top.
-                    radius: framed ? 0 : 20,
-                  ),
-                  if (over)
-                    Positioned.fill(
-                      child: ClipRRect(
-                        borderRadius: context.corner(20),
-                        child: const DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              stops: [.4, 1],
-                              colors: [Color(0x000B0D12), Color(0xF20B0D12)],
-                            ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Outline(
+            style.outline,
+            child: Stack(
+              children: [
+                CoverImage(
+                  cover: flight.cover,
+                  title: flight.title,
+                  heroTag: flight.tag,
+                  shape: 1 / style.shape.height,
+                ),
+                if (over)
+                  Positioned.fill(
+                    child: ClipRRect(
+                      borderRadius: context.corner(20),
+                      child: const DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            stops: [.4, 1],
+                            colors: [Color(0x000B0D12), Color(0xF20B0D12)],
                           ),
                         ),
                       ),
                     ),
-                  Positioned(
-                    left: 10,
-                    right: 10,
-                    bottom: 10,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 8,
-                      children: [
-                        if (hasBadge || hasHeart)
-                          Transform.translate(
-                            // Closer to the corner than the text and the bar.
-                            offset: const Offset(-2, 0),
-                            child: _Badge(
-                              hasBadge
-                                  ? badgeText ?? TextSpan(text: badge)
-                                  : null,
-                              heart: hasHeart,
-                            ),
-                          ),
-                        if (over)
-                          Text(
+                  ),
+                if (onTop && mark != null)
+                  PositionedDirectional(
+                    top: 10,
+                    start: 10,
+                    // Beside the button, where there is one.
+                    end: corner == null ? 10 : 48,
+                    child: Align(
+                      alignment: AlignmentDirectional.topStart,
+                      child: mark,
+                    ),
+                  ),
+                Positioned(
+                  left: 10,
+                  right: 10,
+                  bottom: 10,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 8,
+                    children: [
+                      if (!onTop) ?mark,
+                      if (over)
+                        SizedBox(
+                          width: double.infinity,
+                          child: Text(
                             flight.title,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
+                            textAlign: style.titles.align,
                             style: Theme.of(context).textTheme.titleSmall
                                 ?.copyWith(color: Colors.white, height: 1.2),
                           ),
-                        if (progress != null)
-                          PartBar(
-                            done: progress!,
-                            soFar: soFar,
-                            soFarColor: const Color(0xD9FFFFFF),
-                            background: const Color(0xA60B0D12),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (style.poster.hasLabel)
-              Expanded(
-                child: Container(
-                  // In the middle of its strip, whether one line or two.
-                  alignment: framed ? AlignmentDirectional.centerStart : null,
-                  padding: framed
-                      ? const EdgeInsets.symmetric(horizontal: 10)
-                      : EdgeInsets.fromLTRB(4, ink ? 12 : 10, 4, 0),
-                  child: Text(
-                    flight.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: ink ? FontWeight.w800 : null,
-                      color: ink ? colors.onSurface : null,
-                    ),
+                        ),
+                      if (progress != null && style.bars)
+                        PartBar(
+                          done: progress!,
+                          soFar: soFar,
+                          soFarColor: const Color(0xD9FFFFFF),
+                          background: const Color(0xA60B0D12),
+                        ),
+                    ],
                   ),
                 ),
+              ],
+            ),
+          ),
+          if (style.poster.hasLabel)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
+                child: Text(
+                  flight.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: style.titles.align,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }
 }
 
-/// The small card around a poster that has one.
-class _Frame extends StatelessWidget {
-  const _Frame(this.style, {required this.child});
+/// A line around a cover, for those who want one.
+class _Outline extends StatelessWidget {
+  const _Outline(this.outline, {required this.child});
 
-  final PosterStyle style;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => style != PosterStyle.framed
-      ? child
-      : Card(
-          shape: RoundedRectangleBorder(
-            borderRadius: context.corner(20),
-            side: BorderSide(
-              color: Theme.of(context).colorScheme.outlineVariant,
-            ),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: child,
-        );
-}
-
-/// Draws around a cover with a pen, and a hard shadow in the accent colour.
-class _Ink extends StatelessWidget {
-  const _Ink({required this.on, required this.child});
-
-  static const _shadow = 4.0;
-
-  final bool on;
+  final PosterOutline outline;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    if (!on) return child;
+    if (outline == PosterOutline.none) return child;
     final colors = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(right: _shadow, bottom: _shadow),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: context.corner(20),
-          boxShadow: [
-            BoxShadow(
-              color: colors.primary,
-              offset: const Offset(_shadow, _shadow),
-            ),
-          ],
-        ),
-        child: DecoratedBox(
-          position: DecorationPosition.foreground,
-          decoration: BoxDecoration(
-            borderRadius: context.corner(20),
-            border: Border.all(color: colors.onSurface, width: 2.5),
-          ),
-          child: child,
+    final accent = outline == PosterOutline.accent;
+    return DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        borderRadius: context.corner(20),
+        border: Border.all(
+          color: accent ? colors.primary : colors.outline,
+          width: accent ? 2.5 : 1,
         ),
       ),
+      child: child,
     );
   }
 }
@@ -338,7 +307,9 @@ class _TitleGridState extends ConsumerState<TitleGrid> {
             crossAxisCount: columns,
             crossAxisSpacing: gap,
             mainAxisSpacing: bare ? gap : 14,
-            mainAxisExtent: tileWidth * 1.5 + titleTileLabel(context),
+            mainAxisExtent:
+                tileWidth * CardStyle.of(context).shape.height +
+                titleTileLabel(context),
           ),
           itemBuilder: (context, index) {
             final tile = widget.itemBuilder(index);
@@ -365,7 +336,10 @@ class TitleGridSkeleton extends StatelessWidget {
         itemBuilder: (_) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const AspectRatio(aspectRatio: 2 / 3, child: Skeleton()),
+            AspectRatio(
+              aspectRatio: 1 / CardStyle.of(context).shape.height,
+              child: const Skeleton(),
+            ),
             if (CardStyle.of(context).poster.hasLabel) ...const [
               SizedBox(height: 12),
               Skeleton(width: 84, height: 12, radius: 6),
@@ -390,7 +364,8 @@ class TitleShelf extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final width = _tileWidth * ref.setting(Settings.posterSize).scale;
     return SizedBox(
-      height: width * 1.5 + titleTileLabel(context),
+      height:
+          width * CardStyle.of(context).shape.height + titleTileLabel(context),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: gutter),
