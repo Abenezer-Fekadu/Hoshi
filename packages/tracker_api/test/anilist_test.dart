@@ -124,7 +124,7 @@ void main() {
 
     test('finds, lists, changes and removes', () async {
       final shelves = await anilist.shelves(MediaType.anime);
-      expect(shelves.keys, Shelf.values);
+      expect(shelves.keys, Shelf.of(MediaType.anime));
       expect(shelves[Shelf.trending], isNotEmpty);
 
       final found = await anilist.search('copperwing', MediaType.anime, 1);

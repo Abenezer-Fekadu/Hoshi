@@ -86,11 +86,11 @@ class AniList
   @override
   Future<Map<Shelf, List<CatalogMedia>>> shelves(MediaType type) => _client.run(
     shelvesQuery([
-      for (final shelf in Shelf.values) (shelf.name, _filter(shelf, type)),
+      for (final shelf in Shelf.of(type)) (shelf.name, _filter(shelf, type)),
     ]),
     {'type': type.name.toUpperCase()},
     (data) => {
-      for (final shelf in Shelf.values)
+      for (final shelf in Shelf.of(type))
         shelf: parsePage(data[shelf.name]).media,
     },
   );
@@ -373,6 +373,12 @@ class AniList
       Shelf.upcoming => 'status: NOT_YET_RELEASED, sort: [POPULARITY_DESC]',
       Shelf.popular => 'sort: [POPULARITY_DESC]',
       Shelf.best => 'sort: [SCORE_DESC]',
+      // The best ones with few scores are names that nobody knows.
+      Shelf.airing =>
+        'status: RELEASING, popularity_greater: 20000, sort: [SCORE_DESC]',
+      Shelf.series => 'format: TV, sort: [SCORE_DESC]',
+      Shelf.movies => 'format: MOVIE, sort: [SCORE_DESC]',
+      Shelf.korean => 'countryOfOrigin: "KR", sort: [POPULARITY_DESC]',
     };
   }
 

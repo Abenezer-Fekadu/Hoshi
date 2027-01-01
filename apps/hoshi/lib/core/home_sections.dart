@@ -56,6 +56,13 @@ class HomeSection {
     Icons.favorite_rounded,
   );
 
+  /// What there is to find, for an empty Home above all.
+  static const explore = HomeSection._(
+    'explore',
+    'Trending, new and popular',
+    Icons.explore_rounded,
+  );
+
   static const ownPrefix = 'list-';
   static const customPrefix = 'custom-';
 
@@ -103,6 +110,7 @@ final homePartsProvider = Provider<List<HomePart>>((ref) {
     HomeSection.status(ListStatus.paused),
     HomeSection.status(ListStatus.completed),
     HomeSection.status(ListStatus.dropped),
+    HomeSection.explore,
     // Their titles are in the lists above as well, so they begin switched off.
     for (final name in ref.watch(
       customListsProvider(preferences.get(Settings.mediaType)),

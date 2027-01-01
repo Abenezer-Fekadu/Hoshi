@@ -71,11 +71,6 @@ final listKeepersProvider = Provider<List<Tracker>>(
   (ref) => [...ref.watch(trackersProvider), ref.watch(deviceListProvider)],
 );
 
-/// The one to connect first, for somebody without an account.
-final offeredTrackerProvider = Provider<Tracker>(
-  (ref) => ref.watch(trackersProvider).first,
-);
-
 /// The one whose lists are shown: the one the person chose, or else the first
 /// they are signed in to. Others are kept up to date with it. Without an
 /// account it is the list of this device.

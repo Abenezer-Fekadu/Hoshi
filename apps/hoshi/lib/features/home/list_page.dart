@@ -36,6 +36,7 @@ class _ListPageState extends ConsumerState<ListPage> {
     final sections = [
       for (final (:section, shown: _) in ref.watch(homePartsProvider))
         if (section != HomeSection.unfinished &&
+            section != HomeSection.explore &&
             (signedIn || section.status == null))
           (section, titlesOf(ref, section, type, from: 'list')),
     ];

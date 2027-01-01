@@ -326,7 +326,9 @@ class _Arrange extends ConsumerWidget {
               section.label(type),
               style: TextStyle(color: shown ? null : colors.onSurfaceVariant),
             ),
-            subtitle: section.custom != null
+            subtitle: section == HomeSection.explore
+                ? const Text('From AniList and your first extension')
+                : section.custom != null
                 ? const Text('Your list at AniList')
                 : section.list == null
                 ? null

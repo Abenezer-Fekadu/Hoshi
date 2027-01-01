@@ -5,6 +5,7 @@ import 'package:hoshi/app/theme.dart';
 import 'package:hoshi/core/database/database.dart';
 import 'package:hoshi/core/providers.dart';
 import 'package:hoshi/core/tracking/accounts.dart';
+import 'package:hoshi/core/tracking/catalogue_providers.dart';
 import 'package:hoshi/features/home/home_page.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:source_api/source_api.dart' show MediaType;
@@ -21,6 +22,32 @@ ListItem _item(int id, ListStatus status, int progress) => ListItem(
   ),
   ListEntry(id: id, status: status, progress: progress),
 );
+
+class _Catalogue implements Catalogue {
+  CatalogMedia _media(int id) => CatalogMedia(
+    ids: MediaIds(anilist: id),
+    type: MediaType.anime,
+    titles: MediaTitles(english: 'New $id'),
+  );
+
+  @override
+  Future<Map<Shelf, List<CatalogMedia>>> shelves(MediaType type) async => {
+    for (final shelf in Shelf.of(type))
+      shelf: [for (var id = 101; id < 106; id++) _media(id)],
+  };
+
+  @override
+  Future<List<Airing>> airing(
+    DateTime from,
+    DateTime to, {
+    List<int>? only,
+  }) async => [
+    for (final id in [101, 102, 101]) Airing(_media(id), 3, to),
+  ];
+
+  @override
+  Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 void main() {
   late FakeTracker tracker;
@@ -43,6 +70,7 @@ void main() {
           databaseProvider.overrideWithValue(database),
           secretStoreProvider.overrideWithValue(secrets),
           trackersProvider.overrideWithValue([tracker]),
+          catalogueProvider.overrideWithValue(_Catalogue()),
         ],
         child: MaterialApp(
           theme: buildTheme(Brightness.dark, Accent.vermilion),
@@ -65,9 +93,22 @@ void main() {
 
   setUp(() => tracker = FakeTracker());
 
-  testWidgets('invites somebody who is not signed in', (tester) async {
+  testWidgets('has something to find for somebody without an account', (
+    tester,
+  ) async {
     await open(tester, signedIn: false);
-    expect(find.text('Connect Fake'), findsOneWidget);
+    expect(find.textContaining('Connect'), findsNothing);
+    expect(find.text('Trending now'), findsOneWidget);
+    expect(find.text('New 101'), findsWidgets);
+    expect(find.text('New episodes'), findsOneWidget);
+    for (final row in ['Top airing', 'Top series', 'Top movies']) {
+      await tester.scrollUntilVisible(
+        find.text(row),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+    }
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('shows the lists of somebody who is', (tester) async {
@@ -76,7 +117,6 @@ void main() {
       _item(2, ListStatus.planning, 0),
     ];
     await open(tester, signedIn: true);
-    expect(find.text('Connect Fake'), findsNothing);
     expect(find.text('Watching'), findsOneWidget);
     expect(find.text('4 / 12'), findsOneWidget);
     expect(find.text('Planning'), findsOneWidget);

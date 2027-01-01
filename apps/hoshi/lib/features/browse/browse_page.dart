@@ -30,7 +30,13 @@ import 'source_filters.dart';
 
 /// Popular, latest and search, for one source or for all of them at once.
 class BrowsePage extends ConsumerStatefulWidget {
-  const BrowsePage({super.key, this.query, this.sourceId, this.hidden = false});
+  const BrowsePage({
+    super.key,
+    this.query,
+    this.sourceId,
+    this.hidden = false,
+    this.latest = false,
+  });
 
   /// Words to begin with. Empty begins in the search field.
   final String? query;
@@ -41,6 +47,9 @@ class BrowsePage extends ConsumerStatefulWidget {
   /// Whether to begin in the hidden extensions.
   final bool hidden;
 
+  /// Whether to begin with what is new instead of what is popular.
+  final bool latest;
+
   @override
   ConsumerState<BrowsePage> createState() => _BrowsePageState();
 }
@@ -48,7 +57,9 @@ class BrowsePage extends ConsumerStatefulWidget {
 class _BrowsePageState extends ConsumerState<BrowsePage> {
   late final _search = TextEditingController(text: widget.query);
   late var _query = widget.query?.trim() ?? '';
-  var _listing = SourceListing.popular;
+  late var _listing = widget.latest
+      ? SourceListing.latest
+      : SourceListing.popular;
 
   /// Whether this looks in the hidden extensions, and only in them. Not kept:
   /// they are hidden again the next time.
@@ -491,10 +502,16 @@ class _FilterChip extends StatelessWidget {
   );
 }
 
-TitleTile sourceTile(BuildContext context, String sourceId, MediaEntry entry) {
+/// [from] names the list it is in; see [CoverFlight.from].
+TitleTile sourceTile(
+  BuildContext context,
+  String sourceId,
+  MediaEntry entry, {
+  String from = 'browse',
+}) {
   final key = (sourceId: sourceId, entryId: entry.id, type: entry.type);
   final flight = CoverFlight(
-    from: 'browse',
+    from: from,
     id: key,
     title: entry.title,
     cover: entry.cover,

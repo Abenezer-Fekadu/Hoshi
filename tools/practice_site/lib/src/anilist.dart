@@ -395,13 +395,9 @@ class PracticeAniList {
     ];
     if (query.contains('trending:')) {
       return {
-        for (final (i, name) in [
-          'trending',
-          'current',
-          'upcoming',
-          'popular',
-          'best',
-        ].indexed)
+        for (final (i, name) in RegExp(
+          r'(\w+): Page\(',
+        ).allMatches(query).map((match) => match[1]!).indexed)
           name: {
             'media': [
               for (var n = 0; n < 8; n++) media.card(ids[(i * 5 + n) % 12]),

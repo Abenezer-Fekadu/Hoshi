@@ -10,16 +10,29 @@ enum Shelf {
 
   /// Anime of the current season. For manga, whatever is being published.
   current,
+  airing,
   upcoming,
   popular,
-  best;
+  best,
+  series,
+  movies,
+  korean;
+
+  /// Those that make sense for [type], in the order they are shown.
+  static List<Shelf> of(MediaType type) => type == MediaType.anime
+      ? const [trending, current, airing, upcoming, popular, series, movies]
+      : const [trending, current, upcoming, popular, best, korean];
 
   String label(MediaType type) => switch (this) {
     trending => 'Trending now',
     current => type == MediaType.anime ? 'This season' : 'Being published',
+    airing => 'Top airing',
     upcoming => 'Coming up',
     popular => 'All-time favourites',
     best => 'Highest rated',
+    series => 'Top series',
+    movies => 'Top movies',
+    korean => 'Popular from Korea',
   };
 }
 

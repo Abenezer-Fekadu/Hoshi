@@ -9,6 +9,11 @@ GitHub. Write for the people who use the app.
   episodes and chapters counted as you go, scores, dates, notes, statistics and your own calendar. It
   is part of backups, lists can be imported from files, and it can come along when you connect an
   account later.
+- **Home is never empty.** Below your own lists, or in their place while there are none, it has what is
+  trending, new episodes, top airing, coming up, all-time favourites, top series and top movies, and
+  what is latest and popular at the extension you have first. You can move or hide that with the
+  button on Home.
+- **AniList or MyAnimeList:** wherever Hoshi offers to connect an account, you choose between the two.
 - **Settings at a glance.** Every row has an icon, and there are twelve pages in two groups. What
   belongs together is on one page with a switch at the top, such as *Theme*, *Cards*, *Bar*
   and *Movement* under *Appearance*.
@@ -16,7 +21,7 @@ GitHub. Write for the people who use the app.
   them. Explanations wait behind a small ⓘ.
 - **Long lists fold too:** a title with hundreds of episodes or chapters shows them in blocks and opens
   the one where you are. Days in *History* and repositories in *Extensions* fold with a tap.
-- **Cards: swipe through the styles.** Posters have two new ones, *Framed* and *Ink*, and the large
+- **Cards: choose a style by its name, or swipe.** Posters have two new ones, *Framed* and *Ink*, and the large
   cards on Home and Discover have four: *Side by side*, *Scene*, *Glass* and *Ink*.
 - **The bar** in three sizes, as solid or as glassy as you like, with or without its numbers and rings.
 - **Movement:** *All*, *Few* or *None* changes every effect at once. Everything that moves can also

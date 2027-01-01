@@ -117,8 +117,10 @@ abstract final class Routes {
   static const findHidden = '$sources?hidden=yes';
 
   /// Browses the extension [id] alone. Others are a tap away.
-  static String findIn(String id) =>
-      Uri(path: sources, queryParameters: {'in': id}).toString();
+  static String findIn(String id, {bool latest = false}) => Uri(
+    path: sources,
+    queryParameters: {'in': id, if (latest) 'latest': 'yes'},
+  ).toString();
 
   /// Titles in the catalogue, by words and filters.
   static String search({String? genre, bool filters = false}) => Uri(
@@ -460,6 +462,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             query: state.uri.queryParameters['find'],
             hidden: state.uri.queryParameters.containsKey('hidden'),
             sourceId: state.uri.queryParameters['in'],
+            latest: state.uri.queryParameters.containsKey('latest'),
           ),
         ),
       ),

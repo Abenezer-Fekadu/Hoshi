@@ -14,6 +14,7 @@ import '../../core/local/local_source.dart' show localSourceId;
 import '../../core/net/offline.dart';
 import '../../core/preferences/preferences.dart';
 import '../../core/tracking/accounts.dart';
+import '../../core/tracking/catalogue_providers.dart';
 import '../../core/tracking/device_list.dart';
 import '../../core/tracking/my_list.dart';
 import '../../core/tracking/stories.dart';
@@ -24,8 +25,8 @@ import '../../core/widgets/page_header.dart';
 import '../../core/widgets/remote_image.dart';
 import '../../core/widgets/title_tile.dart';
 import '../accounts/account_avatar.dart';
-import '../accounts/sign_in_sheet.dart';
 import '../calendar/calendar_page.dart';
+import '../discover/explore.dart';
 import '../downloads/offline_view.dart';
 import '../lists/section_tabs.dart';
 import '../lists/section_titles.dart';
@@ -101,6 +102,7 @@ class _HomeState extends ConsumerState<_Home> {
       for (final item in kept)
         if (item.title.type == type) item.title.key: item.title,
     }.values.toList();
+    final explores = parts.contains(HomeSection.explore) && !offline;
     final sections = [
       for (final section in parts)
         if (section != HomeSection.unfinished)
@@ -108,10 +110,12 @@ class _HomeState extends ConsumerState<_Home> {
               when titles.count > 0)
             (section, titles),
     ];
+    final shelves = explores ? ref.watch(shelvesProvider(type)).value : null;
     final cover = unfinished.isNotEmpty
         ? unfinished[_focused.clamp(0, unfinished.length - 1)].title.cover
         : all.firstOrNull?.media.cover ??
-              ref.watch(libraryProvider(type)).value?.firstOrNull?.cover;
+              ref.watch(libraryProvider(type)).value?.firstOrNull?.cover ??
+              shelves?[Shelf.trending]?.firstOrNull?.cover;
     final carousel = SliverToBoxAdapter(
       child: unfinished.isEmpty
           ? null
@@ -123,14 +127,20 @@ class _HomeState extends ConsumerState<_Home> {
             ),
     );
     // Before anything else, unless the person moved lists above it.
-    final carouselAt = ref.setting(Settings.homeLayout) == HomeLayout.tabs
-        ? 0
-        : sections
-              .takeWhile(
-                (s) =>
-                    parts.indexOf(s.$1) < parts.indexOf(HomeSection.unfinished),
-              )
-              .length;
+    int before(HomeSection part) => sections
+        .takeWhile((s) => parts.indexOf(s.$1) < parts.indexOf(part))
+        .length;
+    final tabs = ref.setting(Settings.homeLayout) == HomeLayout.tabs;
+    final carouselAt = tabs ? 0 : before(HomeSection.unfinished);
+    final exploreAt = tabs ? sections.length : before(HomeSection.explore);
+    final explore = explores
+        ? exploreSlivers(
+            ref,
+            type,
+            // Large cards once on a page are enough.
+            front: unfinished.isEmpty && exploreAt == 0,
+          )
+        : const <Widget>[];
 
     final arrange = FloatingIconButton(
       icon: Icons.dashboard_customize_rounded,
@@ -144,9 +154,12 @@ class _HomeState extends ConsumerState<_Home> {
         SafeArea(
           bottom: false,
           child: RefreshIndicator(
-            onRefresh: () => (ref..invalidate(storiesProvider))
-                .refresh(myListProvider(type).future)
-                .then<void>((_) {}, onError: (_) {}),
+            onRefresh: () => Future.wait<void>([
+              (ref..invalidate(storiesProvider)).refresh(
+                myListProvider(type).future,
+              ),
+              if (explores) refreshExplore(ref, type),
+            ]).then<void>((_) {}, onError: (_) {}),
             child: CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
@@ -237,20 +250,19 @@ class _HomeState extends ConsumerState<_Home> {
                   )
                 else if (!list.hasValue)
                   const SliverToBoxAdapter(child: _ListSkeleton())
-                else if (all.isEmpty)
-                  SliverToBoxAdapter(
-                    child: onDevice
-                        ? _Welcome(type)
-                        : _emptyList(context, type),
-                  ),
+                else if (all.isEmpty && sections.isEmpty && !explores)
+                  SliverToBoxAdapter(child: _emptyList(context, type)),
                 const SliverToBoxAdapter(child: _Filters()),
-                if (ref.setting(Settings.homeLayout) == HomeLayout.tabs)
-                  ..._tabs(sections)
-                else
+                if (exploreAt == 0) ...explore,
+                if (tabs) ...[
+                  ..._tabs(sections),
+                  if (exploreAt > 0) ...explore,
+                ] else
                   for (final (index, (section, titles))
                       in sections.indexed) ...[
                     ..._shelf(section, titles),
                     if (index + 1 == carouselAt) carousel,
+                    if (index + 1 == exploreAt) ...explore,
                   ],
                 const SliverToBoxAdapter(child: BottomClearance()),
               ],
@@ -349,62 +361,6 @@ class _Filters extends ConsumerWidget {
               onDeleted: () => ref.change(toggle, false).ignore(),
             ),
         ],
-      ),
-    );
-  }
-}
-
-/// For somebody without an account who has nothing on their list yet.
-class _Welcome extends ConsumerWidget {
-  const _Welcome(this.type);
-
-  final MediaType type;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final tracker = ref.watch(offeredTrackerProvider);
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(gutter, 20, gutter, 0),
-      child: Entrance(
-        index: 1,
-        child: Card(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Your ${type.name} list starts here',
-                  style: theme.textTheme.titleLarge,
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Find something you like and add it. Hoshi keeps your list on '
-                  'this device, and you need no account.',
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 18),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [
-                    FilledButton(
-                      onPressed: () => context.go(Routes.discover),
-                      child: Text('Discover ${type.name}'),
-                    ),
-                    OutlinedButton(
-                      onPressed: () => showSignIn(context, tracker),
-                      child: Text('Connect ${tracker.name}'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

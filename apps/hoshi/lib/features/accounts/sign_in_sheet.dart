@@ -12,6 +12,46 @@ import '../../core/widgets/floating_sheet.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/motion.dart';
 
+/// Lets somebody choose where they have an account, and then connects that.
+Future<void> showConnect(BuildContext context) async {
+  final tracker = await showFloatingSheet<Tracker>(
+    context,
+    title: 'Connect an account',
+    subtitle: 'Your list there stays up to date. You can connect both',
+    icon: Icons.person_add_rounded,
+    builder: (_) => const _Choice(),
+  );
+  if (tracker != null && context.mounted) await showSignIn(context, tracker);
+}
+
+class _Choice extends ConsumerWidget {
+  const _Choice();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => ListView(
+    shrinkWrap: true,
+    padding: const EdgeInsets.fromLTRB(8, 0, 8, 20),
+    children: [
+      for (final tracker in ref.watch(trackersProvider))
+        ListTile(
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 6,
+          ),
+          leading: const Icon(Icons.stars_rounded),
+          title: Text(tracker.name),
+          subtitle: Text(
+            tracker is FavouriteKeeper
+                ? 'Lists, favourites, profile and stories'
+                : 'Your anime and manga lists',
+          ),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () => Navigator.pop(context, tracker),
+        ),
+    ],
+  );
+}
+
 /// The app greets the person itself once they are in; see `shell.dart`.
 Future<void> showSignIn(BuildContext context, Tracker tracker) =>
     showFloatingSheet<void>(

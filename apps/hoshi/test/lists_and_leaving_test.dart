@@ -306,7 +306,7 @@ void main() {
     expect(secrets.values, isEmpty);
     expect(find.byType(HomePage).hitTestable(), findsOneWidget);
 
-    final tracker = container.read(offeredTrackerProvider);
+    final tracker = container.read(trackersProvider).single;
     final signIn = container.read(signInReturnProvider.notifier);
     await signIn.begin(tracker);
     // Another service was not asked.

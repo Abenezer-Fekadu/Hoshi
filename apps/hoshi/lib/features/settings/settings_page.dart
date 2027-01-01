@@ -46,10 +46,7 @@ class SettingsPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final main = ref.watch(mainTrackerProvider);
-    final tracker = main is DeviceList
-        ? ref.watch(offeredTrackerProvider)
-        : main;
+    final tracker = ref.watch(mainTrackerProvider);
     var index = 0;
     return PageColumn(
       child: SingleChildScrollView(
@@ -361,7 +358,9 @@ class _AccountCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final account = ref.watch(signInProvider(tracker.id)).value?.account;
+    final account = tracker is DeviceList
+        ? null
+        : ref.watch(signInProvider(tracker.id)).value?.account;
     return Padding(
       padding: const EdgeInsets.fromLTRB(gutter, 4, gutter, 0),
       child: Card(
@@ -373,16 +372,16 @@ class _AccountCard extends ConsumerWidget {
                   child: Icon(Icons.person_rounded),
                 )
               : AccountAvatar(account, size: 48),
-          title: Text(account?.name ?? tracker.name),
+          title: Text(account?.name ?? 'Connect an account'),
           titleTextStyle: Theme.of(context).textTheme.titleMedium,
           subtitle: Text(
             account == null
-                ? 'If you like. Your list is on this device'
+                ? 'AniList or MyAnimeList, if you like'
                 : 'Your profile at ${tracker.name}',
           ),
           trailing: account == null
               ? FilledButton(
-                  onPressed: () => showSignIn(context, tracker),
+                  onPressed: () => showConnect(context),
                   child: const Text('Connect'),
                 )
               : const Icon(Icons.chevron_right_rounded),
