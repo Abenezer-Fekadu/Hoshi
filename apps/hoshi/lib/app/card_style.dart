@@ -4,7 +4,14 @@ import 'package:material_ui/material_ui.dart';
 enum PosterStyle {
   below('Below', 'The title stands under the cover'),
   over('On the cover', 'Larger covers with the title at their foot'),
-  bare('Cover only', 'Nothing but covers, as close as they can be');
+  bare('Cover only', 'Nothing but covers, as close as they can be'),
+  framed('Framed', 'Cover and title together on a small card'),
+  glass('Glass', 'The title on a pane that floats on the cover'),
+  photo('Photo', 'Instant photos, pinned up a little crooked'),
+  ticket('Ticket', 'A cinema ticket with the title on its stub'),
+  spine('Spine', 'Books, with the title along the back'),
+  ink('Ink', 'A drawn outline and a coloured shadow'),
+  manga('Manga', 'A black and white panel, cut at a slant');
 
   const PosterStyle(this.label, this.description);
 
@@ -12,7 +19,16 @@ enum PosterStyle {
   final String description;
 
   /// Whether the title stands under the cover.
-  bool get hasLabel => this == below;
+  bool get hasLabel => switch (this) {
+    below || framed || photo || ticket || ink || manga => true,
+    over || bare || glass || spine => false,
+  };
+
+  /// Whether the title can be on the left or in the middle.
+  bool get canAlign => switch (this) {
+    bare || photo || spine => false,
+    _ => true,
+  };
 }
 
 /// How high a cover is.
@@ -36,6 +52,27 @@ enum PosterOutline {
   accent('Accent');
 
   const PosterOutline(this.label);
+
+  final String label;
+}
+
+/// What a cover throws on the page.
+enum PosterShadow {
+  none('None'),
+  soft('Soft'),
+  accent('Accent');
+
+  const PosterShadow(this.label);
+
+  final String label;
+}
+
+/// What is behind the words on a cover.
+enum BadgeLook {
+  pill('Pill'),
+  plain('Plain');
+
+  const BadgeLook(this.label);
 
   final String label;
 }
@@ -131,6 +168,8 @@ class CardStyle extends ThemeExtension<CardStyle> {
     this.poster = PosterStyle.below,
     this.shape = PosterShape.tall,
     this.outline = PosterOutline.none,
+    this.shadow = PosterShadow.none,
+    this.badgeLook = BadgeLook.pill,
     this.titles = PosterTitle.left,
     this.badgePlace = BadgePlace.bottom,
     this.bars = true,
@@ -149,6 +188,8 @@ class CardStyle extends ThemeExtension<CardStyle> {
   final PosterStyle poster;
   final PosterShape shape;
   final PosterOutline outline;
+  final PosterShadow shadow;
+  final BadgeLook badgeLook;
   final PosterTitle titles;
   final BadgePlace badgePlace;
 
@@ -192,6 +233,8 @@ class CardStyle extends ThemeExtension<CardStyle> {
     poster: poster ?? this.poster,
     shape: shape,
     outline: outline,
+    shadow: shadow,
+    badgeLook: badgeLook,
     titles: titles,
     badgePlace: badgePlace,
     bars: bars,
@@ -218,6 +261,8 @@ class CardStyle extends ThemeExtension<CardStyle> {
       other.poster == poster &&
       other.shape == shape &&
       other.outline == outline &&
+      other.shadow == shadow &&
+      other.badgeLook == badgeLook &&
       other.titles == titles &&
       other.badgePlace == badgePlace &&
       other.bars == bars &&
@@ -237,6 +282,8 @@ class CardStyle extends ThemeExtension<CardStyle> {
     poster,
     shape,
     outline,
+    shadow,
+    badgeLook,
     titles,
     badgePlace,
     bars,

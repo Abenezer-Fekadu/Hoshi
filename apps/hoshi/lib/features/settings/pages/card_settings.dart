@@ -18,16 +18,35 @@ class CardSettings extends ConsumerWidget {
     const SectionTitle('Posters'),
     const PosterStylePicker(),
     SettingsSection(null, [
-      PillRow(Settings.posterSize, 'Size', {
-        for (final size in PosterSize.values) size: size.label,
-      }, icon: Icons.photo_size_select_large_rounded),
-      PillRow(Settings.posterShape, 'Shape', {
-        for (final shape in PosterShape.values) shape: shape.label,
-      }, icon: Icons.crop_portrait_rounded),
-      PillRow(Settings.posterOutline, 'Outline', {
-        for (final outline in PosterOutline.values) outline: outline.label,
-      }, icon: Icons.border_style_rounded),
-      if (ref.setting(Settings.posterStyle) != PosterStyle.bare)
+      PillRow(
+        Settings.posterSize,
+        'Size',
+        {for (final size in PosterSize.values) size: size.label},
+        icon: Icons.photo_size_select_large_rounded,
+        width: 80,
+      ),
+      PillRow(
+        Settings.posterShape,
+        'Shape',
+        {for (final shape in PosterShape.values) shape: shape.label},
+        icon: Icons.crop_portrait_rounded,
+        width: 80,
+      ),
+      PillRow(
+        Settings.posterOutline,
+        'Outline',
+        {for (final outline in PosterOutline.values) outline: outline.label},
+        icon: Icons.border_style_rounded,
+        width: 80,
+      ),
+      PillRow(
+        Settings.posterShadow,
+        'Shadow',
+        {for (final shadow in PosterShadow.values) shadow: shadow.label},
+        icon: Icons.filter_none_rounded,
+        width: 80,
+      ),
+      if (ref.setting(Settings.posterStyle).canAlign)
         PillRow(Settings.posterTitle, 'Title', {
           for (final title in PosterTitle.values) title: title.label,
         }, icon: Icons.format_align_center_rounded),
@@ -50,10 +69,14 @@ class CardSettings extends ConsumerWidget {
         icon: Icons.favorite_rounded,
       ),
       if (ref.setting(Settings.posterBadges) ||
-          ref.setting(Settings.posterHearts))
-        PillRow(Settings.badgePlace, 'Numbers and heart', {
+          ref.setting(Settings.posterHearts)) ...[
+        PillRow(Settings.badgeLook, 'Their look', {
+          for (final look in BadgeLook.values) look: look.label,
+        }, icon: Icons.label_rounded),
+        PillRow(Settings.badgePlace, 'Their place', {
           for (final place in BadgePlace.values) place: place.label,
         }, icon: Icons.picture_in_picture_rounded),
+      ],
       const ToggleRow(
         Settings.showCountUp,
         'A button for the next one',

@@ -56,6 +56,16 @@ abstract final class Settings {
     PosterOutline.none,
     PosterOutline.values,
   );
+  static const posterShadow = Choice(
+    'card.shadow',
+    PosterShadow.none,
+    PosterShadow.values,
+  );
+  static const badgeLook = Choice(
+    'card.badgeLook',
+    BadgeLook.pill,
+    BadgeLook.values,
+  );
   static const posterTitle = Choice(
     'card.title',
     PosterTitle.left,

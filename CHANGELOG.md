@@ -21,10 +21,10 @@ GitHub. Write for the people who use the app.
   them. Explanations wait behind a small ⓘ.
 - **Long lists fold too:** a title with hundreds of episodes or chapters shows them in blocks and opens
   the one where you are. Days in *History* and repositories in *Extensions* fold with a tap.
-- **Posters your way.** Swipe to choose where the title goes, then set the size, the shape of the covers,
-  an outline, where the title and the numbers stand, and whether there is a progress bar. The preview
-  shows it at once. The large cards on Home and Discover have four styles: *Side by side*, *Scene*,
-  *Glass* and *Ink*.
+- **Posters your way.** Swipe through ten styles: *Below*, *On the cover*, *Cover only*, *Framed*, *Glass*,
+  *Photo*, *Ticket*, *Spine*, *Ink* and *Manga*. Then set the size, the shape of the covers, an outline, a shadow,
+  where the title and the numbers stand, and whether there is a progress bar. The preview shows it at
+  once. The large cards on Home and Discover have four styles: *Side by side*, *Scene*, *Glass* and *Ink*.
 - **The bar** in three sizes, as solid or as glassy as you like, with or without its numbers and rings.
 - **Movement:** *All*, *Few* or *None* changes every effect at once. Everything that moves can also
   be calmer or swifter.

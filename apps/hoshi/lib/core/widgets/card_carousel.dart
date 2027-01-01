@@ -273,13 +273,7 @@ class FeatureCard extends StatelessWidget {
       child: ClipPath(
         clipper: const _Slanted(),
         child: ColorFiltered(
-          colorFilter: const ColorFilter.matrix([
-            // Grey, and with more contrast than it had.
-            ...[.3, .84, .11, 0, -20],
-            ...[.3, .84, .11, 0, -20],
-            ...[.3, .84, .11, 0, -20],
-            ...[0, 0, 0, 1, 0],
-          ]),
+          colorFilter: inkGrey,
           child: _picture(context, _plain(context), at: const Alignment(.4, 0)),
         ),
       ),
@@ -360,6 +354,15 @@ class FeatureCard extends StatelessWidget {
     ),
   );
 }
+
+/// Makes a picture look printed in black and white.
+const inkGrey = ColorFilter.matrix([
+  // Grey, and with more contrast than it had.
+  ...[.3, .84, .11, 0, -20],
+  ...[.3, .84, .11, 0, -20],
+  ...[.3, .84, .11, 0, -20],
+  ...[0, 0, 0, 1, 0],
+]);
 
 /// Where the edge of the picture is on a card in ink, from top to bottom.
 (double, double) _slant(Size size) => (size.width * .64, size.width * .5);

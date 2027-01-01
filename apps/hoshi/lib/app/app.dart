@@ -21,6 +21,8 @@ CardStyle cardStyleOf(WidgetRef ref) => ref.watch(
       poster: p.get(Settings.posterStyle),
       shape: p.get(Settings.posterShape),
       outline: p.get(Settings.posterOutline),
+      shadow: p.get(Settings.posterShadow),
+      badgeLook: p.get(Settings.badgeLook),
       titles: p.get(Settings.posterTitle),
       badgePlace: p.get(Settings.badgePlace),
       bars: p.get(Settings.posterBars),

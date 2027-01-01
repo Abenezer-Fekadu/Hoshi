@@ -32,7 +32,8 @@ class CardPreview extends StatelessWidget {
   static double heightIn(BuildContext context) =>
       _widthIn(context) * CardStyle.of(context).shape.height +
       MediaQuery.textScalerOf(context).scale(TitleTile.labelHeight) +
-      4;
+      // For shadows.
+      40;
 
   @override
   Widget build(BuildContext context) {

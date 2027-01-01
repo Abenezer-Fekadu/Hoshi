@@ -42,6 +42,8 @@ void main() {
                   shape: shape,
                   badgePlace: place,
                   outline: PosterOutline.accent,
+                  shadow: PosterShadow.accent,
+                  badgeLook: scale > 1 ? BadgeLook.plain : BadgeLook.pill,
                   titles: PosterTitle.centre,
                   corners: Corners.sharp,
                 ),
@@ -78,7 +80,14 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: '$poster $scale');
         final cover = tester.getSize(find.byType(CoverImage).first);
-        expect(cover.height, closeTo(cover.width * shape.height, .1));
+        final tile = tester.getSize(find.byType(TitleTile).first);
+        expect(
+          cover.height,
+          closeTo(
+            (poster == PosterStyle.spine ? tile : cover).width * shape.height,
+            .1,
+          ),
+        );
         expect(
           find.byIcon(Icons.favorite_rounded),
           findsOneWidget,
