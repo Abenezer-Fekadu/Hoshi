@@ -11,12 +11,12 @@ import '../../core/haptics.dart';
 import '../../core/tracking/title_extras.dart';
 import '../../core/widgets/expandable_text.dart';
 import '../../core/widgets/fact_list.dart';
+import '../../core/widgets/fold.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/remote_image.dart';
 import '../../core/widgets/title_tile.dart';
 import '../people/credit_tile.dart';
 import '../statistics/charts.dart';
-import 'fold.dart';
 import 'media_tile.dart';
 import 'title_extras.dart';
 
@@ -359,9 +359,7 @@ class _TagsState extends State<_Tags> {
     final safe = widget.tags.where((tag) => !tag.isSpoiler).toList();
     final spoilers = widget.tags.where((tag) => tag.isSpoiler).toList();
     final colors = Theme.of(context).colorScheme;
-    return AnimatedSize(
-      duration: Motion.of(context, Motion.standard),
-      curve: Motion.settle,
+    return Resizing(
       alignment: Alignment.topCenter,
       child: Wrap(
         spacing: 8,

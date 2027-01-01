@@ -35,8 +35,8 @@ const questions = <Part>[
     title: 'An episode does not play',
     text:
         'Choose another server in the player, or put the ones that work first '
-        'under Settings, Servers. Some providers block sites: DNS over HTTPS '
-        'on the same page can help. If all of a site is down, use another '
+        'under Settings, Extensions, Servers. Some providers block sites: DNS over HTTPS '
+        'under Settings, Downloads, Connection can help. If all of a site is down, use another '
         'extension from the menu on the page of the title.',
   ),
   (
@@ -99,8 +99,8 @@ const questions = <Part>[
   (
     title: 'Hoshi stutters or needs much power',
     text:
-        'Turn off some of the effects under Settings, Appearance, Movement. '
-        'The glow behind pages asks most of a device.',
+        'Choose Few under Settings, Appearance, Movement. That turns the effects off that '
+        'ask most of a device, above all the glow behind pages.',
   ),
   (
     title: 'I forgot my PIN',

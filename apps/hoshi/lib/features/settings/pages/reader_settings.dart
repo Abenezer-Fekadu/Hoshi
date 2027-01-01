@@ -18,15 +18,21 @@ class ReaderSettingsPage extends StatelessWidget {
   const ReaderSettingsPage({super.key});
 
   @override
-  Widget build(BuildContext context) =>
-      const SettingsScaffold(title: 'Reader', children: [ReaderSettings()]);
+  Widget build(BuildContext context) => SettingsScaffold.parts(
+    title: 'Reader',
+    parts: {
+      for (final part in ReaderPart.values)
+        part.label: [ReaderSettings(part: part)],
+    },
+  );
 }
 
 /// The parts of the settings below.
 enum ReaderPart {
+  layout('Layout'),
   pages('Pages'),
   controls('Controls'),
-  colors('Colours');
+  screen('Screen');
 
   const ReaderPart(this.label);
 
@@ -47,7 +53,7 @@ class ReaderSheet extends StatefulWidget {
 
 class _ReaderSheetState extends State<ReaderSheet> {
   /// Where it was left, until the app closes.
-  static var _last = ReaderPart.pages;
+  static var _last = ReaderPart.layout;
   var _part = _last;
 
   @override
@@ -68,9 +74,7 @@ class _ReaderSheetState extends State<ReaderSheet> {
           ),
         ),
         Flexible(
-          child: AnimatedSize(
-            duration: Motion.of(context, Motion.standard),
-            curve: Motion.settle,
+          child: Resizing(
             alignment: Alignment.topCenter,
             child: SingleChildScrollView(
               // Each begins at its top.
@@ -145,7 +149,7 @@ class LookSettings extends ConsumerWidget {
               ),
             ),
           ),
-        ]),
+        ], icon: Icons.view_carousel_rounded),
         SettingsSection('Direction', [
           PictureChoice(
             options: ReaderDirection.values,
@@ -164,10 +168,11 @@ class LookSettings extends ConsumerWidget {
             ),
             onChanged: (direction) => change(look.having(direction: direction)),
           ),
-        ]),
+        ], icon: Icons.swap_horiz_rounded),
         SettingsSection(null, [
           if (title != null)
             SwitchListTile(
+              secondary: const RowIcon(Icons.bookmark_rounded),
               title: const Text('Only for this title'),
               subtitle: Text(
                 own
@@ -183,6 +188,7 @@ class LookSettings extends ConsumerWidget {
           const ToggleRow(
             Settings.detectWebtoons,
             'Recognise webtoons',
+            icon: Icons.auto_awesome_motion_rounded,
             subtitle: 'What is not from Japan opens as a long strip',
           ),
         ]),
@@ -221,7 +227,7 @@ class ReaderSettings extends ConsumerWidget {
     final taps = tapsTurn(look, ref.watch(preferencesProvider));
     return Column(
       children: [
-        if (part == null || part == ReaderPart.pages) ...[
+        if (part == null || part == ReaderPart.layout) ...[
           LookSettings(title: title, webtoon: webtoon),
           if (paged) ...[
             SettingsSection('Two pages', [
@@ -245,17 +251,23 @@ class ReaderSettings extends ConsumerWidget {
                 const ToggleRow(
                   Settings.coverAlone,
                   'First page by itself',
+                  icon: Icons.looks_one_rounded,
                   subtitle: 'So that drawings across two pages fit together',
                 ),
-            ]),
+            ], icon: Icons.menu_book_rounded),
           ] else
             SettingsSection('Between the pages', [
               if (look.isStrip && look.direction.axis == Axis.vertical) ...[
-                const PercentRow(Settings.stripMargins, 'Free at the sides'),
+                const PercentRow(
+                  Settings.stripMargins,
+                  'Free at the sides',
+                  icon: Icons.padding_rounded,
+                ),
                 PillRow(
                   Settings.stripWidth,
                   'Width on large screens',
                   <double, String>{600: 'Narrow', 820: 'Normal', 1100: 'Wide'},
+                  icon: Icons.width_normal_rounded,
                   width: 76,
                 ),
               ],
@@ -268,83 +280,113 @@ class ReaderSettings extends ConsumerWidget {
                   12: 'Small',
                   32: 'Large',
                 },
+                icon: Icons.space_bar_rounded,
                 width: 66,
               ),
               if (flowing)
                 const ToggleRow(
                   Settings.closeUp,
                   'Close up small pages',
+                  icon: Icons.compress_rounded,
                   subtitle: 'Otherwise each has the screen to itself',
                 ),
             ]),
+        ],
+        if (part == null || part == ReaderPart.pages) ...[
           SettingsSection('Size', [
             if (paged)
-              PillRow(Settings.pageFit, 'Size', {
-                for (final fit in PageFit.values) fit: fit.label,
-              }, width: 96),
+              PillRow(
+                Settings.pageFit,
+                'Size',
+                {for (final fit in PageFit.values) fit: fit.label},
+                icon: Icons.fit_screen_rounded,
+                width: 96,
+              ),
             const ToggleRow(
               Settings.doubleTapZoom,
               'Double tap the middle to zoom',
+              icon: Icons.zoom_in_rounded,
             ),
             if (!paged)
               const ToggleRow(
                 Settings.zoomOut,
                 'Zoom out as well',
+                icon: Icons.zoom_out_rounded,
                 subtitle: 'Shows several pages at once',
               ),
             const ToggleRow(
               Settings.cropBorders,
               'Cut off empty borders',
+              icon: Icons.crop_rounded,
               subtitle: 'Makes the drawings larger',
             ),
             if (paged)
               const ToggleRow(
                 Settings.turnWide,
                 'Turn wide pages',
-                subtitle:
-                    'Puts them on their side, so that they fill the screen',
+                icon: Icons.screen_rotation_alt_rounded,
+                subtitle: 'So that they fill the screen',
               ),
             if (look.isStrip)
-              PillRow(Settings.splitWide, 'Cut wide pages in two', {
-                for (final wish in SplitWide.values) wish: wish.label,
-              }, width: 92),
+              PillRow(
+                Settings.splitWide,
+                'Cut wide pages in two',
+                {for (final wish in SplitWide.values) wish: wish.label},
+                icon: Icons.content_cut_rounded,
+                width: 92,
+              ),
           ], note: 'Two fingers make the pages larger or smaller at any time.'),
           const SettingsSection(
             'Your progress',
-            [PercentRow(Settings.readAt, 'A chapter is read after')],
+            [
+              PercentRow(
+                Settings.readAt,
+                'A chapter is read after',
+                icon: Icons.task_alt_rounded,
+              ),
+            ],
             note: 'Below 100% when chapters end with pages that are no story.',
           ),
           SettingsSection('Going to the next chapter', [
-            PillRow(Settings.loadAhead, 'Pages to load ahead', {
-              for (final count in Settings.loadAhead.options)
-                count: plainNumber(count),
-            }, width: 48),
+            PillRow(
+              Settings.loadAhead,
+              'Pages to load ahead',
+              {
+                for (final count in Settings.loadAhead.options)
+                  count: plainNumber(count),
+              },
+              icon: Icons.downloading_rounded,
+              width: 48,
+            ),
             const ToggleRow(
               Settings.continuous,
               'Read on without a break',
+              icon: Icons.all_inclusive_rounded,
               subtitle: 'The chapters before and after follow by themselves',
             ),
             if (ref.setting(Settings.continuous))
               const ToggleRow(
                 Settings.chapterCards,
                 'Card between chapters',
-                subtitle:
-                    'Without it one begins right after the other, unless a '
-                    'chapter is missing',
+                icon: Icons.splitscreen_rounded,
+                subtitle: 'Otherwise one begins right after the other',
               ),
             if (!ref.setting(Settings.continuous))
               const ToggleRow(
                 Settings.pullForNext,
                 'Pull past the end',
+                icon: Icons.swipe_up_rounded,
                 subtitle: 'Past the beginning for the one before',
               ),
             const ToggleRow(
               Settings.skipFinished,
               'Skip chapters you finished',
+              icon: Icons.done_all_rounded,
             ),
             const ToggleRow(
               Settings.skipDuplicates,
               'Skip duplicates',
+              icon: Icons.filter_none_rounded,
               subtitle: 'Other versions of the same chapter',
             ),
           ]),
@@ -355,14 +397,14 @@ class ReaderSettings extends ConsumerWidget {
               const ToggleRow(
                 Settings.stripTaps,
                 'Tap to move on',
-                subtitle:
-                    'By most of a screen. Otherwise a tap shows the '
-                    'controls',
+                icon: Icons.touch_app_rounded,
+                subtitle: 'Otherwise a tap shows the controls',
               )
             else
               const ToggleRow(
                 Settings.tapToTurn,
                 'Tap to turn pages',
+                icon: Icons.touch_app_rounded,
                 subtitle: 'Otherwise a tap shows the controls',
               ),
             if (taps) ...[
@@ -382,62 +424,48 @@ class ReaderSettings extends ConsumerWidget {
                 onChanged: (zones) => ref.change(Settings.tapZones, zones),
               ),
               if (ref.setting(Settings.tapZones) != TapZones.edges)
-                const ToggleRow(Settings.swapTaps, 'Swap left and right'),
+                const ToggleRow(
+                  Settings.swapTaps,
+                  'Swap left and right',
+                  icon: Icons.swap_horiz_rounded,
+                ),
               if (ref.setting(Settings.tapZones) != TapZones.sides)
-                const ToggleRow(Settings.flipTaps, 'Swap top and bottom'),
+                const ToggleRow(
+                  Settings.flipTaps,
+                  'Swap top and bottom',
+                  icon: Icons.swap_vert_rounded,
+                ),
             ],
             const ToggleRow(
               Settings.tapHint,
               'Show the tap areas',
+              icon: Icons.grid_on_rounded,
               subtitle: 'For a moment when a chapter opens',
             ),
-            PillRow(Settings.holdPage, 'Holding a page', {
-              for (final wish in HoldPage.values) wish: wish.label,
-            }, width: 76),
+            PillRow(
+              Settings.holdPage,
+              'Holding a page',
+              {for (final wish in HoldPage.values) wish: wish.label},
+              icon: Icons.front_hand_rounded,
+              width: 76,
+            ),
           ], note: 'A page that is open can be saved as a picture too.'),
           if (paged)
             SettingsSection('Turning pages', [
               if (look.direction.axis == Axis.horizontal)
-                PillRow(Settings.pageTurn, 'Pages turn like', {
-                  PageTurn.slide: 'Slides',
-                  PageTurn.book: 'A book',
-                }, width: 76),
-              const ToggleRow(Settings.animateTurns, 'Move pages when tapping'),
+                PillRow(
+                  Settings.pageTurn,
+                  'Pages turn like',
+                  {PageTurn.slide: 'Slides', PageTurn.book: 'A book'},
+                  icon: Icons.auto_stories_rounded,
+                  width: 76,
+                ),
+              const ToggleRow(
+                Settings.animateTurns,
+                'Move pages when tapping',
+                icon: Icons.animation_rounded,
+              ),
             ]),
-          SettingsSection('On the screen', [
-            const PercentRow(Settings.barOpacity, 'How solid the controls are'),
-            PillRow(Settings.pageSlider, 'Slider for the pages', {
-              for (final place in PageSlider.values) place: place.label,
-            }, width: 70),
-            const ToggleRow(Settings.pageNumber, 'Show the page number'),
-            const ToggleRow(
-              Settings.sourceName,
-              'Show the extension',
-              subtitle: 'Next to the name of the chapter',
-            ),
-            const ToggleRow(
-              Settings.hideBars,
-              'Begin without controls',
-              subtitle: 'Tap the middle to bring them back',
-            ),
-            if (phone)
-              PillRow(Settings.rotation, 'Rotation', {
-                for (final way in ScreenRotation.values) way: way.label,
-              }, width: 80),
-            if (phone)
-              const ToggleRow(
-                Settings.fullScreen,
-                'Full screen',
-                subtitle: 'Hides the clock together with the controls',
-              ),
-            if (phone)
-              const ToggleRow(
-                Settings.aroundCamera,
-                'Pages around the camera',
-                subtitle: 'Otherwise that edge of the screen stays empty',
-              ),
-            const ToggleRow(Settings.keepAwake, 'Keep the screen on'),
-          ]),
           SettingsSection('Auto scroll', [
             if (!paged)
               PillRow(
@@ -449,22 +477,97 @@ class ReaderSettings extends ConsumerWidget {
                   115: 'Fast',
                   200: 'Faster',
                 }.map((k, v) => MapEntry(k.toDouble(), v)),
+                icon: Icons.speed_rounded,
                 width: 68,
               )
             else
-              PillRow(Settings.turnEvery, 'Seconds for a page', {
-                for (final seconds in const [5.0, 10.0, 20.0, 30.0])
-                  seconds: plainNumber(seconds),
-              }, width: 52),
+              PillRow(
+                Settings.turnEvery,
+                'Seconds for a page',
+                {
+                  for (final seconds in const [5.0, 10.0, 20.0, 30.0])
+                    seconds: plainNumber(seconds),
+                },
+                icon: Icons.timer_rounded,
+                width: 52,
+              ),
           ], note: 'Start it with the button at the top of the reader.'),
           if (Platform.isAndroid)
             SettingsSection('Volume keys', [
-              const ToggleRow(Settings.volumeKeys, 'Turn pages with them'),
+              const ToggleRow(
+                Settings.volumeKeys,
+                'Turn pages with them',
+                icon: Icons.volume_up_rounded,
+              ),
               if (ref.setting(Settings.volumeKeys))
-                const ToggleRow(Settings.swapVolumeKeys, 'Swap up and down'),
+                const ToggleRow(
+                  Settings.swapVolumeKeys,
+                  'Swap up and down',
+                  icon: Icons.swap_vert_rounded,
+                ),
             ]),
         ],
-        if (part == null || part == ReaderPart.colors) const _ColorSettings(),
+        if (part == null || part == ReaderPart.screen) ...[
+          const _ColorSettings(),
+          SettingsSection('On the screen', [
+            const PercentRow(
+              Settings.barOpacity,
+              'How solid the controls are',
+              icon: Icons.blur_on_rounded,
+            ),
+            PillRow(
+              Settings.pageSlider,
+              'Slider for the pages',
+              {for (final place in PageSlider.values) place: place.label},
+              icon: Icons.linear_scale_rounded,
+              width: 70,
+            ),
+            const ToggleRow(
+              Settings.pageNumber,
+              'Show the page number',
+              icon: Icons.tag_rounded,
+            ),
+            const ToggleRow(
+              Settings.sourceName,
+              'Show the extension',
+              icon: Icons.extension_rounded,
+              subtitle: 'Next to the name of the chapter',
+            ),
+            const ToggleRow(
+              Settings.hideBars,
+              'Begin without controls',
+              icon: Icons.visibility_off_rounded,
+              subtitle: 'Tap the middle to bring them back',
+            ),
+            if (phone)
+              PillRow(
+                Settings.rotation,
+                'Rotation',
+                {for (final way in ScreenRotation.values) way: way.label},
+                icon: Icons.screen_rotation_rounded,
+                width: 80,
+              ),
+            if (phone)
+              const ToggleRow(
+                Settings.fullScreen,
+                'Full screen',
+                icon: Icons.fullscreen_rounded,
+                subtitle: 'Hides the clock together with the controls',
+              ),
+            if (phone)
+              const ToggleRow(
+                Settings.aroundCamera,
+                'Pages around the camera',
+                icon: Icons.smartphone_rounded,
+                subtitle: 'Otherwise that edge of the screen stays empty',
+              ),
+            const ToggleRow(
+              Settings.keepAwake,
+              'Keep the screen on',
+              icon: Icons.light_mode_rounded,
+            ),
+          ]),
+        ],
       ],
     );
   }
@@ -495,27 +598,42 @@ class _ColorSettings extends ConsumerWidget {
           _Swatches(
             'Around the pages',
             Settings.paper,
+            icon: Icons.wallpaper_rounded,
             label: (paper) => paper.label,
             colors: (paper) => paper == Paper.auto
                 ? [Paper.black.color, Paper.white.color]
                 : [paper.under(app).color],
           ),
-          const PercentRow(Settings.pageBrightness, 'Brightness'),
+          const PercentRow(
+            Settings.pageBrightness,
+            'Brightness',
+            icon: Icons.brightness_medium_rounded,
+          ),
           _Swatches(
             'Tint',
             Settings.pageTint,
+            icon: Icons.palette_rounded,
             label: (tint) => tint.label,
             colors: (tint) => [tint.color],
           ),
           if (tint != Tint.none)
-            const PercentRow(Settings.tintStrength, 'How strong'),
-          const ToggleRow(Settings.grayscale, 'Without colours'),
+            const PercentRow(
+              Settings.tintStrength,
+              'How strong',
+              icon: Icons.opacity_rounded,
+            ),
+          const ToggleRow(
+            Settings.grayscale,
+            'Without colours',
+            icon: Icons.filter_b_and_w_rounded,
+          ),
           const ToggleRow(
             Settings.inverted,
             'Dark pages',
+            icon: Icons.invert_colors_rounded,
             subtitle: 'White becomes black, and black white',
           ),
-        ]),
+        ], icon: Icons.palette_rounded),
         if (changed)
           Padding(
             padding: const EdgeInsets.only(top: 14),
@@ -539,9 +657,12 @@ class _Swatches<T extends Enum> extends ConsumerWidget {
   const _Swatches(
     this.title,
     this.choice, {
+    required this.icon,
     required this.label,
     required this.colors,
   });
+
+  final IconData icon;
 
   final String title;
   final Choice<T> choice;
@@ -561,7 +682,13 @@ class _Swatches<T extends Enum> extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 12,
         children: [
-          Text(title, style: theme.textTheme.bodyLarge),
+          Row(
+            spacing: 16,
+            children: [
+              RowIcon(icon),
+              Expanded(child: Text(title, style: theme.textTheme.bodyLarge)),
+            ],
+          ),
           Row(
             children: [
               for (final option in choice.options)

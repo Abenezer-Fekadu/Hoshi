@@ -7,6 +7,7 @@ import 'package:source_api/source_api.dart';
 
 import '../../app/card_style.dart';
 import '../local/arriving_files.dart';
+import '../net/data_saver.dart';
 import 'image_store.dart';
 import 'motion.dart';
 
@@ -18,6 +19,10 @@ ImageProvider remoteImageProvider(RemoteFile file) => file.url.isScheme('file')
         headers: file.headers,
         cacheManager: coverStore,
       );
+
+/// Null while data is saved: these are the largest pictures, and a page is
+/// complete without them.
+RemoteFile? wideFile(RemoteFile? file) => Thrift.isOn ? null : file;
 
 /// The same for a page of a chapter.
 ImageProvider pageImageProvider(RemoteFile file) => file.url.isScheme('file')
@@ -67,6 +72,16 @@ class CoverImage extends StatelessWidget {
     );
     final file = cover;
     Widget nothing() => otherwise?.call(placeholder) ?? placeholder;
+    Widget load(Uri url, Widget Function() without) => CachedNetworkImage(
+      imageUrl: '$url',
+      cacheManager: coverStore,
+      httpHeaders: file!.headers,
+      fit: BoxFit.cover,
+      fadeInDuration: Motion.quick,
+      fadeOutDuration: Motion.quick,
+      placeholder: (_, _) => placeholder,
+      errorWidget: (_, _, _) => without(),
+    );
     final image = ClipRRect(
       borderRadius: context.corner(radius),
       child: file == null
@@ -84,16 +99,10 @@ class CoverImage extends StatelessWidget {
                   frame == null ? placeholder : child,
               errorBuilder: (_, _, _) => nothing(),
             )
-          : CachedNetworkImage(
-              imageUrl: '${file.url}',
-              cacheManager: coverStore,
-              httpHeaders: file.headers,
-              fit: BoxFit.cover,
-              fadeInDuration: Motion.quick,
-              fadeOutDuration: Motion.quick,
-              placeholder: (_, _) => placeholder,
-              errorWidget: (_, _, _) => nothing(),
-            ),
+          : switch (Thrift.isOn ? Thrift.lighter(file.url) : null) {
+              null => load(file.url, nothing),
+              final smaller => load(smaller, () => load(file.url, nothing)),
+            },
     );
     return AspectRatio(
       aspectRatio: shape,
@@ -123,7 +132,16 @@ class CoverWash extends StatelessWidget {
             ? const SizedBox.expand()
             : Image(
                 key: ValueKey(file.url),
-                image: ResizeImage(remoteImageProvider(file), width: 12),
+                // The same file as the cover itself.
+                image: ResizeImage(
+                  remoteImageProvider(switch (Thrift.isOn
+                      ? Thrift.lighter(file.url)
+                      : null) {
+                    null => file,
+                    final smaller => RemoteFile(smaller, headers: file.headers),
+                  }),
+                  width: 12,
+                ),
                 width: double.infinity,
                 height: double.infinity,
                 fit: BoxFit.cover,

@@ -4,8 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/haptics.dart';
 import '../core/log/app_log.dart';
+import '../core/net/data_saver.dart';
 import '../core/net/names.dart';
 import '../core/preferences/preferences.dart';
+import '../core/widgets/motion.dart';
 import '../features/privacy/lock_gate.dart';
 import 'card_style.dart';
 import 'mode_bar.dart';
@@ -17,6 +19,8 @@ CardStyle cardStyleOf(WidgetRef ref) => ref.watch(
   preferencesProvider.select(
     (p) => CardStyle(
       poster: p.get(Settings.posterStyle),
+      feature: p.get(Settings.featureStyle),
+      solid: p.get(Settings.solid),
       corners: p.get(Settings.corners),
       surface: p.get(Settings.surface),
       badges: p.get(Settings.posterBadges),
@@ -56,6 +60,8 @@ class HoshiApp extends ConsumerWidget {
     Haptics.strength = ref.setting(Settings.haptics);
     Haptics.onChoices = ref.setting(Settings.hapticChoices);
     Haptics.onPages = ref.setting(Settings.hapticPages);
+    Motion.pace = ref.setting(Settings.pace);
+    ref.watch(savesDataProvider);
     final textSize = ref.setting(Settings.textSize);
     final style = cardStyleOf(ref);
     final (mode, look, accent, black, still) = ref.watch(

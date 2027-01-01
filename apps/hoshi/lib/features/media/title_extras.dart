@@ -12,10 +12,10 @@ import '../../core/format.dart';
 import '../../core/tracking/catalogue_providers.dart';
 import '../../core/tracking/my_list.dart';
 import '../../core/tracking/title_extras.dart';
+import '../../core/widgets/fold.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/remote_image.dart';
-import 'fold.dart';
 import 'media_tile.dart';
 
 /// A card in the place of what could not be had.
@@ -316,9 +316,7 @@ class SongsAndNews extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final page = ref.watch(malTitleProvider(title)).value;
-    return AnimatedSize(
-      duration: Motion.of(context, Motion.standard),
-      curve: Motion.settle,
+    return Resizing(
       alignment: Alignment.topCenter,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -553,7 +551,7 @@ class _Season extends ConsumerWidget {
       before ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
       color: light,
     );
-    final picture = media.banner ?? media.cover;
+    final picture = wideFile(media.banner) ?? media.cover;
     return Pressable(
       label: '$relation: $title',
       onTap: () => context.push(

@@ -5,8 +5,8 @@ import 'package:source_api/source_api.dart' show MediaType;
 
 import '../../../app/router.dart';
 import '../../../core/downloads/download_notifier.dart';
-import '../../../core/downloads/downloads.dart' show knowsMobileData;
 import '../../../core/format.dart';
+import '../../../core/net/data_saver.dart' show knowsMobileData;
 import '../../../core/preferences/preferences.dart';
 import '../../../core/releases/notifications.dart';
 import '../../../core/releases/releases.dart';
@@ -54,19 +54,22 @@ class NotificationSettingsPage extends ConsumerWidget {
         SettingsSection(
           'Tell me about',
           [
-            for (final (type, title, subtitle) in const [
+            for (final (type, icon, title, subtitle) in const [
               (
                 MediaType.anime,
+                Icons.smart_display_rounded,
                 'New episodes',
-                'When they are broadcast, as AniList has it',
+                'When they are broadcast',
               ),
               (
                 MediaType.manga,
+                Icons.menu_book_rounded,
                 'New chapters',
                 'When your extensions have them',
               ),
             ])
               SwitchListTile(
+                secondary: RowIcon(icon),
                 title: Text(title),
                 subtitle: Text(subtitle),
                 value: ref.setting(Settings.notify(type)),
@@ -78,19 +81,20 @@ class NotificationSettingsPage extends ConsumerWidget {
               'For what you are watching and reading on your list. A manga has '
               'to be opened with an extension once, so that Hoshi knows where '
               'to look.',
+          icon: Icons.notifications_active_rounded,
         ),
         SettingsSection(
           'Announcements',
           [
             SwitchListTile(
+              secondary: const RowIcon(Icons.campaign_rounded),
               title: const Text('AniList: titles'),
-              subtitle: const Text(
-                'New seasons and other changes to what is on your list',
-              ),
+              subtitle: const Text('New seasons of what is on your list'),
               value: ref.setting(Settings.notifyTitles),
               onChanged: (on) => change(Settings.notifyTitles, on, wanted: on),
             ),
             SwitchListTile(
+              secondary: const RowIcon(Icons.group_rounded),
               title: const Text('AniList: people'),
               subtitle: const Text('Replies, mentions, likes, followers'),
               value: ref.setting(Settings.notifyPeople),
@@ -98,6 +102,7 @@ class NotificationSettingsPage extends ConsumerWidget {
             ),
             ControlRow(
               title: 'MyAnimeList news',
+              icon: Icons.newspaper_rounded,
               child: PillSwitch(
                 options: {
                   for (final news in NewsChoice.values) news: news.label,
@@ -115,45 +120,52 @@ class NotificationSettingsPage extends ConsumerWidget {
               'AniList needs you to be signed in, and what you see here stays '
               'unread there. MyAnimeList does not let apps read your '
               'notifications, so Hoshi reads its public news instead.',
+          icon: Icons.campaign_rounded,
         ),
         SettingsSection('Downloads', [
           if (DownloadNotifier.showsProgress)
             const ToggleRow(
               Settings.notifyDownloads,
               'Show progress',
-              subtitle: 'One quiet notification while something downloads',
+              icon: Icons.downloading_rounded,
             ),
           const ToggleRow(
             Settings.notifyDownloadsEnd,
             'When they are finished',
-            subtitle: 'Or did not work. Once for all of them',
+            icon: Icons.download_done_rounded,
+            subtitle: 'Or did not work',
           ),
-        ]),
+        ], icon: Icons.download_rounded),
         if (units)
           const SettingsSection('Also for', [
             ToggleRow(
               Settings.notifySaved,
               'Titles saved on this device',
-              subtitle: 'Those with the bookmark, also without an account',
+              icon: Icons.bookmark_rounded,
             ),
             ToggleRow(
               Settings.notifyPlanned,
               'Titles I only plan',
-              subtitle: 'Not begun yet',
+              icon: Icons.event_rounded,
             ),
           ]),
         if (on)
           SettingsSection(
             'Looking for what is new',
             [
-              PillRow(Settings.notifyEvery, 'Every', {
-                3.0: '3 h',
-                6.0: '6 h',
-                12.0: '12 h',
-                24.0: 'Day',
-              }, width: 58),
+              PillRow(
+                Settings.notifyEvery,
+                'Every',
+                {3.0: '3 h', 6.0: '6 h', 12.0: '12 h', 24.0: 'Day'},
+                icon: Icons.schedule_rounded,
+                width: 58,
+              ),
               if (knowsMobileData)
-                const ToggleRow(Settings.notifyWifiOnly, 'Only on Wi-Fi'),
+                const ToggleRow(
+                  Settings.notifyWifiOnly,
+                  'Only on Wi-Fi',
+                  icon: Icons.wifi_rounded,
+                ),
               LinkRow(
                 checking ? 'Looking…' : 'Look now',
                 subtitle: switch (last) {
@@ -164,11 +176,13 @@ class NotificationSettingsPage extends ConsumerWidget {
                     if (failed > 0) ', $failed could not be checked',
                   ].join(),
                 },
+                trailing: null,
                 icon: Icons.refresh_rounded,
                 onTap: checking ? null : () => checkNow(context, ref),
               ),
               LinkRow(
                 'What was found',
+                icon: Icons.inbox_rounded,
                 onTap: () => context.push(Routes.latest),
               ),
             ],

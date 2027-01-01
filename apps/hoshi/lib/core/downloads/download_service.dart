@@ -15,6 +15,7 @@ import '../library_repository.dart';
 import '../preferences/preferences.dart';
 import '../sources/source_providers.dart';
 import '../sources/video_choice.dart';
+import 'brake.dart';
 import 'downloaded_files.dart';
 import 'hls.dart';
 
@@ -60,6 +61,11 @@ class DownloadService {
   final Future<Directory> Function() _root;
   final AppPreferences Function() _preferences;
   final Future<bool> Function() _mayUseNetwork;
+
+  final _brake = Brake();
+
+  /// In bytes a second.
+  double get _limit => _preferences().get(Settings.downloadSpeed) * 1000 * 1000;
 
   final _jobs = <String, _Job>{};
   Future<void>? _filling;
@@ -536,6 +542,8 @@ class DownloadService {
         job.check();
         final bytes = response.bodyBytes;
         if (bytes.isNotEmpty && (text || !_isText(response.headers))) {
+          await _brake.pass(bytes.length, _limit);
+          job.check();
           if (response.statusCode == 206 && range != null) return bytes;
           if (response.statusCode == 200 &&
               (range == null || bytes.length >= range.until)) {
@@ -910,6 +918,7 @@ class DownloadService {
         job.check();
         out.add(bytes);
         have += bytes.length;
+        await _brake.pass(bytes.length, _limit);
         if (sinceWritten.elapsedMilliseconds < 500) continue;
         sinceWritten.reset();
         // Also keeps the download from outrunning a slow disk.

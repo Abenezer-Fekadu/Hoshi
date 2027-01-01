@@ -58,10 +58,12 @@ class _CachePageState extends ConsumerState<CachePage> {
 
   Widget _limit(
     String title,
+    IconData icon,
     NumberSetting setting,
     String Function(double value) label,
   ) => ControlRow(
     title: title,
+    icon: icon,
     child: DropdownButton<double>(
       value: ref.setting(setting),
       underline: const SizedBox.shrink(),
@@ -119,6 +121,10 @@ class _CachePageState extends ConsumerState<CachePage> {
               onClear: () => _clear([kind], '${kind.label} cleared'),
             ),
           ListTile(
+            leading: const RowIcon(
+              Icons.cleaning_services_rounded,
+              danger: true,
+            ),
             title: const Text('Clear all of it'),
             textColor: Theme.of(context).colorScheme.error,
             enabled: all > 0 && _busy.isEmpty,
@@ -140,15 +146,22 @@ class _CachePageState extends ConsumerState<CachePage> {
         SettingsSection(
           'How much may be kept',
           [
-            _limit('Covers', Settings.coverRoom, room),
-            _limit('Pages', Settings.pageRoom, room),
+            _limit('Covers', Icons.image_rounded, Settings.coverRoom, room),
+            _limit(
+              'Pages',
+              Icons.auto_stories_rounded,
+              Settings.pageRoom,
+              room,
+            ),
             _limit(
               'Forget pictures after',
+              Icons.hourglass_bottom_rounded,
               Settings.cacheDays,
               (days) => days == 0 ? 'Never' : '${days.round()} days',
             ),
             _limit(
               'Unpacked chapters',
+              Icons.unarchive_rounded,
               Settings.unpackedChapters,
               (count) =>
                   count == 1 ? 'The last one' : 'The last ${count.round()}',
@@ -161,6 +174,7 @@ class _CachePageState extends ConsumerState<CachePage> {
         SettingsSection('Downloads', [
           LinkRow(
             'Downloads',
+            icon: Icons.download_rounded,
             subtitle: downloads == 0
                 ? 'None. They only go when you delete them'
                 : '${formatBytes(downloads)}, until you delete them',

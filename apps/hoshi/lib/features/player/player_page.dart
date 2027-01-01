@@ -140,6 +140,11 @@ class _PlayerState extends ConsumerState<_Player> {
   @override
   void initState() {
     super.initState();
+    final preferences = ref.read(preferencesProvider);
+    DesktopEngine.usesHardware = preferences.get(Settings.hardwareVideo);
+    DesktopEngine.bufferMegabytes = preferences
+        .get(Settings.videoBuffer)
+        .round();
     _lumen = LumenController(
       config: _config(),
       storage: PlayerStorage(ref.read(databaseProvider)),
@@ -150,7 +155,7 @@ class _PlayerState extends ConsumerState<_Player> {
       subtitleProvider: PublicSubtitles(),
     )..addListener(_noteStatus);
     _lumen.marker.addListener(_skip);
-    final speed = ref.read(preferencesProvider).get(Settings.speed);
+    final speed = preferences.get(Settings.speed);
     if (speed != 1) unawaited(_lumen.setRate(speed));
     unawaited(_lumen.openAll(_playlist.items, index: widget.index));
     // The video does not wait for what its episodes are about.
@@ -211,6 +216,15 @@ class _PlayerState extends ConsumerState<_Player> {
       doubleTapSeek: preferences.get(Settings.doubleTapSeek),
       swipeBrightness: swipe,
       swipeVolume: swipe,
+      hideDelay: Duration(
+        seconds: preferences.get(Settings.hideControls).round(),
+      ),
+      fit: switch (preferences.get(Settings.pictureFit)) {
+        PictureFit.whole => LumenFit.contain,
+        PictureFit.filled => LumenFit.cover,
+      },
+      ambient: preferences.get(Settings.ambient),
+      seekButtonsAtBottom: !preferences.get(Settings.skipInMiddle),
       background: preferences.get(Settings.playInBackground),
       incognito: preferences.isPrivate(widget.open.key.sourceId),
       rememberPosition: false,
@@ -226,6 +240,7 @@ class _PlayerState extends ConsumerState<_Player> {
         fontFamily: 'Manrope',
         cueFont: 'Manrope',
         cueBold: true,
+        cuePosition: preferences.get(Settings.subtitlePlace),
         cueBackground: subtitles == SubtitleStyle.box
             ? const Color(0xB3000000)
             : Colors.transparent,
@@ -502,6 +517,14 @@ class _PlayerState extends ConsumerState<_Player> {
     ];
   }
 
+  void _louder(double by) {
+    final volume = (_lumen.volume.value + by).clamp(0.0, 1.0);
+    _lumen
+      ..setVolume(volume)
+      ..poke();
+    showMessage(context, 'Volume ${(volume * 100).round()}%');
+  }
+
   void _leave() => unawaited(Navigator.of(context).maybePop());
 
   @override
@@ -514,6 +537,10 @@ class _PlayerState extends ConsumerState<_Player> {
             _lumen.seekBy(-step),
         const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
             _lumen.seekBy(step),
+        const SingleActivator(LogicalKeyboardKey.arrowUp): () => _louder(.1),
+        const SingleActivator(LogicalKeyboardKey.arrowDown): () => _louder(-.1),
+        const SingleActivator(LogicalKeyboardKey.keyM): () =>
+            _lumen.setMuted(!_lumen.muted),
         const SingleActivator(LogicalKeyboardKey.keyN): _lumen.next,
         if (DesktopEngine.isNeeded)
           const SingleActivator(LogicalKeyboardKey.keyF): _toggleFullscreen,

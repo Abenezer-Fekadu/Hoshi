@@ -104,7 +104,7 @@ class _TitleScaffoldState extends ConsumerState<TitleScaffold> {
     body: Stack(
       children: [
         PageWash(cover: widget.cover, height: 560),
-        if (widget.banner case final banner?) _Banner(banner),
+        if (wideFile(widget.banner) case final banner?) _Banner(banner),
         widget.replacement ??
             Center(
               child: ConstrainedBox(

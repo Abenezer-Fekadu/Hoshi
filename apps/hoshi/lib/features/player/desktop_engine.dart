@@ -22,6 +22,10 @@ class DesktopEngine extends VideoPlayerPlatform {
     VideoPlayerPlatform.instance = DesktopEngine();
   }
 
+  /// What the person wants of the next video. Set before it opens.
+  static var usesHardware = true;
+  static var bufferMegabytes = 32;
+
   final _sessions = <int, _Session>{};
   var _lastId = 0;
 
@@ -185,7 +189,12 @@ class DesktopEngine extends VideoPlayerPlatform {
 /// One open video, and its news in the form `video_player` expects.
 class _Session {
   _Session(Media media) {
-    video = VideoController(player);
+    video = VideoController(
+      player,
+      configuration: VideoControllerConfiguration(
+        hwdec: DesktopEngine.usesHardware ? null : 'no',
+      ),
+    );
     // It waits for the next frame without asking for one, so in a window where
     // nothing moves it would wait forever.
     WidgetsBinding.instance.scheduleFrame();
@@ -246,7 +255,11 @@ class _Session {
 
   static const _openTimeout = Duration(seconds: 30);
 
-  final player = Player();
+  final player = Player(
+    configuration: PlayerConfiguration(
+      bufferSize: DesktopEngine.bufferMegabytes * 1024 * 1024,
+    ),
+  );
   late final VideoController video;
 
   /// Not a broadcast stream: it holds events until someone listens.

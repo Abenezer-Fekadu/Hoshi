@@ -211,9 +211,7 @@ class _TitleState extends ConsumerState<_Title> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(gutter, 0, gutter, 10),
       child: Card(
-        child: AnimatedSize(
-          duration: Motion.of(context, Motion.standard),
-          curve: Motion.settle,
+        child: Resizing(
           alignment: Alignment.topCenter,
           child: Column(
             children: [

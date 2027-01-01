@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,6 +30,7 @@ import '../history/history_page.dart' show progressLabel;
 import '../settings/settings_widgets.dart' show plainNumber;
 import '../web/web_page.dart';
 import 'unit_actions.dart';
+import 'unit_blocks.dart';
 import 'unit_outline.dart';
 import 'unit_view.dart';
 import 'unit_view_sheet.dart';
@@ -106,6 +109,14 @@ class UnitList extends ConsumerWidget {
       shown = arrange(view);
     }
     final rows = rowsOf(type, shown, view);
+    // Where somebody is: what comes after the last one they finished.
+    final inOrder = view.newestFirst ? shown.reversed.toList() : shown;
+    final last = inOrder.lastIndexWhere(
+      (unit) => isFinished(unit, progress[unit.id], tracked),
+    );
+    final current = inOrder.isEmpty
+        ? null
+        : inOrder[math.min(last + 1, inOrder.length - 1)];
     final gaps = rows.whereType<MissingUnits>().toList();
     void showAll() => view.unfiltered
         .saveFor(titleKey, ref.read(preferencesProvider.notifier))
@@ -296,45 +307,62 @@ class UnitList extends ConsumerWidget {
             ),
           )
         else if (view.layout != UnitLayout.grid)
-          SliverList.builder(
-            itemCount: rows.length,
-            itemBuilder: (context, index) => Entrance(
-              // Keeps its place when the list is turned around or filtered.
-              key: switch (rows[index]) {
-                UnitItem(:final unit) => ValueKey(unit.id),
-                MissingUnits(:final from) => ValueKey('missing $from $index'),
-              },
-              index: index < 10 ? index : 0,
-              child: switch (rows[index]) {
-                UnitItem(:final unit) => _UnitCard(
-                  actionsOf(unit),
-                  kind: kinds.labelOf(unit),
-                  view: view,
-                  note: manga ? EpisodeNote.nothing : notes.of(unit),
-                  cover: details.entry.cover,
-                ),
-                final MissingUnits gap => _Missing(gap.label(type)),
-              },
+          UnitBlocks(
+            key: ValueKey((view.sort, view.newestFirst)),
+            items: rows,
+            size: 50,
+            isCurrent: (row) => row is UnitItem && row.unit == current,
+            label: (rows) => spanOf(type, [
+              for (final row in rows)
+                if (row case UnitItem(:final unit)) unit,
+            ]),
+            sliver: (rows) => SliverList.builder(
+              itemCount: rows.length,
+              itemBuilder: (context, index) => Entrance(
+                // Keeps its place when the list is turned around or filtered.
+                key: switch (rows[index]) {
+                  UnitItem(:final unit) => ValueKey(unit.id),
+                  MissingUnits(:final from) => ValueKey('missing $from $index'),
+                },
+                index: index < 10 ? index : 0,
+                child: switch (rows[index]) {
+                  UnitItem(:final unit) => _UnitCard(
+                    actionsOf(unit),
+                    kind: kinds.labelOf(unit),
+                    view: view,
+                    note: manga ? EpisodeNote.nothing : notes.of(unit),
+                    cover: details.entry.cover,
+                  ),
+                  final MissingUnits gap => _Missing(gap.label(type)),
+                },
+              ),
             ),
           )
         else
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: gutter),
-            sliver: SliverGrid.builder(
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 74,
-                mainAxisExtent: 56,
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
+          UnitBlocks(
+            key: ValueKey((view.sort, view.newestFirst)),
+            items: shown,
+            size: 100,
+            isCurrent: (unit) => unit == current,
+            label: (units) => spanOf(type, units),
+            sliver: (units) => SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: gutter),
+              sliver: SliverGrid.builder(
+                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: 74,
+                  mainAxisExtent: 56,
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                ),
+                itemCount: units.length,
+                itemBuilder: (context, index) {
+                  final unit = units[index];
+                  return _UnitNumber(
+                    actionsOf(unit),
+                    unit.number ?? details.units.indexOf(unit) + 1,
+                  );
+                },
               ),
-              itemCount: shown.length,
-              itemBuilder: (context, index) {
-                final unit = shown[index];
-                return _UnitNumber(
-                  actionsOf(unit),
-                  unit.number ?? units.indexOf(unit) + 1,
-                );
-              },
             ),
           ),
       ],

@@ -2,14 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker_api/tracker_api.dart' show TitleLanguage;
 
-import '../../../app/card_style.dart';
 import '../../../app/theme.dart';
 import '../../../core/preferences/preferences.dart';
 import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/page_header.dart';
 import '../settings_widgets.dart';
-import 'card_preview.dart';
-import 'haptics_section.dart';
+import 'card_settings.dart';
+import 'movement_settings.dart';
+import 'navigation_settings.dart';
 
 class AppearancePage extends ConsumerWidget {
   const AppearancePage({super.key});
@@ -17,168 +17,69 @@ class AppearancePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final chosen = ref.setting(Settings.accent);
-    return SettingsScaffold(
+    return SettingsScaffold.parts(
       title: 'Appearance',
-      children: [
-        const SectionTitle('Theme'),
-        const _Looks(),
-        SettingsSection('Colours', [
-          const PillRow(Settings.theme, 'Mode', {
-            ThemeMode.system: 'System',
-            ThemeMode.light: 'Light',
-            ThemeMode.dark: 'Dark',
-          }, width: 76),
-          const ToggleRow(
-            Settings.pureBlack,
-            'Pure black',
-            subtitle: 'In dark mode. Saves power on OLED screens',
-          ),
-          ControlRow(
-            title: 'Accent colour',
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final accent in Accent.values)
-                  _AccentButton(
-                    accent,
-                    look: ref.setting(Settings.look),
-                    selected: accent == chosen,
-                    onTap: () => ref.change(Settings.accent, accent),
-                  ),
-              ],
-            ),
-          ),
-        ]),
-        const SectionTitle('Cards'),
-        const CardPreview(),
-        SettingsSection(null, [
-          const PosterStyleChoice(),
-          PillRow(Settings.posterSize, 'Size', {
-            for (final size in PosterSize.values) size: size.label,
-          }),
-          PillRow(Settings.corners, 'Corners', {
-            for (final corners in Corners.values) corners: corners.label,
-          }),
-          PillRow(Settings.surface, 'Panels', {
-            for (final surface in CardSurface.values) surface: surface.label,
-          }),
-          const ToggleRow(
-            Settings.posterBadges,
-            'Progress on posters',
-            subtitle: 'How far you are and how much is out',
-          ),
-          const ToggleRow(Settings.posterHearts, 'A heart on favourites'),
-        ]),
-        SettingsSection('Names and text', [
-          PillRow(Settings.textSize, 'Text', {
-            for (final size in Settings.textSize.options)
-              size: '${(size * 100).round()}%',
-          }, width: 60),
-          PillRow(Settings.titleLanguage, 'Names', {
-            for (final language in TitleLanguage.values)
-              language: language.label,
-          }),
-        ]),
-        SettingsSection('Getting around', [
-          PillRow(Settings.startPage, 'Open the app on', {
-            for (final page in StartPage.values) page: page.label,
-          }),
-          const ToggleRow(
-            Settings.dockLabel,
-            'Name in the bar',
-            subtitle: 'Next to the picture of the page you are on',
-          ),
-          const ToggleRow(
-            Settings.dockHides,
-            'Hide the bar while scrolling down',
-          ),
-          const ToggleRow(
-            Settings.dockAgain,
-            'Shortcuts in the bar',
-            subtitle:
-                'Tap the page you are on again: the last title in History, the '
-                'search in Discover and Extensions, anime or manga on Home, '
-                'incognito mode in Settings',
-          ),
-        ]),
-        SettingsSection(
-          'Movement',
-          [
-            const ToggleRow(
-              Settings.reduceMotion,
-              'Less movement',
-              subtitle: 'Pages and buttons change without animation',
+      parts: {
+        'Theme': [
+          const SectionTitle('Theme'),
+          const _Looks(),
+          SettingsSection('Colours', [
+            const PillRow(
+              Settings.theme,
+              'Mode',
+              {
+                ThemeMode.system: 'System',
+                ThemeMode.light: 'Light',
+                ThemeMode.dark: 'Dark',
+              },
+              icon: Icons.brightness_6_rounded,
+              width: 76,
             ),
             const ToggleRow(
-              Settings.glow,
-              'Glow behind pages',
-              subtitle: 'The colours of a cover, blurred',
+              Settings.pureBlack,
+              'Pure black',
+              icon: Icons.contrast_rounded,
+              subtitle: 'In dark mode, saves power on OLED',
             ),
-            if (!ref.setting(Settings.reduceMotion)) ...const [
-              ToggleRow(Settings.flights, 'Covers fly to their page'),
-              ToggleRow(Settings.entrances, 'Posters arrive one by one'),
-              ToggleRow(Settings.drift, 'Pictures drift in large cards'),
-            ],
-          ],
-          note:
-              'These ask most of a device. Turn some off if Hoshi stutters '
-              'or the battery drains too fast.',
-        ),
-        if (canVibrate) const HapticsSection(),
-      ],
+            ControlRow(
+              title: 'Accent colour',
+              icon: Icons.colorize_rounded,
+              child: Wrap(
+                children: [
+                  for (final accent in Accent.values)
+                    _AccentButton(
+                      accent,
+                      look: ref.setting(Settings.look),
+                      selected: accent == chosen,
+                      onTap: () => ref.change(Settings.accent, accent),
+                    ),
+                ],
+              ),
+            ),
+          ]),
+          SettingsSection('Text', [
+            PillRow(
+              Settings.textSize,
+              'Size',
+              {
+                for (final size in Settings.textSize.options)
+                  size: '${(size * 100).round()}%',
+              },
+              icon: Icons.format_size_rounded,
+              width: 60,
+            ),
+            PillRow(Settings.titleLanguage, 'Names of titles', {
+              for (final language in TitleLanguage.values)
+                language: language.label,
+            }, icon: Icons.translate_rounded),
+          ]),
+        ],
+        'Cards': const [CardSettings()],
+        'Bar': const [NavigationSettings()],
+        'Movement': const [MovementSettings()],
+      },
     );
   }
-}
-
-/// Where the name of a title is on its poster.
-class PosterStyleChoice extends ConsumerWidget {
-  const PosterStyleChoice({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) => PictureChoice(
-    options: PosterStyle.values,
-    value: ref.setting(Settings.posterStyle),
-    label: (style) => style.label,
-    description: (style) => style.description,
-    picture: _posterPicture,
-    onChanged: (style) => ref.change(Settings.posterStyle, style),
-  );
-}
-
-/// A poster in outline: where its title is.
-Widget _posterPicture(PosterStyle style, Color color) {
-  Widget line(double width, Color color) => Container(
-    width: width,
-    height: 4,
-    decoration: BoxDecoration(
-      color: color,
-      borderRadius: BorderRadius.circular(2),
-    ),
-  );
-  return SizedBox(
-    height: 50,
-    child: Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      spacing: 5,
-      children: [
-        Expanded(
-          child: AspectRatio(
-            aspectRatio: style == PosterStyle.below ? .84 : .7,
-            child: Container(
-              alignment: Alignment.bottomCenter,
-              padding: const EdgeInsets.only(bottom: 6),
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: .4),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: style == PosterStyle.over ? line(22, color) : null,
-            ),
-          ),
-        ),
-        if (style == PosterStyle.below) line(26, color),
-      ],
-    ),
-  );
 }
 
 /// Every theme as a small picture of the app.
@@ -279,7 +180,8 @@ class _LookCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  Center(
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
                     child: Container(
                       padding: const EdgeInsets.all(4),
                       decoration: ShapeDecoration(

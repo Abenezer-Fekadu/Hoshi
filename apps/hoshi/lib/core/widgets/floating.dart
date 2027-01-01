@@ -14,21 +14,22 @@ class FloatingPanel extends StatelessWidget {
     super.key,
     required this.child,
     this.radius = 34,
-    this.opacity = 1,
+    this.opacity,
   });
 
   final Widget child;
   final double radius;
 
   /// Below 1 it is frosted glass: what lies behind it shines through, but too
-  /// blurred to be in the way of what is on it.
-  final double opacity;
+  /// blurred to be in the way of what is on it. Null for what the person wants.
+  final double? opacity;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final dark = colors.brightness == Brightness.dark;
     final corners = context.corner(radius);
+    final opacity = this.opacity ?? CardStyle.of(context).solid;
     final glass = opacity < 1;
     final surface = BoxDecoration(
       color: colors.surfaceContainerHigh.withValues(alpha: opacity),
@@ -163,18 +164,20 @@ class PillSwitch<T> extends StatelessWidget {
         width: width * options.length,
         child: Stack(
           children: [
-            AnimatedAlign(
-              duration: Motion.of(context, Motion.glide),
-              curve: Motion.spring,
-              alignment: Alignment(last == 0 ? 0 : index / last * 2 - 1, 0),
-              child: Container(
-                width: width,
-                decoration: BoxDecoration(
-                  color: colors.primary,
-                  borderRadius: context.corner(18),
+            // Nothing is chosen when it is a mixture of the options.
+            if (index >= 0)
+              AnimatedAlign(
+                duration: Motion.of(context, Motion.glide),
+                curve: Motion.spring,
+                alignment: Alignment(last == 0 ? 0 : index / last * 2 - 1, 0),
+                child: Container(
+                  width: width,
+                  decoration: BoxDecoration(
+                    color: colors.primary,
+                    borderRadius: context.corner(18),
+                  ),
                 ),
               ),
-            ),
             Row(
               children: [
                 for (final MapEntry(:key, value: label) in options.entries)

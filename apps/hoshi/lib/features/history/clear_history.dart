@@ -93,6 +93,7 @@ class _ClearState extends State<_Clear> {
       children: [
         ControlRow(
           title: 'Of',
+          icon: Icons.category_rounded,
           child: PillSwitch<MediaType?>(
             options: const {
               null: 'All',
@@ -105,6 +106,7 @@ class _ClearState extends State<_Clear> {
         ),
         ControlRow(
           title: 'From the last',
+          icon: Icons.schedule_rounded,
           child: PillSwitch(
             options: {for (final span in _Span.values) span: span.label},
             optionWidth: 58,

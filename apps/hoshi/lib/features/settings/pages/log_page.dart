@@ -19,6 +19,14 @@ class LogPage extends ConsumerStatefulWidget {
 class _LogPageState extends ConsumerState<LogPage> {
   LogLevel? _only;
 
+  /// Since when, for something that has just happened.
+  DateTime? _since;
+
+  Future<void> _clear() async {
+    await AppLog.instance.clear();
+    if (mounted) showMessage(context, 'Log deleted');
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     body: PageColumn(
@@ -27,7 +35,9 @@ class _LogPageState extends ConsumerState<LogPage> {
         builder: (context, _) {
           final entries = [
             for (final entry in AppLog.instance.entries.reversed)
-              if (_only == null || entry.level == _only) entry,
+              if ((_only == null || entry.level == _only) &&
+                  (_since == null || entry.at.isAfter(_since!)))
+                entry,
           ];
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -49,6 +59,11 @@ class _LogPageState extends ConsumerState<LogPage> {
                       label: 'Save to a file',
                       onTap: () => saveLog(context, ref),
                     ),
+                    FloatingIconButton(
+                      icon: Icons.delete_sweep_rounded,
+                      label: 'Delete the log',
+                      onTap: _clear,
+                    ),
                   ],
                 ),
               ),
@@ -56,6 +71,7 @@ class _LogPageState extends ConsumerState<LogPage> {
                 padding: const EdgeInsets.fromLTRB(gutter, 0, gutter, 12),
                 child: Wrap(
                   spacing: 8,
+                  runSpacing: 4,
                   children: [
                     for (final (level, label) in const [
                       (null, 'All'),
@@ -68,6 +84,18 @@ class _LogPageState extends ConsumerState<LogPage> {
                         selected: _only == level,
                         onSelected: (_) => setState(() => _only = level),
                       ),
+                    ChoiceChip(
+                      label: const Text('Last 2 minutes'),
+                      showCheckmark: false,
+                      selected: _since != null,
+                      onSelected: (on) => setState(
+                        () => _since = on
+                            ? DateTime.now().subtract(
+                                const Duration(minutes: 2),
+                              )
+                            : null,
+                      ),
+                    ),
                   ],
                 ),
               ),

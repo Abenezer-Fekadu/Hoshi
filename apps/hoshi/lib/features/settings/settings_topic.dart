@@ -1,69 +1,44 @@
 import 'package:material_ui/material_ui.dart';
 
-/// The pages of the settings, in the order they are listed.
+/// The pages of the settings, in the order they are listed. Their names are in
+/// addresses, so they stay as they are.
 enum SettingsTopic {
   appearance(
     'Appearance',
-    'Theme, cards, movement, vibration',
+    'Theme, cards, bar, movement',
     Icons.palette_rounded,
-  ),
-  library(
-    'Library and lists',
-    'What Home shows, your categories',
-    Icons.collections_bookmark_rounded,
   ),
   player(
     'Player',
-    'Skipping openings and filler, speed, TV',
+    'Skipping, gestures, subtitles, TV',
     Icons.play_circle_rounded,
   ),
-  servers(
-    'Servers',
-    'Where episodes come from, languages, DNS',
-    Icons.dns_rounded,
-  ),
-  reader(
-    'Reader',
-    'Layout, direction, paper, tapping',
-    Icons.menu_book_rounded,
+  reader('Reader', 'Layout, direction, taps, colours', Icons.menu_book_rounded),
+  library(
+    'Library',
+    'Home, categories, files',
+    Icons.collections_bookmark_rounded,
   ),
   extensions(
     'Extensions',
-    'Which to ask first, and what comes next',
+    'Which to ask first, servers',
     Icons.extension_rounded,
   ),
   downloads(
     'Downloads',
-    'Where they are, other apps, quality',
+    'Folder, speed, data saver, offline',
     Icons.download_rounded,
   ),
-  tracking('Tracking', 'Your account and when it is told', Icons.sync_rounded),
+  tracking('Tracking', 'Accounts and your lists', Icons.sync_rounded),
   notifications(
     'Notifications',
-    'Releases, announcements, downloads',
+    'Releases, news, downloads',
     Icons.notifications_rounded,
   ),
-  data(
-    'Data and storage',
-    'Backup, restore, storage, history',
-    Icons.inventory_2_rounded,
-  ),
-  privacy(
-    'Security and privacy',
-    'Incognito mode, app lock, PIN',
-    Icons.shield_rounded,
-  ),
-  permissions(
-    'Permissions',
-    'What Hoshi may do on this device, and why',
-    Icons.verified_user_rounded,
-  ),
-  advanced(
-    'Advanced',
-    'Log, network, looking for problems',
-    Icons.build_rounded,
-  ),
-  about('About', 'Version, questions, privacy, developer', Icons.info_rounded);
+  data('Data', 'Backup, space, history', Icons.inventory_2_rounded),
+  privacy('Privacy', 'Incognito, app lock, permissions', Icons.shield_rounded),
+  advanced('Advanced', 'Log, repairs, reset', Icons.build_rounded),
+  about('About', 'Version, help, shortcuts', Icons.info_rounded);
 
   const SettingsTopic(this.title, this.summary, this.icon);
 

@@ -8,7 +8,7 @@ import '../../core/preferences/preferences.dart';
 import '../../core/widgets/floating.dart';
 import '../../core/widgets/floating_sheet.dart';
 import '../lists/list_picker.dart';
-import '../settings/pages/appearance_page.dart' show PosterStyleChoice;
+import '../settings/pages/card_settings.dart' show PosterStylePicker;
 import '../settings/settings_widgets.dart';
 
 /// What there is to choose about Home.
@@ -118,6 +118,9 @@ class _Titles extends ConsumerWidget {
             ToggleRow(
               toggle,
               label,
+              icon: toggle == Settings.homeOnlyNew
+                  ? Icons.fiber_new_rounded
+                  : Icons.podcasts_rounded,
               subtitle: toggle == Settings.homeOnlyNew
                   ? 'Hides what you are up to date with'
                   : 'Hides what has ended',
@@ -144,7 +147,7 @@ class _Look extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const _Heading('Posters'),
-          const PosterStyleChoice(),
+          const PosterStylePicker(),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Row(
@@ -179,21 +182,38 @@ class _Look extends ConsumerWidget {
           ),
           PillRow(Settings.posterSize, 'Size in rows', {
             for (final size in PosterSize.values) size: size.label,
-          }),
+          }, icon: Icons.photo_size_select_large_rounded),
           const _Heading('On the posters'),
-          const ToggleRow(Settings.posterBadges, 'How far you are'),
-          const ToggleRow(Settings.showCountUp, 'A button for the next one'),
-          const ToggleRow(Settings.posterHearts, 'A heart on favourites'),
+          const ToggleRow(
+            Settings.posterBadges,
+            'How far you are',
+            icon: Icons.donut_large_rounded,
+          ),
+          const ToggleRow(
+            Settings.showCountUp,
+            'A button for the next one',
+            icon: Icons.plus_one_rounded,
+          ),
+          const ToggleRow(
+            Settings.posterHearts,
+            'A heart on favourites',
+            icon: Icons.favorite_rounded,
+          ),
           const _Heading('On Home'),
-          const ToggleRow(Settings.homeCounts, 'How many titles a list has'),
+          const ToggleRow(
+            Settings.homeCounts,
+            'How many titles a list has',
+            icon: Icons.numbers_rounded,
+          ),
           const ToggleRow(
             Settings.showStories,
             'Stories',
+            icon: Icons.amp_stories_rounded,
             subtitle: 'What the people you follow at AniList did lately',
           ),
           const _Note(
             'The posters look like this everywhere in Hoshi. There is more '
-            'under Settings, Appearance.',
+            'under Settings, Appearance, Cards.',
           ),
         ],
       ),
@@ -270,7 +290,7 @@ class _Arrange extends ConsumerWidget {
         children: [
           PillRow(Settings.homeLayout, 'Show lists as', {
             for (final layout in HomeLayout.values) layout: layout.label,
-          }),
+          }, icon: Icons.view_agenda_rounded),
           const Divider(),
         ],
       ),

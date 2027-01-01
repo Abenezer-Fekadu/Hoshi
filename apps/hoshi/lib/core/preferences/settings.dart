@@ -33,12 +33,18 @@ abstract final class Settings {
   static const entrances = Toggle('effects.entrances', true);
   static const flights = Toggle('effects.flights', true);
   static const drift = Toggle('effects.drift', true);
+  static const pace = Choice('effects.pace', Pace.normal, Pace.values);
 
   // Cards
   static const posterStyle = Choice(
     'card.poster',
     PosterStyle.below,
     PosterStyle.values,
+  );
+  static const featureStyle = Choice(
+    'card.feature',
+    FeatureStyle.beside,
+    FeatureStyle.values,
   );
   static const posterBadges = Toggle('card.badges', true);
   static const posterHearts = Toggle('card.hearts', true);
@@ -48,11 +54,19 @@ abstract final class Settings {
     CardSurface.filled,
     CardSurface.values,
   );
+
+  /// How much of a page the bar and the buttons over it hide. Below 1 they are
+  /// glass.
+  static const solid = NumberSetting('card.solid', 1, [.5, .6, .7, .8, .9, 1]);
   static const textSize = NumberSetting('textSize', 1, [.9, 1, 1.1, 1.2, 1.35]);
 
   // Navigation
   static const dockLabel = Toggle('dock.label', true);
   static const dockHides = Toggle('dock.hides', true);
+  static const dockSize = Choice('dock.size', DockSize.normal, DockSize.values);
+
+  /// The numbers and rings on its buttons.
+  static const dockCounts = Toggle('dock.counts', true);
 
   /// Whether the button of the page that is open does something more.
   static const dockAgain = Toggle('dock.again', true);
@@ -144,7 +158,7 @@ abstract final class Settings {
   static const searchFound = Toggle('search.found', true);
 
   /// See `search_memory.dart`.
-  /// The parts of a title's page that are not as they begin, opened or closed.
+  /// The parts of pages that are not as they begin, opened or closed.
   static const foldsChanged = TextSetting('title.folds');
   static const recentSearches = TextSetting('search.recent');
   static const savedSearches = TextSetting('search.saved');
@@ -329,6 +343,31 @@ abstract final class Settings {
     SubtitleStyle.outline,
     SubtitleStyle.values,
   );
+
+  /// How far from the bottom they are, as a part of the height.
+  static const subtitlePlace = NumberSetting('player.subtitlePlace', .05, [
+    ...[.02, .05, .12, .2],
+  ]);
+
+  /// Seconds without a touch after which the controls go away.
+  static const hideControls = NumberSetting('player.hideControls', 3, [
+    ...[2, 3, 5, 10],
+  ]);
+  static const pictureFit = Choice(
+    'player.fit',
+    PictureFit.whole,
+    PictureFit.values,
+  );
+  static const ambient = Toggle('player.ambient', true);
+
+  /// Whether the buttons to skip are in the middle, next to the one to play.
+  static const skipInMiddle = Toggle('player.skipInMiddle', false);
+
+  /// Only for computers, where Hoshi brings the engine that plays.
+  static const hardwareVideo = Toggle('player.hardware', true);
+  static const videoBuffer = NumberSetting('player.buffer', 32, [
+    ...[16, 32, 64, 128],
+  ]);
   static const videoQuality = Choice(
     'player.quality',
     VideoQuality.best,
@@ -497,6 +536,11 @@ abstract final class Settings {
     8,
   ]);
 
+  /// Megabytes a second for all downloads together. 0 is without a limit.
+  static const downloadSpeed = NumberSetting('downloads.speed', 0, [
+    ...[0, .5, 1, 2, 5],
+  ]);
+
   /// How many more to download when an episode or chapter is opened.
   static const downloadAhead = NumberSetting('downloads.ahead', 0, [
     0,
@@ -550,7 +594,8 @@ abstract final class Settings {
   /// When it was checked last, and what came of it.
   static const lastCheck = TextSetting('notify.lastCheck');
 
-  // Offline
+  // The connection
+  static const dataSaver = Choice('dataSaver', DataSaver.off, DataSaver.values);
   static const offline = Toggle('offline', false);
 
   /// Goes offline by itself while there is no connection.
@@ -667,9 +712,32 @@ abstract final class Settings {
       keepLog,
       logRequests,
       performanceOverlay,
+      hardwareVideo,
+      videoBuffer,
     ])
       setting.key,
   };
+}
+
+/// When to load less. See `data_saver.dart`.
+enum DataSaver {
+  off('Off'),
+  mobile('Mobile data'),
+  always('Always');
+
+  const DataSaver(this.label);
+
+  final String label;
+}
+
+/// How a video is put on a screen of another shape.
+enum PictureFit {
+  whole('All of it'),
+  filled('Fill the screen');
+
+  const PictureFit(this.label);
+
+  final String label;
 }
 
 /// How the pages of a chapter follow each other.

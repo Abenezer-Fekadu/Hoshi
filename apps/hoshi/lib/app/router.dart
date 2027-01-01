@@ -51,11 +51,9 @@ import '../features/settings/pages/extension_settings.dart';
 import '../features/settings/pages/library_page.dart';
 import '../features/settings/pages/log_page.dart';
 import '../features/settings/pages/notification_settings.dart';
-import '../features/settings/pages/permissions_page.dart';
 import '../features/settings/pages/player_settings.dart';
 import '../features/settings/pages/privacy_page.dart';
 import '../features/settings/pages/reader_settings.dart';
-import '../features/settings/pages/servers_page.dart';
 import '../features/settings/pages/tracking_page.dart';
 import '../features/settings/settings_page.dart';
 import '../features/settings/settings_topic.dart';
@@ -597,14 +595,12 @@ Widget _settingsPage(SettingsTopic topic) => switch (topic) {
   SettingsTopic.appearance => const AppearancePage(),
   SettingsTopic.library => const LibraryPage(),
   SettingsTopic.player => const PlayerSettingsPage(),
-  SettingsTopic.servers => const ServersPage(),
   SettingsTopic.reader => const ReaderSettingsPage(),
   SettingsTopic.extensions => const ExtensionSettingsPage(),
   SettingsTopic.downloads => const DownloadSettingsPage(),
   SettingsTopic.tracking => const TrackingPage(),
   SettingsTopic.data => const DataPage(),
   SettingsTopic.privacy => const PrivacyPage(),
-  SettingsTopic.permissions => const PermissionsPage(),
   SettingsTopic.notifications => const NotificationSettingsPage(),
   SettingsTopic.advanced => const AdvancedPage(),
   SettingsTopic.about => const AboutPage(),

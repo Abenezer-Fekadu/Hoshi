@@ -143,7 +143,7 @@ site writes it: "2026-04-30", "Apr 30, 2026", "30 April 2026", "3 days ago" and
 write it as "2026-05-04" yourself.
 
 People can switch servers off, put them in an order and keep to some languages
-in **Settings > Servers**. The app knows a server by its `name` and lists it
+in **Settings > Extensions > Servers**. The app knows a server by its `name` and lists it
 there once it was met. `language` is the code of what is spoken or, with
 subtitles, written. Leave it out when the site does not say; such servers are
 always offered.

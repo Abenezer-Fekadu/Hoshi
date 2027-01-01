@@ -80,6 +80,7 @@ class _Versions extends ConsumerWidget {
             const ToggleRow(
               Settings.askQuality,
               'Ask each time',
+              icon: Icons.question_answer_rounded,
               subtitle: 'Otherwise the one in Settings, Downloads is used',
             ),
           ],

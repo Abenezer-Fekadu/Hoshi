@@ -108,18 +108,21 @@ class WordsPage extends StatelessWidget {
         ),
       ),
       SettingsSection('Help without money', [
-        for (final (title, note, address) in const [
+        for (final (icon, title, note, address) in const [
           (
+            Icons.star_rounded,
             'Give it a star',
             'Helps others to find Hoshi at GitHub',
             sourceCode,
           ),
           (
+            Icons.bug_report_rounded,
             'Tell us what is wrong',
             'A good report is worth a lot',
             '$sourceCode/issues',
           ),
           (
+            Icons.extension_rounded,
             'Write an extension',
             'For a site that lets apps use what it has',
             '$sourceCode/blob/main/docs/writing-extensions.md',
@@ -127,8 +130,9 @@ class WordsPage extends StatelessWidget {
         ])
           LinkRow(
             title,
+            icon: icon,
             subtitle: note,
-            icon: Icons.open_in_new_rounded,
+            trailing: Icons.open_in_new_rounded,
             onTap: () => _open(address),
           ),
       ]),
@@ -143,7 +147,8 @@ class WordsPage extends StatelessWidget {
           for (final (:title, :address) in supportLinks)
             LinkRow(
               title,
-              icon: Icons.open_in_new_rounded,
+              icon: Icons.volunteer_activism_rounded,
+              trailing: Icons.open_in_new_rounded,
               onTap: () => _open(address),
             ),
       ]),
@@ -179,27 +184,31 @@ class WordsPage extends StatelessWidget {
       SettingsSection('Get in touch', [
         LinkRow(
           'Profile at GitHub',
+          icon: Icons.person_rounded,
           subtitle: 'Other projects',
-          icon: Icons.open_in_new_rounded,
+          trailing: Icons.open_in_new_rounded,
           onTap: () => open('https://github.com/$developer'),
         ),
         LinkRow(
           'Report a problem or wish for something',
-          icon: Icons.open_in_new_rounded,
+          icon: Icons.bug_report_rounded,
+          trailing: Icons.open_in_new_rounded,
           onTap: () => open('$sourceCode/issues'),
         ),
       ]),
       SettingsSection('Join in', [
         LinkRow(
           'Source code',
+          icon: Icons.code_rounded,
           subtitle: 'All of Hoshi is open',
-          icon: Icons.open_in_new_rounded,
+          trailing: Icons.open_in_new_rounded,
           onTap: () => open(sourceCode),
         ),
         LinkRow(
           'Write an extension',
+          icon: Icons.extension_rounded,
           subtitle: 'How they are made',
-          icon: Icons.open_in_new_rounded,
+          trailing: Icons.open_in_new_rounded,
           onTap: () => open('$sourceCode/blob/main/docs/writing-extensions.md'),
         ),
       ]),

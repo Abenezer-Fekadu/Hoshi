@@ -16,6 +16,7 @@ import '../../core/downloads/download_service.dart' show DownloadService;
 import '../../core/downloads/downloads.dart';
 import '../../core/haptics.dart';
 import '../../core/library_repository.dart';
+import '../../core/net/data_saver.dart';
 import '../../core/preferences/preferences.dart';
 import '../../core/share.dart';
 import '../../core/sources/open_unit.dart';
@@ -565,7 +566,9 @@ class _ReaderState extends ConsumerState<_Reader> {
     }
     ref.watch(autoReadingProvider);
     final crop = ref.setting(Settings.cropBorders);
-    final loadAhead = ref.setting(Settings.loadAhead).round();
+    final loadAhead = ref.watch(savesDataProvider)
+        ? 1
+        : ref.setting(Settings.loadAhead).round();
     final fitWidth = ref.setting(Settings.pageFit) == PageFit.width;
     final volumeForward = ref.setting(Settings.swapVolumeKeys) ? -1 : 1;
     final forward = direction == ReaderDirection.rightToLeft ? -1 : 1;

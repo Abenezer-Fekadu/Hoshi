@@ -41,27 +41,30 @@ class TrackingPage extends ConsumerWidget {
                     'that is further along is never set back.'
               : 'You can connect both. Hoshi then keeps them up to date '
                     'together.',
+          icon: Icons.person_rounded,
         ),
         SettingsSection(
           'Keeping your list up to date',
           [
             ToggleRow(
               Settings.updateLists,
-              'When I finish an episode or chapter',
+              'When I finish something',
+              icon: Icons.sync_rounded,
               subtitle: incognito
                   ? 'Paused while incognito mode is on'
-                  : 'Counts it, and moves the title to the right list',
+                  : 'Counts the episode or chapter',
             ),
             if (ref.setting(Settings.updateLists)) ...[
               const ToggleRow(
                 Settings.askToUpdate,
                 'Ask me for each title first',
-                subtitle: 'Once, after you finish something of it',
+                icon: Icons.question_answer_rounded,
               ),
               if (ref.setting(Settings.askToUpdate))
                 LinkRow(
                   'Forget my answers',
                   subtitle: 'And ask again',
+                  trailing: null,
                   icon: Icons.restart_alt_rounded,
                   onTap: () async {
                     await ref
@@ -75,17 +78,19 @@ class TrackingPage extends ConsumerWidget {
               const ToggleRow(
                 Settings.completeAlone,
                 'Move finished titles to completed',
+                icon: Icons.done_all_rounded,
                 subtitle: 'After the last episode or chapter',
               ),
               const ToggleRow(
                 Settings.rateFinished,
                 'Ask for a score at the end',
-                subtitle: 'Once you leave the player or the reader',
+                icon: Icons.star_rounded,
               ),
               const ToggleRow(
                 Settings.trackZero,
                 'Chapter 0 counts as a start',
-                subtitle: 'Puts the title on your list with nothing read yet',
+                icon: Icons.flag_rounded,
+                subtitle: 'Puts the title on your list',
               ),
             ],
             LinkRow(
@@ -104,7 +109,8 @@ class TrackingPage extends ConsumerWidget {
                     ? '1 title waits to be sent'
                     : '$waiting titles wait to be sent',
                 subtitle: 'Tap to try now',
-                icon: Icons.sync_rounded,
+                trailing: null,
+                icon: Icons.schedule_send_rounded,
                 onTap: () async {
                   await ref.read(progressSyncProvider).send();
                   if (!context.mounted) return;
@@ -133,7 +139,8 @@ class TrackingPage extends ConsumerWidget {
           SettingsSection('Your lists in Hoshi', [
             LinkRow(
               'Lists on Home',
-              subtitle: 'Which ones, in which order, also your own at AniList',
+              icon: Icons.dashboard_customize_rounded,
+              subtitle: 'Which ones, and in which order',
               onTap: () => showArrangeHome(context),
             ),
           ]),
@@ -144,9 +151,9 @@ class TrackingPage extends ConsumerWidget {
             [
               LinkRow(
                 'Open links in Hoshi',
-                subtitle:
-                    'Add anilist.co and myanimelist.net under supported links',
-                icon: Icons.open_in_new_rounded,
+                subtitle: 'From anilist.co and myanimelist.net',
+                icon: Icons.link_rounded,
+                trailing: Icons.open_in_new_rounded,
                 onTap: () => openLinkSettings().catchError((Object _) {
                   if (context.mounted) {
                     showMessage(
@@ -158,7 +165,8 @@ class TrackingPage extends ConsumerWidget {
               ),
             ],
             note:
-                'You can also share a link to a title from your browser and '
+                'Add both addresses under supported links on the page that '
+                'opens. You can also share a link to a title from your browser and '
                 'choose Hoshi, or paste it into the search on Discover.',
           ),
       ],
@@ -177,8 +185,16 @@ void showFinishedAt(BuildContext context) => showFloatingSheet<void>(
     padding: EdgeInsets.fromLTRB(8, 0, 8, 20),
     child: Column(
       children: [
-        PercentRow(Settings.watchedAt, 'An episode after'),
-        PercentRow(Settings.readAt, 'A chapter after'),
+        PercentRow(
+          Settings.watchedAt,
+          'An episode after',
+          icon: Icons.smart_display_rounded,
+        ),
+        PercentRow(
+          Settings.readAt,
+          'A chapter after',
+          icon: Icons.menu_book_rounded,
+        ),
       ],
     ),
   ),
@@ -191,6 +207,7 @@ class _MainTracker extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => ControlRow(
     title: 'Show my lists from',
+    icon: Icons.home_rounded,
     child: PillSwitch(
       options: {
         for (final tracker in ref.watch(connectedTrackersProvider))

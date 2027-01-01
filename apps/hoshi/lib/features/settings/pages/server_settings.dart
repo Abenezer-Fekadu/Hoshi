@@ -7,13 +7,12 @@ import '../../../core/sources/extension_service.dart';
 import '../../../core/sources/source_providers.dart';
 import '../../../core/sources/video_choice.dart';
 import '../../../core/widgets/floating_sheet.dart';
-import '../../about/help.dart';
 import '../server_order.dart';
 import '../settings_widgets.dart';
 
 /// Which servers episodes come from, for all extensions.
-class ServersPage extends ConsumerWidget {
-  const ServersPage({super.key});
+class ServerSettings extends ConsumerWidget {
+  const ServerSettings({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -23,76 +22,56 @@ class ServersPage extends ConsumerWidget {
       for (final server in known)
         if (server.on) server.name,
     ];
-    final lookup = ref.setting(Settings.nameLookup);
-    return SettingsScaffold(
-      title: 'Servers',
-      help: HelpTopic.servers,
-      children: [
-        SettingsSection(
-          'Servers',
-          [
-            LinkRow(
-              'Enabled servers',
-              subtitle: known.isEmpty
-                  ? 'None met yet'
-                  : on.length == known.length
-                  ? 'All ${known.length}'
-                  : '${on.length} of ${known.length}',
-              onTap: () => _arrange(context),
+    return SettingsPart([
+      SettingsSection(
+        'Servers',
+        [
+          LinkRow(
+            'Enabled',
+            icon: Icons.dns_rounded,
+            subtitle: known.isEmpty
+                ? 'None met yet'
+                : on.length == known.length
+                ? 'All ${known.length}'
+                : '${on.length} of ${known.length}',
+            onTap: () => _arrange(context),
+          ),
+          LinkRow(
+            'Order',
+            icon: Icons.format_list_numbered_rounded,
+            subtitle: on.isEmpty
+                ? 'As each site lists them'
+                : '${on.take(4).join(', ')}${on.length > 4 ? '…' : ''}',
+            onTap: () => _arrange(context),
+          ),
+          const PillRow(
+            Settings.audio,
+            'Look first for',
+            {VideoAudio.sub: 'Subtitled', VideoAudio.dub: 'Dubbed'},
+            icon: Icons.record_voice_over_rounded,
+            width: 96,
+          ),
+          LinkRow(
+            'Languages',
+            icon: Icons.translate_rounded,
+            subtitle: languages.isEmpty
+                ? 'All languages'
+                : languages.map(languageName).join(', '),
+            onTap: () => showFloatingSheet<void>(
+              context,
+              title: 'Languages',
+              subtitle: 'Servers that do not say theirs are always kept',
+              icon: Icons.translate_rounded,
+              builder: (_) => const _Languages(),
             ),
-            LinkRow(
-              'Order to try them in',
-              subtitle: on.isEmpty
-                  ? 'As each site lists them'
-                  : '${on.take(4).join(', ')}${on.length > 4 ? '…' : ''}',
-              onTap: () => _arrange(context),
-            ),
-            const PillRow(Settings.audio, 'Look first for', {
-              VideoAudio.sub: 'Subtitled',
-              VideoAudio.dub: 'Dubbed',
-            }, width: 96),
-            LinkRow(
-              'Languages',
-              subtitle: languages.isEmpty
-                  ? 'All languages'
-                  : languages.map(languageName).join(', '),
-              onTap: () => showFloatingSheet<void>(
-                context,
-                title: 'Languages',
-                subtitle: 'Servers that do not say theirs are always kept',
-                icon: Icons.translate_rounded,
-                builder: (_) => const _Languages(),
-              ),
-            ),
-          ],
-          note:
-              'A server appears here once an episode offered it. One that is '
-              'switched off is never tried, neither for playing nor for '
-              'downloads. When one does not answer, the next one is tried.',
-        ),
-        SettingsSection(
-          'Network',
-          [
-            LinkRow(
-              'DNS over HTTPS',
-              subtitle: lookup.label,
-              onTap: () => showFloatingSheet<void>(
-                context,
-                title: 'DNS over HTTPS',
-                subtitle: 'Who tells Hoshi where a site is',
-                icon: Icons.travel_explore_rounded,
-                builder: (_) => const _Lookup(),
-              ),
-            ),
-          ],
-          note:
-              'Helps when your provider does not let you find a site. It is '
-              'used for extensions, pages, covers and downloads. The video '
-              'player makes its own connections and does not use it. '
-              'Cloudflare, Google or Quad9 then see which sites are asked for.',
-        ),
-      ],
-    );
+          ),
+        ],
+        note:
+            'A server appears here once an episode offered it. One that is '
+            'switched off is never tried, neither for playing nor for '
+            'downloads. When one does not answer, the next one is tried.',
+      ),
+    ]);
   }
 
   void _arrange(BuildContext context) => showFloatingSheet<void>(
@@ -188,36 +167,6 @@ class _Languages extends ConsumerWidget {
             ),
         ],
       ),
-    );
-  }
-}
-
-class _Lookup extends ConsumerWidget {
-  const _Lookup();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final chosen = ref.setting(Settings.nameLookup);
-    final colors = Theme.of(context).colorScheme;
-    return ListView(
-      shrinkWrap: true,
-      padding: const EdgeInsets.only(bottom: 16),
-      children: [
-        for (final option in NameLookup.values)
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-            title: Text(option.label),
-            subtitle: Text(option.note),
-            selected: option == chosen,
-            trailing: option == chosen
-                ? Icon(Icons.check_rounded, color: colors.primary)
-                : null,
-            onTap: () {
-              ref.change(Settings.nameLookup, option).ignore();
-              Navigator.pop(context);
-            },
-          ),
-      ],
     );
   }
 }

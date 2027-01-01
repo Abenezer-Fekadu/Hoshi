@@ -1,5 +1,6 @@
 import 'package:source_api/source_api.dart';
 
+import '../net/data_saver.dart';
 import '../preferences/preferences.dart';
 
 /// A server by its name, and whether it is used.
@@ -68,7 +69,7 @@ class ServerChoice {
     if (on.isEmpty && servers.isNotEmpty) {
       throw const SourceException(
         'All servers of this episode are switched off. Switch one on in '
-        'Settings, Servers, or in the settings of the extension.',
+        'Settings, Extensions, Servers, or in the settings of the extension.',
       );
     }
     if (languages.isEmpty) return on;
@@ -98,11 +99,15 @@ String writeServers(List<KnownServer> servers) => [
 ].join('\n');
 
 /// The quality to begin with, for one extension.
-VideoQuality qualityFor(AppPreferences preferences, String extension) =>
-    VideoQuality.values.asNameMap()[preferences.get(
-      Settings.qualityOf(extension),
-    )] ??
-    preferences.get(Settings.videoQuality);
+VideoQuality qualityFor(AppPreferences preferences, String extension) {
+  final wish =
+      VideoQuality.values.asNameMap()[preferences.get(
+        Settings.qualityOf(extension),
+      )] ??
+      preferences.get(Settings.videoQuality);
+  // A better one can still be chosen in the player.
+  return Thrift.isOn && (wish.height ?? 9999) > 480 ? VideoQuality.p480 : wish;
+}
 
 /// Whether to look for subtitles or a dub first, for one extension.
 VideoAudio audioFor(AppPreferences preferences, String extension) =>

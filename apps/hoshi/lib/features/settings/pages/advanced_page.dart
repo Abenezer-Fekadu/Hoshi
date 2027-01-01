@@ -37,56 +37,47 @@ class AdvancedPage extends ConsumerWidget {
             const ToggleRow(
               Settings.keepLog,
               'Keep a log',
-              subtitle:
-                  'Writes to a file what goes wrong, so that it is still '
-                  'there after a crash',
+              icon: Icons.edit_note_rounded,
+              subtitle: 'In a file that survives a crash',
             ),
             const ToggleRow(
               Settings.logRequests,
               'Include requests',
-              subtitle: 'Which addresses were asked, and how they answered',
+              icon: Icons.http_rounded,
+              subtitle: 'Which addresses were asked',
             ),
             LinkRow(
               'Show the log',
-              subtitle: ref.setting(Settings.keepLog)
-                  ? 'Up to 2 MB, the oldest goes first'
-                  : 'Since Hoshi was opened',
-              onTap: () => context.push(Routes.log),
-            ),
-            LinkRow(
-              'Save to a file',
-              subtitle: 'To send it to somebody who can help',
-              icon: Icons.ios_share_rounded,
-              onTap: () => saveLog(context, ref),
-            ),
-            LinkRow(
-              'Delete the log',
-              subtitle: size == 0 ? null : formatBytes(size),
-              icon: null,
+              icon: Icons.receipt_long_rounded,
+              subtitle: [
+                'Copy, save or delete it there',
+                if (size > 0) formatBytes(size),
+              ].join(', '),
               onTap: () async {
-                await AppLog.instance.clear();
+                await context.push(Routes.log);
                 ref.invalidate(_logSizeProvider);
-                if (context.mounted) showMessage(context, 'Log deleted');
               },
             ),
           ],
+          noteShows: true,
           note:
               'It stays on this device until you save it somewhere yourself. '
               'Sign-ins are left out. Names of titles and sites can be in it, '
               'so look through it before you give it away.',
         ),
-        const SettingsSection('Drawing', [
+        const SettingsSection('Looking for problems', [
           ToggleRow(
             Settings.performanceOverlay,
             'Show frame times',
-            subtitle:
-                'Two graphs on top of the app. High bars mean it stutters',
+            icon: Icons.bar_chart_rounded,
+            subtitle: 'High bars mean that it stutters',
           ),
         ]),
         SettingsSection('When something is stuck', [
           LinkRow(
             'Restart extensions',
             subtitle: 'They forget what they had loaded',
+            trailing: null,
             icon: Icons.restart_alt_rounded,
             onTap: () {
               ref
@@ -98,16 +89,19 @@ class AdvancedPage extends ConsumerWidget {
           LinkRow(
             'Tidy the database',
             subtitle: 'Checks it and gives back unused space',
+            trailing: null,
             icon: Icons.cleaning_services_rounded,
             onTap: () => _tidy(context, ref),
           ),
           LinkRow(
             'Reset all settings',
             subtitle: 'Your lists, history and extensions stay',
-            icon: null,
+            trailing: null,
+            danger: true,
+            icon: Icons.settings_backup_restore_rounded,
             onTap: () => _reset(context, ref),
           ),
-        ]),
+        ], icon: Icons.healing_rounded),
       ],
     );
   }

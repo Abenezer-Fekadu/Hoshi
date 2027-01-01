@@ -18,10 +18,11 @@ class HapticsSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final strength = ref.setting(Settings.haptics);
     return SettingsSection(
-      'Touch',
+      'Vibration',
       [
         ControlRow(
-          title: 'Vibration',
+          title: 'Strength',
+          icon: Icons.vibration_rounded,
           child: PillSwitch(
             options: {
               for (final strength in HapticStrength.values)
@@ -41,9 +42,14 @@ class HapticsSection extends ConsumerWidget {
           ToggleRow(
             Settings.hapticChoices,
             'With choices',
+            icon: Icons.toggle_on_rounded,
             subtitle: 'The bar at the bottom, switches and lists',
           ),
-          ToggleRow(Settings.hapticPages, 'With every page you turn'),
+          ToggleRow(
+            Settings.hapticPages,
+            'With every page you turn',
+            icon: Icons.auto_stories_rounded,
+          ),
         ],
       ],
       note: strength == HapticStrength.off

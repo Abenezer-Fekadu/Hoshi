@@ -6,9 +6,15 @@ import '../haptics.dart';
 /// Timings and curves shared by the whole app, so that it moves as one.
 /// Everything is quick to answer and slow only to settle.
 abstract final class Motion {
-  static const quick = Duration(milliseconds: 140);
-  static const standard = Duration(milliseconds: 260);
-  static const glide = Duration(milliseconds: 340);
+  /// How the person wants it. Set by the app, for everything at once.
+  static var pace = Pace.normal;
+
+  static Duration get quick => _at(140);
+  static Duration get standard => _at(260);
+  static Duration get glide => _at(340);
+
+  static Duration _at(int milliseconds) =>
+      Duration(milliseconds: (milliseconds * pace.factor).round());
 
   static const settle = Curves.easeOutCubic;
 
@@ -135,7 +141,7 @@ class Entrance extends StatelessWidget {
         !CardStyle.of(context).entrances) {
       return child;
     }
-    final wait = index.clamp(0, 10) * _step;
+    final wait = (index.clamp(0, 10) * _step * Motion.pace.factor).round();
     final total = wait + Motion.glide.inMilliseconds;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
@@ -216,4 +222,27 @@ class _SkeletonState extends State<Skeleton>
       ),
     ),
   );
+}
+
+/// Grows and shrinks with what is in it.
+class Resizing extends StatelessWidget {
+  const Resizing({super.key, this.alignment = Alignment.center, this.child});
+
+  final AlignmentGeometry alignment;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = Motion.of(context, Motion.standard);
+    // Without any time, AnimatedSize would end before it has begun, which
+    // Flutter does not allow in the middle of a layout.
+    return duration == Duration.zero
+        ? child ?? const SizedBox.shrink()
+        : AnimatedSize(
+            duration: duration,
+            curve: Motion.settle,
+            alignment: alignment,
+            child: child,
+          );
+  }
 }

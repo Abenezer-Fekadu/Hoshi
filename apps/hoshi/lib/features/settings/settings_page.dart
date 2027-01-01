@@ -25,22 +25,22 @@ class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
 
   static const _groups = {
-    'The app': [SettingsTopic.appearance, SettingsTopic.library],
-    'Watching and reading': [
+    'Watch and read': [
+      SettingsTopic.appearance,
       SettingsTopic.player,
-      SettingsTopic.servers,
       SettingsTopic.reader,
+      SettingsTopic.library,
       SettingsTopic.extensions,
       SettingsTopic.downloads,
+    ],
+    'You and Hoshi': [
       SettingsTopic.tracking,
       SettingsTopic.notifications,
-    ],
-    'Yours': [
       SettingsTopic.data,
       SettingsTopic.privacy,
-      SettingsTopic.permissions,
+      SettingsTopic.advanced,
+      SettingsTopic.about,
     ],
-    'Hoshi': [SettingsTopic.advanced, SettingsTopic.about],
   };
 
   @override
@@ -122,7 +122,7 @@ class _TopicRow extends ConsumerWidget {
     final busy = topic == SettingsTopic.downloads && all.busy;
     return ListTile(
       tileColor: news == null ? null : colors.primary.withValues(alpha: .1),
-      contentPadding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
+      contentPadding: const EdgeInsets.fromLTRB(14, 2, 14, 2),
       leading: Container(
         width: 44,
         height: 44,

@@ -13,6 +13,7 @@ import '../../about/words.dart';
 import '../../about/words_page.dart';
 import '../../updates/version_tile.dart';
 import '../settings_widgets.dart';
+import 'shortcut_list.dart';
 
 class AboutPage extends ConsumerWidget {
   const AboutPage({super.key});
@@ -23,76 +24,96 @@ class AboutPage extends ConsumerWidget {
     final version = ref.watch(appVersionProvider).value;
     void open(String address) =>
         launchUrl(Uri.parse(address), mode: LaunchMode.externalApplication);
-    return SettingsScaffold(
+    return SettingsScaffold.parts(
       title: 'About',
-      children: [
-        const SizedBox(height: 12),
-        const _Star(),
-        const SizedBox(height: 16),
-        Text('Hoshi', style: theme.textTheme.headlineMedium),
-        Text(
-          'Anime and manga in one place',
-          style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-        ),
-        SettingsSection('This version', [
-          const VersionTile(),
-          LinkRow(
-            'Release notes',
-            subtitle: 'What changed in each version',
-            onTap: () => context.push(Routes.releases),
+      parts: {
+        'About': [
+          const SizedBox(height: 12),
+          const _Star(),
+          const SizedBox(height: 16),
+          Text(
+            'Hoshi',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.headlineMedium,
           ),
-          const ToggleRow(
-            Settings.checkForUpdates,
-            'Look for updates automatically',
+          Text(
+            'Anime and manga in one place',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
           ),
-        ]),
-        SettingsSection('Help', [
-          LinkRow('How does this work?', onTap: () => _explain(context)),
-          LinkRow(
-            AboutTopic.questions.title,
-            subtitle: 'When something does not do what you expect',
-            onTap: () => context.push(Routes.about(AboutTopic.questions)),
-          ),
-          LinkRow(
-            'Report a problem',
-            subtitle: 'Opens GitHub',
-            icon: Icons.open_in_new_rounded,
-            onTap: () => open('$sourceCode/issues'),
-          ),
-        ]),
-        SettingsSection(
-          'Behind the app',
-          [
-            for (final topic in const [
-              AboutTopic.support,
-              AboutTopic.developer,
-              AboutTopic.privacy,
-              AboutTopic.disclaimer,
-            ])
+          SettingsSection('This version', [
+            const VersionTile(),
+            LinkRow(
+              'Release notes',
+              icon: Icons.new_releases_rounded,
+              subtitle: 'What changed in each version',
+              onTap: () => context.push(Routes.releases),
+            ),
+            const ToggleRow(
+              Settings.checkForUpdates,
+              'Look for updates automatically',
+              icon: Icons.update_rounded,
+            ),
+          ], icon: Icons.star_rounded),
+          SettingsSection('Help', [
+            LinkRow(
+              'How does this work?',
+              icon: Icons.lightbulb_rounded,
+              onTap: () => _explain(context),
+            ),
+            LinkRow(
+              AboutTopic.questions.title,
+              icon: Icons.quiz_rounded,
+              onTap: () => context.push(Routes.about(AboutTopic.questions)),
+            ),
+            LinkRow(
+              'Report a problem',
+              subtitle: 'Opens GitHub',
+              icon: Icons.bug_report_rounded,
+              trailing: Icons.open_in_new_rounded,
+              onTap: () => open('$sourceCode/issues'),
+            ),
+          ], icon: Icons.help_rounded),
+          SettingsSection(
+            'Behind the app',
+            [
+              for (final (topic, icon) in const [
+                (AboutTopic.support, Icons.favorite_rounded),
+                (AboutTopic.developer, Icons.person_rounded),
+                (AboutTopic.privacy, Icons.shield_rounded),
+                (AboutTopic.disclaimer, Icons.gavel_rounded),
+              ])
+                LinkRow(
+                  topic.title,
+                  icon: icon,
+                  onTap: () => context.push(Routes.about(topic)),
+                ),
               LinkRow(
-                topic.title,
-                onTap: () => context.push(Routes.about(topic)),
+                'Source code',
+                icon: Icons.code_rounded,
+                trailing: Icons.open_in_new_rounded,
+                onTap: () => open(sourceCode),
               ),
-            LinkRow(
-              'Source code',
-              icon: Icons.open_in_new_rounded,
-              onTap: () => open(sourceCode),
-            ),
-            LinkRow(
-              'Open source licences',
-              onTap: () => showLicensePage(
-                context: context,
-                applicationName: 'Hoshi',
-                applicationVersion: '${version ?? ''}',
+              LinkRow(
+                'Open source licences',
+                icon: Icons.description_rounded,
+                onTap: () => showLicensePage(
+                  context: context,
+                  applicationName: 'Hoshi',
+                  applicationVersion: '${version ?? ''}',
+                ),
               ),
-            ),
-          ],
-          note:
-              'Facts about titles come from AniList. Hoshi hosts nothing and '
-              'is not affiliated with AniList, MyAnimeList or any site an '
-              'extension contacts.',
-        ),
-      ],
+            ],
+            noteShows: true,
+            note:
+                'Facts about titles come from AniList. Hoshi hosts nothing and '
+                'is not affiliated with AniList, MyAnimeList or any site an '
+                'extension contacts.',
+            icon: Icons.code_rounded,
+          ),
+        ],
+        'Shortcuts': const [ShortcutList()],
+      },
     );
   }
 

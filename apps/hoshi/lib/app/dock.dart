@@ -46,6 +46,7 @@ class Dock extends StatefulWidget {
     required this.index,
     required this.onSelected,
     this.showsLabel = true,
+    this.scale = 1,
   });
 
   static const double height = 66;
@@ -56,6 +57,9 @@ class Dock extends StatefulWidget {
 
   /// Whether the chosen item opens up to show its name.
   final bool showsLabel;
+
+  /// How large all of it is, where there is room.
+  final double scale;
 
   @override
   State<Dock> createState() => _DockState();
@@ -97,7 +101,9 @@ class _DockState extends State<Dock> with SingleTickerProviderStateMixin {
     if (MediaQuery.disableAnimationsOf(context)) {
       _controller.value = 1;
     } else {
-      _controller.forward(from: 0);
+      _controller
+        ..duration = Motion.glide
+        ..forward(from: 0);
     }
   }
 
@@ -116,14 +122,18 @@ class _DockState extends State<Dock> with SingleTickerProviderStateMixin {
         widget.showsLabel ? _measure(item.label, style, scaler) + 14 : 0.0,
     ];
     // Shrinks rather than overflows on small phones with large text.
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      child: FloatingPanel(
-        child: Padding(
-          padding: const EdgeInsets.all(_inset),
-          child: AnimatedBuilder(
-            animation: _controller,
-            builder: (context, _) => _row(context, labelWidths, style, scaler),
+    return SizedBox(
+      height: Dock.height * widget.scale,
+      child: FittedBox(
+        alignment: Alignment.bottomCenter,
+        child: FloatingPanel(
+          child: Padding(
+            padding: const EdgeInsets.all(_inset),
+            child: AnimatedBuilder(
+              animation: _controller,
+              builder: (context, _) =>
+                  _row(context, labelWidths, style, scaler),
+            ),
           ),
         ),
       ),

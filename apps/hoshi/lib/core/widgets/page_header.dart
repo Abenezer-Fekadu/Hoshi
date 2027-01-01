@@ -5,6 +5,7 @@ import 'package:source_api/source_api.dart';
 import '../../app/theme.dart';
 import '../preferences/preferences.dart';
 import 'floating.dart';
+import 'fold.dart';
 
 /// The heading of a main screen, with optional controls on the right.
 class PageHeader extends StatelessWidget {
@@ -93,13 +94,31 @@ class MediaTypeSwitch extends ConsumerWidget {
 }
 
 class SectionTitle extends StatelessWidget {
-  const SectionTitle(this.text, {super.key, this.trailing});
+  const SectionTitle(
+    this.text, {
+    super.key,
+    this.trailing,
+    this.open,
+    this.onFold,
+  });
 
   final String text;
   final Widget? trailing;
 
+  /// Whether what is under it can be seen, where it can be folded away.
+  final bool? open;
+  final VoidCallback? onFold;
+
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) => onFold == null
+      ? _row(context)
+      : Semantics(
+          button: true,
+          expanded: open,
+          child: InkWell(onTap: onFold, child: _row(context)),
+        );
+
+  Widget _row(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(gutter, 24, gutter, 12),
     child: Row(
       children: [
@@ -107,6 +126,11 @@ class SectionTitle extends StatelessWidget {
           child: Text(text, style: Theme.of(context).textTheme.titleLarge),
         ),
         ?trailing,
+        if (open case final open?)
+          Padding(
+            padding: const EdgeInsets.only(left: 8),
+            child: FoldArrow(open: open),
+          ),
       ],
     ),
   );

@@ -13,6 +13,7 @@ import '../../core/sources/extension_service.dart';
 import '../../core/sources/source_providers.dart';
 import '../../core/widgets/back_to_top.dart';
 import '../../core/widgets/floating.dart';
+import '../../core/widgets/fold.dart';
 import '../../core/widgets/message_view.dart';
 import '../../core/widgets/page_header.dart';
 import '../about/help.dart';
@@ -258,6 +259,7 @@ class _ExtensionsPageState extends ConsumerState<ExtensionsPage> {
         (_groups.length == 1 &&
             _groups.contains(_Group.hidden) &&
             !showsHidden);
+    final installedOpen = isFoldOpen(ref, 'installed');
     final shown = [
       for (final extension in installed)
         if (matches(extension.manifest) &&
@@ -320,6 +322,10 @@ class _ExtensionsPageState extends ConsumerState<ExtensionsPage> {
               if (shown.isNotEmpty)
                 SectionTitle(
                   'Installed',
+                  open: words.isEmpty ? installedOpen : null,
+                  onFold: words.isEmpty
+                      ? () => toggleFold(ref, 'installed')
+                      : null,
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -339,7 +345,7 @@ class _ExtensionsPageState extends ConsumerState<ExtensionsPage> {
             ],
           ),
           SliverList.builder(
-            itemCount: shown.length,
+            itemCount: installedOpen || words.isNotEmpty ? shown.length : 0,
             itemBuilder: (_, index) =>
                 _InstalledRow(shown[index], key: ValueKey(shown[index].id)),
           ),
@@ -583,6 +589,8 @@ class _RepositorySection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final index = ref.watch(repositoryIndexProvider(repository.url));
+    final fold = 'repository ${repository.url}'.replaceAll(',', '');
+    final open = isFoldOpen(ref, fold);
     Widget note(String text) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: gutter),
       child: Text(
@@ -630,6 +638,9 @@ class _RepositorySection extends ConsumerWidget {
         SliverToBoxAdapter(
           child: SectionTitle(
             repository.name,
+            // What somebody looks for is never folded away.
+            open: searching ? null : open,
+            onFold: searching ? null : () => toggleFold(ref, fold),
             trailing: RepositoryMenu(repository),
           ),
         ),
@@ -637,7 +648,7 @@ class _RepositorySection extends ConsumerWidget {
           SliverToBoxAdapter(child: message)
         else
           SliverList.builder(
-            itemCount: fitting.length,
+            itemCount: open || searching ? fitting.length : 0,
             itemBuilder: (_, index) {
               final listing = fitting[index];
               return ExtensionTile(

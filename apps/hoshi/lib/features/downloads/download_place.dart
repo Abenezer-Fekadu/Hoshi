@@ -11,6 +11,7 @@ import '../../core/format.dart';
 import '../../core/preferences/preferences.dart';
 import '../../core/widgets/floating_sheet.dart';
 import '../../core/widgets/message_view.dart';
+import '../settings/settings_widgets.dart' show RowIcon;
 
 typedef _Here = ({String path, String name, DiskSpace? space, bool exists});
 
@@ -52,14 +53,14 @@ class DownloadPlaceCard extends ConsumerWidget {
     return ValueListenableBuilder(
       valueListenable: service.moving,
       builder: (context, moving, _) => Padding(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
-                Icon(Icons.folder_rounded, color: colors.primary),
-                const SizedBox(width: 14),
+                const RowIcon(Icons.folder_rounded),
+                const SizedBox(width: 16),
                 Expanded(
                   child: Text(
                     here?.name ?? '',
@@ -274,6 +275,7 @@ class DownloadAppRow extends ConsumerWidget {
     final chosen = ref.setting(Settings.downloadApp);
     final name = apps.where((app) => app.id == chosen).firstOrNull?.name;
     return ListTile(
+      leading: const RowIcon(Icons.app_shortcut_rounded),
       title: const Text('Download episodes with'),
       subtitle: Text(
         chosen.isEmpty ? 'Hoshi' : name ?? 'An app that is no longer here',

@@ -8,6 +8,7 @@ import 'package:source_api/source_api.dart' show RemoteFile;
 
 import '../database/database.dart';
 import '../library_repository.dart';
+import '../net/data_saver.dart';
 import '../net/offline.dart';
 import '../preferences/preferences.dart';
 import '../providers.dart';
@@ -25,10 +26,6 @@ final downloadFolderProvider = Provider<Future<Directory> Function()>(
   },
 );
 
-/// Computers are rarely on mobile data and cannot always tell: on Linux without
-/// NetworkManager the question is never answered.
-final knowsMobileData = Platform.isAndroid || Platform.isIOS;
-
 /// Whether the connection is one that may be used for large files.
 final networkCheckProvider = Provider<Future<bool> Function()>(
   (ref) => () async {
@@ -38,10 +35,7 @@ final networkCheckProvider = Provider<Future<bool> Function()>(
       return true;
     }
     try {
-      final found = await Connectivity().checkConnectivity();
-      return !found.contains(ConnectivityResult.mobile) ||
-          found.contains(ConnectivityResult.wifi) ||
-          found.contains(ConnectivityResult.ethernet);
+      return !isMobileData(await Connectivity().checkConnectivity());
     } on Object {
       return true;
     }

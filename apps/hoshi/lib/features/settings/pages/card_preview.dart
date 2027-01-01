@@ -1,41 +1,49 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:source_api/source_api.dart' show MediaType;
-import 'package:tracker_api/tracker_api.dart' show ListItem;
+import 'package:source_api/source_api.dart' show RemoteFile;
 
 import '../../../app/theme.dart';
-import '../../../core/tracking/catalogue_providers.dart';
-import '../../../core/tracking/my_list.dart';
+import '../../../core/widgets/card_carousel.dart';
 import '../../../core/widgets/cover_flight.dart';
 import '../../../core/widgets/title_tile.dart';
 
-/// Three posters that change along with the settings below them, from the
-/// person's own list if there is one.
-class CardPreview extends ConsumerWidget {
+/// What the previews show, for everybody the same. The pictures come from
+/// AniList like any other cover, they are not part of Hoshi.
+const _media = 'https://s4.anilist.co/file/anilistcdn/media';
+final _examples = [
+  ('One Piece', '$_media/anime/cover/large/bx21-ELSYx3yMPcKM.jpg'),
+  ('One Piece', '$_media/manga/cover/large/bx30013-BeslEMqiPhlk.jpg'),
+  (
+    'One Piece Film: Red',
+    '$_media/anime/cover/large/bx141902-fTyoTk8F8qOl.jpg',
+  ),
+];
+const _banner = '$_media/anime/banner/21-wf37VakJmZqs.jpg';
+
+RemoteFile _file(String url) => RemoteFile(Uri.parse(url));
+
+/// Three posters in the style that is set around them.
+class CardPreview extends StatelessWidget {
   const CardPreview({super.key});
 
+  static double _widthIn(BuildContext context) => isWide(context) ? 132 : 104;
+
+  /// Enough for any style.
+  static double heightIn(BuildContext context) =>
+      _widthIn(context) * 1.5 +
+      MediaQuery.textScalerOf(context).scale(TitleTile.labelHeight) +
+      4;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final nameOf = ref.watch(titleOfProvider);
-    final mine = [
-      for (final type in MediaType.values)
-        for (final item
-            in ref.watch(myListProvider(type)).value ?? const <ListItem>[])
-          item.media,
-    ].take(3).toList();
-    final width = isWide(context) ? 132.0 : 104.0;
+  Widget build(BuildContext context) {
+    final width = _widthIn(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(gutter, 0, gutter, 4),
-      child: IgnorePointer(
+      padding: const EdgeInsets.symmetric(horizontal: gutter),
+      child: Align(
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           spacing: 14,
           children: [
-            for (final (index, name) in const [
-              'First light',
-              'The long way home',
-              'Paper moons',
-            ].indexed)
+            for (final (index, (title, cover)) in _examples.indexed)
               Flexible(
                 child: SizedBox(
                   width: width,
@@ -44,8 +52,8 @@ class CardPreview extends ConsumerWidget {
                     flight: CoverFlight(
                       from: 'preview',
                       id: '$index',
-                      title: index < mine.length ? nameOf(mine[index]) : name,
-                      cover: index < mine.length ? mine[index].cover : null,
+                      title: title,
+                      cover: _file(cover),
                     ),
                     badge: index == 2 ? null : '${index * 4 + 3} / 12',
                     progress: index == 2 ? null : (index * 4 + 3) / 12,
@@ -59,4 +67,38 @@ class CardPreview extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// A large card in the style that is set around it.
+class FeaturePreview extends StatelessWidget {
+  const FeaturePreview({super.key});
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Container(
+      constraints: const BoxConstraints(maxWidth: 520),
+      padding: const EdgeInsets.symmetric(horizontal: gutter),
+      child: FeatureCard(
+        title: _examples.first.$1,
+        subtitle: 'TV, 1999',
+        cover: _file(_examples.first.$2),
+        banner: _file(_banner),
+        label: '',
+        onTap: () {},
+        footer: const Row(
+          spacing: 6,
+          children: [
+            Icon(Icons.favorite_rounded, size: 18, color: FeatureCard.text),
+            Text(
+              '86%',
+              style: TextStyle(
+                color: FeatureCard.text,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }

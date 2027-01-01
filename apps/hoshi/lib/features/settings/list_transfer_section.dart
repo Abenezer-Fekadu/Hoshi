@@ -115,6 +115,7 @@ class _ListTransferSectionState extends ConsumerState<ListTransferSection> {
       title,
       subtitle: _busy == title ? 'Getting your lists…' : subtitle,
       icon: icon,
+      trailing: null,
       onTap: on(title, action),
     );
 

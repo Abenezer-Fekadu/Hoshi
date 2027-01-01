@@ -9,7 +9,6 @@ import '../../../core/permissions/permissions.dart';
 import '../../../core/privacy/privacy.dart';
 import '../../../core/releases/notifications.dart';
 import '../../../core/widgets/message_view.dart';
-import '../settings_topic.dart';
 import '../settings_widgets.dart';
 
 final _screenLockProvider = FutureProvider.autoDispose<bool>(
@@ -18,14 +17,14 @@ final _screenLockProvider = FutureProvider.autoDispose<bool>(
 
 /// What the system lets Hoshi do, what each of that is for, and where to
 /// change it.
-class PermissionsPage extends ConsumerStatefulWidget {
-  const PermissionsPage({super.key});
+class PermissionList extends ConsumerStatefulWidget {
+  const PermissionList({super.key});
 
   @override
-  ConsumerState<PermissionsPage> createState() => _PermissionsPageState();
+  ConsumerState<PermissionList> createState() => _PermissionListState();
 }
 
-class _PermissionsPageState extends ConsumerState<PermissionsPage> {
+class _PermissionListState extends ConsumerState<PermissionList> {
   late final AppLifecycleListener _life;
 
   @override
@@ -80,80 +79,80 @@ class _PermissionsPageState extends ConsumerState<PermissionsPage> {
       for (final folder in folders) ref.watch(foldersProvider).nameOf(folder),
     ];
     final lock = ref.watch(_screenLockProvider).value ?? false;
-    return SettingsScaffold(
-      title: 'Permissions',
-      children: [
-        if (found.isNotEmpty)
-          SettingsSection(
-            'You decide',
-            [
-              for (final MapEntry(key: permission, value: isOn)
-                  in found.entries)
-                _PermissionRow(
-                  permission,
-                  isOn: isOn,
-                  onTap: () => _change(permission, isOn),
-                ),
-            ],
-            note:
-                'Hoshi works without any of these. Tap one to change it in '
-                'the settings of this device.',
-          ),
-        SettingsSection('Only when you use it', [
+    return SettingsPart([
+      if (found.isNotEmpty)
+        SettingsSection(
+          'You decide',
+          [
+            for (final MapEntry(key: permission, value: isOn) in found.entries)
+              _PermissionRow(
+                permission,
+                isOn: isOn,
+                onTap: () => _change(permission, isOn),
+              ),
+          ],
+          note:
+              'Hoshi works without any of these. Tap one to change it in '
+              'the settings of this device.',
+        ),
+      SettingsSection('Only when you use it', [
+        _Row(
+          icon: Icons.folder_rounded,
+          title: 'Your folders',
+          text: folders.isEmpty
+              ? 'Hoshi sees no files until you choose a folder'
+              : 'Reads ${names.join(' and ')}, and '
+                    'nothing beside it',
+          state: folders.isEmpty ? 'None' : 'Chosen',
+          isOn: folders.isNotEmpty,
+          onTap: () => context.push(Routes.files),
+        ),
+        if (lock || canHideContent)
           _Row(
-            icon: Icons.folder_rounded,
-            title: 'Your folders',
-            text: folders.isEmpty
-                ? 'Hoshi sees no files until you choose a folder'
-                : 'Reads ${names.join(' and ')}, and '
-                      'nothing beside it',
-            state: folders.isEmpty ? 'None' : 'Chosen',
-            isOn: folders.isNotEmpty,
-            onTap: () => context.push(Routes.files),
+            icon: Icons.fingerprint_rounded,
+            title: 'Fingerprint, face or screen lock',
+            text:
+                'For the app lock. The device only says yes or no, Hoshi '
+                'never sees your fingerprint',
+            state: lock ? 'Ready' : 'Not set up',
+            isOn: lock,
           ),
-          if (lock || canHideContent)
-            _Row(
-              icon: Icons.fingerprint_rounded,
-              title: 'Fingerprint, face or screen lock',
-              text:
-                  'For the app lock. The device only says yes or no, Hoshi '
-                  'never sees your fingerprint',
-              state: lock ? 'Ready' : 'Not set up',
-              isOn: lock,
-              onTap: () =>
-                  context.push(Routes.openSettings(SettingsTopic.privacy)),
-            ),
-        ]),
-        const SettingsSection('Always there', [
-          _Row(
-            icon: Icons.language_rounded,
-            title: 'Internet',
-            text: 'Covers, episodes, chapters and your lists',
-          ),
-          _Row(
-            icon: Icons.cast_rounded,
-            title: 'Your Wi-Fi',
-            text: 'Finds a TV when you tap the TV button, and not before',
-          ),
-        ]),
-        const SettingsSection('Never asked for', [
+      ], icon: Icons.touch_app_rounded),
+      const SettingsSection('Always there', [
+        _Row(
+          icon: Icons.language_rounded,
+          title: 'Internet',
+          text: 'Covers, episodes, chapters and your lists',
+        ),
+        _Row(
+          icon: Icons.cast_rounded,
+          title: 'Your Wi-Fi',
+          text: 'Finds a TV when you tap the TV button, and not before',
+        ),
+      ], icon: Icons.language_rounded),
+      const SettingsSection(
+        'Never asked for',
+        [
           _Row(
             icon: Icons.block_rounded,
             title: 'Location, camera, microphone, contacts',
             text: 'Nor your photos',
           ),
-        ], note: 'Hoshi has no ads and sends nothing about you to its maker.'),
-        if (found.isNotEmpty)
-          SettingsSection(null, [
-            LinkRow(
-              'Everything about Hoshi',
-              subtitle: 'In the settings of this device',
-              icon: Icons.open_in_new_rounded,
-              onTap: () => _open((desk) => desk.openAll()),
-            ),
-          ]),
-      ],
-    );
+        ],
+        note: 'Hoshi has no ads and sends nothing about you to its maker.',
+        icon: Icons.block_rounded,
+      ),
+      if (found.isNotEmpty)
+        SettingsSection(null, [
+          LinkRow(
+            'Everything about Hoshi',
+            subtitle: 'In the settings of this device',
+            icon: Icons.settings_rounded,
+            trailing: Icons.open_in_new_rounded,
+            onTap: () => _open((desk) => desk.openAll()),
+          ),
+        ]),
+    ]);
   }
 }
 
@@ -236,7 +235,7 @@ class _Row extends StatelessWidget {
     final colors = theme.colorScheme;
     return ListTile(
       contentPadding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-      leading: Icon(icon, color: colors.primary),
+      leading: RowIcon(icon),
       title: Text(title),
       subtitle: Text(text),
       trailing: state == null

@@ -32,9 +32,7 @@ class _ExpandableTextState extends State<ExpandableText> {
           )..layout(maxWidth: constraints.maxWidth);
           final long = painter.didExceedMaxLines;
           painter.dispose();
-          return AnimatedSize(
-            duration: Motion.of(context, Motion.standard),
-            curve: Motion.settle,
+          return Resizing(
             alignment: Alignment.topCenter,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/rendering.dart' show ScrollDirection;
@@ -185,8 +186,41 @@ class _AppShellState extends ConsumerState<AppShell> {
     ...[LogicalKeyboardKey.keyB, LogicalKeyboardKey.keyA],
   ];
 
+  /// With Ctrl, or the command key of a Mac. See `shortcut_list.dart`.
+  bool _shortcut(LogicalKeyboardKey key) {
+    final keyboard = HardwareKeyboard.instance;
+    final held = Platform.isMacOS
+        ? keyboard.isMetaPressed
+        : keyboard.isControlPressed;
+    if (!held || keyboard.isAltPressed || keyboard.isShiftPressed) return false;
+    final matches = _router.routerDelegate.currentConfiguration.matches;
+    final at = matches.lastOrNull?.matchedLocation ?? '';
+    // These have keys of their own, and nobody wants to lose their place.
+    if (at.startsWith('/read') || at.startsWith('/watch')) return false;
+    final page = const [
+      LogicalKeyboardKey.digit1,
+      LogicalKeyboardKey.digit2,
+      LogicalKeyboardKey.digit3,
+      LogicalKeyboardKey.digit4,
+      LogicalKeyboardKey.digit5,
+    ].indexOf(key);
+    if (page >= 0) {
+      _router.go(_pages[page].location);
+    } else if (key == LogicalKeyboardKey.comma) {
+      _router.go(Routes.settings);
+    } else if (key == LogicalKeyboardKey.keyK) {
+      if (!at.startsWith(Routes.search())) {
+        _router.push(Routes.search()).ignore();
+      }
+    } else {
+      return false;
+    }
+    return true;
+  }
+
   bool _secret(KeyEvent event) {
     if (event is! KeyDownEvent) return false;
+    if (_shortcut(event.logicalKey)) return true;
     _typed.add(event.logicalKey);
     if (_typed.length > _code.length) _typed.removeAt(0);
     if (listEquals(_typed, _code)) {
@@ -393,6 +427,8 @@ class _AppShellState extends ConsumerState<AppShell> {
       ..watch(extensionUpdaterProvider);
     final updates = ref.watch(newUpdatesProvider).length;
     final news = ref.watch(settingsNewsProvider);
+    final dockScale = ref.setting(Settings.dockSize).scale;
+    final counts = ref.setting(Settings.dockCounts);
     final media = MediaQuery.of(context);
     final typing = media.viewInsets.bottom > 0;
     String? again(int page) =>
@@ -409,7 +445,8 @@ class _AppShellState extends ConsumerState<AppShell> {
               // Pages see the dock as part of the screen's own edge.
               data: media.copyWith(
                 padding: media.padding.copyWith(
-                  bottom: media.padding.bottom + Dock.height + _margin,
+                  bottom:
+                      media.padding.bottom + Dock.height * dockScale + _margin,
                 ),
               ),
               child: NotificationListener<ScrollMetricsNotification>(
@@ -442,6 +479,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                         index: widget.shell.currentIndex,
                         onSelected: _select,
                         showsLabel: ref.setting(Settings.dockLabel),
+                        scale: dockScale,
                         // In the same order as [_pages].
                         items: [
                           DockItem(
@@ -466,17 +504,17 @@ class _AppShellState extends ConsumerState<AppShell> {
                             'Extensions',
                             Icons.extension_outlined,
                             Icons.extension_rounded,
-                            badge: updates,
+                            badge: counts ? updates : 0,
                             again: again(3),
                           ),
                           DockItem(
                             'Settings',
                             Icons.tune_rounded,
                             Icons.tune_rounded,
-                            badge: news.count,
-                            busy: news.busy,
+                            badge: counts ? news.count : 0,
+                            busy: counts && news.busy,
                             progress: news.progress,
-                            note: news.words,
+                            note: counts ? news.words : null,
                             again: again(4),
                           ),
                         ],
@@ -585,6 +623,7 @@ class _BranchSwitcherState extends State<BranchSwitcher>
       _controller.value = 1;
       _leaving = null;
     } else {
+      _controller.duration = Motion.standard;
       _controller.forward(from: 0).then((_) {
         if (mounted) setState(() => _leaving = null);
       });

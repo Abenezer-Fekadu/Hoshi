@@ -141,9 +141,7 @@ class _NoteCardState extends State<_NoteCard> {
             ),
             Padding(
               padding: const EdgeInsets.only(right: 10),
-              child: AnimatedSize(
-                duration: Motion.of(context, Motion.standard),
-                curve: Motion.settle,
+              child: Resizing(
                 alignment: Alignment.topCenter,
                 child: _open || !_long
                     ? text

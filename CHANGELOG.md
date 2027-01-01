@@ -3,6 +3,31 @@
 Each version's part of this file becomes its release notes, in the app and on
 GitHub. Write for the people who use the app.
 
+## 0.23.0
+
+- **Settings at a glance.** Every row has an icon, and there are twelve pages in two groups. What
+  belongs together is on one page with a switch at the top, such as *Theme*, *Cards*, *Bar*
+  and *Movement* under *Appearance*.
+- **Nothing is longer than it has to be.** The parts of a page open with a tap and stay as you leave
+  them. Explanations wait behind a small ⓘ.
+- **Long lists fold too:** a title with hundreds of episodes or chapters shows them in blocks and opens
+  the one where you are. Days in *History* and repositories in *Extensions* fold with a tap.
+- **Cards: swipe through the styles.** Posters have two new ones, *Framed* and *Ink*, and the large
+  cards on Home and Discover have four: *Side by side*, *Scene*, *Glass* and *Ink*.
+- **The bar** in three sizes, as solid or as glassy as you like, with or without its numbers and rings.
+- **Movement:** *All*, *Few* or *None* changes every effect at once. Everything that moves can also
+  be calmer or swifter.
+- **Data saver,** always or only on mobile data: smaller covers, fewer pages loaded ahead, and videos
+  that begin in 480p or less. It is under *Downloads, Connection*, with offline mode and DNS over HTTPS.
+- **A speed limit for downloads,** so that something is left for the rest of the house.
+- **Player:** choose when the buttons disappear, whether the picture fills the screen, how high
+  subtitles stand, whether the skip buttons are in the middle, and whether light shines around the
+  picture. On computers also whether the graphics card helps, and how much is loaded ahead.
+- **Keys:** Ctrl (⌘ on a Mac) with 1 to 5 opens the main pages, with K the search, and with a comma
+  the settings. In the player, the arrows up and down change the volume and M turns the sound off.
+  *About, Shortcuts* lists them all, with the gestures.
+- **Log:** delete it where you read it, or show only the last two minutes.
+
 ## 0.22.0
 
 - **Hoshi for computers.** There are files for Windows, for Macs and for Linux now, beside the ones for

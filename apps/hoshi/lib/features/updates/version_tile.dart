@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/updates/updates.dart';
+import '../settings/settings_widgets.dart' show RowIcon;
 import 'update_sheet.dart';
 
 /// The version that is running, and whether there is a newer one.
@@ -22,6 +23,7 @@ class VersionTile extends ConsumerWidget {
       _ => null,
     };
     return ListTile(
+      leading: const RowIcon(Icons.star_rounded),
       title: Text('Hoshi ${version ?? ''}'),
       subtitle: Text(
         ready != null

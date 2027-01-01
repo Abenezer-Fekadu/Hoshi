@@ -27,6 +27,43 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
   /// Null for both.
   MediaType? _type;
 
+  /// Days that somebody folded away, until the app closes.
+  final _closed = <String>{};
+
+  Widget _days(List<HistoryItem> items) {
+    final days = <String, List<HistoryItem>>{};
+    for (final item in items) {
+      (days[formatDay(context, item.progress.updatedAt)] ??= []).add(item);
+    }
+    final rows = <Object>[
+      for (final MapEntry(key: day, value: items) in days.entries) ...[
+        day,
+        if (!_closed.contains(day)) ...items,
+      ],
+    ];
+    return ListView.builder(
+      padding: EdgeInsets.only(bottom: BottomClearance.of(context)),
+      itemCount: rows.length,
+      itemBuilder: (context, index) => switch (rows[index]) {
+        final HistoryItem item => Entrance(
+          key: ValueKey(item.title.key),
+          index: index,
+          child: _HistoryRow(item),
+        ),
+        final String day => SectionTitle(
+          key: ValueKey(day),
+          day,
+          open: !_closed.contains(day),
+          onFold: () => setState(
+            () =>
+                _closed.contains(day) ? _closed.remove(day) : _closed.add(day),
+          ),
+        ),
+        _ => const SizedBox.shrink(),
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) => PageColumn(
     child: Column(
@@ -89,30 +126,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                         'Episodes and chapters you open appear here, so you '
                         'can pick up where you stopped.',
                   )
-                : ListView.builder(
-                    padding: EdgeInsets.only(
-                      bottom: BottomClearance.of(context),
-                    ),
-                    itemCount: items.length,
-                    itemBuilder: (context, index) {
-                      final item = items[index];
-                      final day = formatDay(context, item.progress.updatedAt);
-                      final startsDay =
-                          index == 0 ||
-                          day !=
-                              formatDay(
-                                context,
-                                items[index - 1].progress.updatedAt,
-                              );
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (startsDay) SectionTitle(day),
-                          Entrance(index: index, child: _HistoryRow(item)),
-                        ],
-                      );
-                    },
-                  ),
+                : _days(items),
           ),
         ),
       ],

@@ -177,6 +177,8 @@ void main() {
         .read(routerProvider)
         .go(Routes.settingsOf(SettingsTopic.extensions));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Manage'));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Installed'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Installed'));

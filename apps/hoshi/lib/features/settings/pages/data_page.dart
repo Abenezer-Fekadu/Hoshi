@@ -160,17 +160,20 @@ class _DataPageState extends ConsumerState<DataPage> {
               'Back up',
               subtitle: 'Save a copy to a file',
               icon: Icons.upload_file_rounded,
+              trailing: null,
               onTap: _busy ? null : () => _run(_backUp),
             ),
             LinkRow(
               'Restore',
               subtitle: 'From a backup file',
               icon: Icons.settings_backup_restore_rounded,
+              trailing: null,
               onTap: _busy ? null : () => _run(_restore),
             ),
             LinkRow(
               'AniList and MyAnimeList lists',
-              subtitle: 'Export, import or copy them under Tracking',
+              icon: Icons.move_down_rounded,
+              subtitle: 'Export, import or copy them',
               onTap: () =>
                   context.push(Routes.openSettings(SettingsTopic.tracking)),
             ),
@@ -185,10 +188,11 @@ class _DataPageState extends ConsumerState<DataPage> {
           [
             PillRow(Settings.autoBackup, 'Automatically', {
               for (final often in AutoBackup.values) often: often.label,
-            }),
+            }, icon: Icons.event_repeat_rounded),
             LinkRow(
               'Make one now',
               icon: Icons.add_rounded,
+              trailing: null,
               onTap: _busy
                   ? null
                   : () => _run(() async {
@@ -199,6 +203,7 @@ class _DataPageState extends ConsumerState<DataPage> {
             for (final backup in kept)
               LinkRow(
                 formatMoment(context, backup.at),
+                icon: Icons.history_rounded,
                 subtitle: [
                   formatBytes(backup.bytes),
                   if (backup.beforeRestore) 'before restoring',
@@ -210,31 +215,36 @@ class _DataPageState extends ConsumerState<DataPage> {
               'The last ${KeptBackups.most} stay on this device. They are '
               'removed together with Hoshi, so save one to a file before you '
               'change phones.',
+          icon: Icons.history_rounded,
         ),
         SettingsSection('Space', [
           LinkRow(
             'Downloads',
+            icon: Icons.download_rounded,
             subtitle: formatBytes(bytes),
             onTap: () => context.push(Routes.downloads),
           ),
           LinkRow(
             'Covers, pages and more',
+            icon: Icons.photo_library_rounded,
             subtitle: switch (ref.watch(cacheUseProvider).value) {
               final use? =>
                 '${formatBytes(use.values.fold(0, (sum, one) => sum + one.bytes))}'
                     ' kept to be quicker',
-              null => 'See how much there is, set limits, clear it',
+              null => 'Set limits, or clear it',
             },
             onTap: () async {
               await context.push(Routes.storage);
               if (mounted) ref.invalidate(cacheUseProvider);
             },
           ),
-        ]),
+        ], icon: Icons.pie_chart_rounded),
         SettingsSection('History', [
           LinkRow(
             'Clear history',
-            subtitle: 'Anime or manga, the last hour or all of it',
+            subtitle: 'The last hour, or all of it',
+            trailing: null,
+            danger: true,
             icon: Icons.delete_sweep_rounded,
             onTap: () => showClearHistory(context, ref),
           ),

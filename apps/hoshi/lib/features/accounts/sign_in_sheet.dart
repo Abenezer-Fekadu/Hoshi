@@ -177,11 +177,7 @@ class _SignInState extends ConsumerState<_SignIn> {
                 style: TextStyle(color: colors.error),
               ),
             ),
-          AnimatedSize(
-            duration: Motion.of(context, Motion.standard),
-            curve: Motion.settle,
-            child: _byCode ? _codeField(name, busy, error) : null,
-          ),
+          Resizing(child: _byCode ? _codeField(name, busy, error) : null),
           // MyAnimeList never shows a code where the browser can come back.
           if (!_byCode && widget.tracker.id == 'anilist')
             TextButton(

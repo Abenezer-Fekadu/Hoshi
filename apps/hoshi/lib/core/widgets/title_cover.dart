@@ -90,7 +90,7 @@ class PictureCard extends ConsumerWidget {
     final found = banner == null
         ? ref.watch(titlePicturesProvider(of)).value
         : null;
-    final wide = banner ?? found?.banner;
+    final wide = wideFile(banner ?? found?.banner);
     final behind = found?.cover ?? cover;
     final corner = context.corner(cornerRadius);
     return Pressable(
